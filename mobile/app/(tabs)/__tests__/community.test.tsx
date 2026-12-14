@@ -53,7 +53,7 @@ describe('CommunityScreen', () => {
   it('should render community screen correctly', async () => {
     mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
 
-    const { getByText, getByPlaceholderText } = render(<CommunityScreen />);
+    const { getByText, getByPlaceholderText } = await render(<CommunityScreen />);
 
     expect(getByText('community_prices')).toBeTruthy();
     expect(getByPlaceholderText('search_placeholder')).toBeTruthy();
@@ -72,7 +72,7 @@ describe('CommunityScreen', () => {
   it('should display price entries correctly', async () => {
     mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
 
-    const { getByText, getAllByText } = render(<CommunityScreen />);
+    const { getByText, getAllByText } = await render(<CommunityScreen />);
 
     await waitFor(() => {
       expect(getAllByText('Milk 1L')[0]).toBeTruthy();
@@ -86,7 +86,7 @@ describe('CommunityScreen', () => {
   it('should filter prices by search query', async () => {
     mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
 
-    const { getByPlaceholderText, getByText, getAllByText, queryByText } = render(<CommunityScreen />);
+    const { getByPlaceholderText, getByText, getAllByText, queryByText } = await render(<CommunityScreen />);
 
     await waitFor(() => {
       expect(getAllByText('Milk 1L')[0]).toBeTruthy();
@@ -104,7 +104,7 @@ describe('CommunityScreen', () => {
   it('should sort prices by price when price sort is selected', async () => {
     mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
 
-    const { getByText, getAllByText } = render(<CommunityScreen />);
+    const { getByText, getAllByText } = await render(<CommunityScreen />);
 
     await waitFor(() => {
       expect(getAllByText('Milk 1L')[0]).toBeTruthy();
@@ -124,7 +124,7 @@ describe('CommunityScreen', () => {
   it('should show empty state when no prices exist', async () => {
     mockStorage.getStoredPrices.mockResolvedValue([]);
 
-    const { getByText } = render(<CommunityScreen />);
+    const { getByText } = await render(<CommunityScreen />);
 
     await waitFor(() => {
       expect(getByText('no_prices_shared')).toBeTruthy();
@@ -135,7 +135,7 @@ describe('CommunityScreen', () => {
   it('should show no results message when search has no matches', async () => {
     mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
 
-    const { getByPlaceholderText, getByText } = render(<CommunityScreen />);
+    const { getByPlaceholderText, getByText } = await render(<CommunityScreen />);
 
     fireEvent.changeText(getByPlaceholderText('search_placeholder'), 'NonExistentProduct');
 
@@ -148,7 +148,7 @@ describe('CommunityScreen', () => {
   it('should handle refresh functionality', async () => {
     mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
 
-    render(<CommunityScreen />);
+    await render(<CommunityScreen />);
 
     // Note: Testing refresh requires finding the FlatList and triggering refresh
     // This is a simplified test - in a real scenario you'd need to find the FlatList
