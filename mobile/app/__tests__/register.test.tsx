@@ -56,8 +56,8 @@ describe('RegisterScreen', () => {
     }
   });
 
-  it('should render register form correctly', () => {
-    const { getByText, getByPlaceholderText } = render(
+  it('should render register form correctly', async () => {
+    const { getByText, getByPlaceholderText } = await render(
       <SupermarketProvider>
         <RegisterScreen />
       </SupermarketProvider>
@@ -72,7 +72,7 @@ describe('RegisterScreen', () => {
   });
 
   it('should show validation error for empty required fields', async () => {
-    const { getByText } = render(
+    const { getByText } = await render(
       <SupermarketProvider>
         <RegisterScreen />
       </SupermarketProvider>
@@ -98,7 +98,7 @@ describe('RegisterScreen', () => {
       timestamp: new Date().toISOString(),
     });
 
-    const { getByPlaceholderText, getByText } = render(
+    const { getByPlaceholderText, getByText } = await render(
       <SupermarketProvider>
         <RegisterScreen />
       </SupermarketProvider>
@@ -143,7 +143,7 @@ describe('RegisterScreen', () => {
       mockExpoLocation.requestForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' } as any);
       mockExpoLocation.getCurrentPositionAsync.mockResolvedValue(mockLocationData as any);
   
-      const { getByText } = render(
+      const { getByText } = await render(
         <SupermarketProvider>
           <RegisterScreen />
         </SupermarketProvider>
@@ -164,7 +164,7 @@ describe('RegisterScreen', () => {
   it('should handle save error', async () => {
     mockStorage.savePriceEntry.mockRejectedValue(new Error('Save failed'));
 
-    const { getByPlaceholderText, getByText } = render(
+    const { getByPlaceholderText, getByText } = await render(
       <SupermarketProvider>
         <RegisterScreen />
       </SupermarketProvider>
