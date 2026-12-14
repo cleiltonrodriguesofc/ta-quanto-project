@@ -78,7 +78,7 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    fireEvent.press(getByText('save'));
+    await fireEvent.press(getByText('save'));
 
     await waitFor(() => {
       expect(mockAlert).toHaveBeenCalledWith(
@@ -104,11 +104,11 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    fireEvent.changeText(getByPlaceholderText('0.00'), '4.99');
-    fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
+    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('0.00'), '4.99');
+    await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
 
-    fireEvent.press(getByText('save'));
+    await fireEvent.press(getByText('save'));
 
     await waitFor(() => {
       expect(mockStorage.savePriceEntry).toHaveBeenCalledWith({
@@ -149,7 +149,7 @@ describe('RegisterScreen', () => {
         </SupermarketProvider>
       );
   
-      fireEvent.press(getByText('add_location'));
+      await fireEvent.press(getByText('add_location'));
   
       await waitFor(() => {
         expect(mockExpoLocation.getCurrentPositionAsync).toHaveBeenCalled();
@@ -170,11 +170,11 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    fireEvent.changeText(getByPlaceholderText('0.00'), '4.99');
-    fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
+    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('0.00'), '4.99');
+    await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
 
-    fireEvent.press(getByText('save'));
+    await fireEvent.press(getByText('save'));
 
     await waitFor(() => {
       expect(mockAlert).toHaveBeenCalledWith(
