@@ -122,7 +122,7 @@ describe('ShopScreen - Saved Lists Management', () => {
         const { getByTestId, findByText } = await render(<ShopScreen />);
 
         // Navigate to Saved Lists
-        fireEvent.press(getByTestId('btn-saved-lists'));
+        await fireEvent.press(getByTestId('btn-saved-lists'));
 
         await waitFor(() => {
             expect(mockBasketService.fetchUserBaskets).toHaveBeenCalledWith('test-user-id');
@@ -140,20 +140,20 @@ describe('ShopScreen - Saved Lists Management', () => {
         const { getByTestId, findByText, findByTestId } = await render(<ShopScreen />);
 
         // Navigate
-        fireEvent.press(getByTestId('btn-saved-lists'));
+        await fireEvent.press(getByTestId('btn-saved-lists'));
         await findByText('Monthly Shopping');
 
         // Press Rename on first list
         const renameBtn = await findByTestId('btn-rename-list-list-1');
-        fireEvent.press(renameBtn);
+        await fireEvent.press(renameBtn);
 
         // Check modal
         const input = await findByTestId('input-rename-list');
         // Wait for modal transition/state update just in case, though usually synchronous in RN tests without animation mocks
-        fireEvent.changeText(input, 'Monthly Shopping Updated');
+        await fireEvent.changeText(input, 'Monthly Shopping Updated');
 
         // Save
-        fireEvent.press(await findByTestId('btn-confirm-rename-list'));
+        await fireEvent.press(await findByTestId('btn-confirm-rename-list'));
 
         await waitFor(() => {
             expect(mockBasketService.renameBasketInSupabase).toHaveBeenCalledWith(
@@ -180,12 +180,12 @@ describe('ShopScreen - Saved Lists Management', () => {
 
         const { getByTestId, findByText, findByTestId } = await render(<ShopScreen />);
 
-        fireEvent.press(getByTestId('btn-saved-lists'));
+        await fireEvent.press(getByTestId('btn-saved-lists'));
         await findByText('Monthly Shopping');
 
         // Press Delete
         const deleteBtn = await findByTestId('btn-delete-list-list-1');
-        fireEvent.press(deleteBtn);
+        await fireEvent.press(deleteBtn);
 
         await waitFor(() => {
             expect(mockBasketService.deleteBasketFromSupabase).toHaveBeenCalledWith('test-user-id', 'list-1');
@@ -210,12 +210,12 @@ describe('ShopScreen - Saved Lists Management', () => {
 
         const { getByTestId, findByText, findByTestId } = await render(<ShopScreen />);
 
-        fireEvent.press(getByTestId('btn-saved-lists'));
+        await fireEvent.press(getByTestId('btn-saved-lists'));
         await findByText('Monthly Shopping');
 
         // Press Load
         const loadBtn = await findByTestId('btn-load-list-list-1');
-        fireEvent.press(loadBtn);
+        await fireEvent.press(loadBtn);
 
         await waitFor(() => {
             expect(mockBasketService.fetchBasketItems).toHaveBeenCalledWith('list-1');
