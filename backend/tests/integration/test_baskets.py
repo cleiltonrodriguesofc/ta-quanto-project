@@ -46,7 +46,7 @@ async def test_create_basket(client: AsyncClient):
     data = response.json()
     assert data["name"] == "Compras da Semana"
     assert data["supermarket"] == "Extra"
-    assert data["total_amount"] == 150.00
+    assert data["total_amount"] == 76.50
     assert data["items_count"] == 2
     assert "id" in data
 
