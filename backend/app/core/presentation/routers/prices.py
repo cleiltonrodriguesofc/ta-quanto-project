@@ -2,8 +2,8 @@
 Prices router — GET /api/v1/prices, POST /api/v1/prices
 """
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 from app.core.infrastructure.database.session import get_db
@@ -30,13 +30,28 @@ class PriceOut(BaseModel):
 
 class RegisterPriceRequest(BaseModel):
     product_name: str
-    barcode: str
-    price: float
-    supermarket: str
-    brand: Optional[str] = None
+    barcode: str = Field(min_length=1, max_length=100)
+    price: float = Field(gt=0, allow_inf_nan=False)
+    supermarket: str = Field(min_length=1, max_length=255)
+    brand: Optional[str] = Field(default=None, max_length=255)
     image_url: Optional[str] = None
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+
+    @field_validator("barcode", "supermarket")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
+
+    @field_validator("product_name", "brand")
+    @classmethod
+    def strip_optional_product_text(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        return value.strip() or None
 
 
 @router.get("/", response_model=list[PriceOut])
@@ -82,10 +97,25 @@ async def register_price(
             ).limit(1)
         )
         prev = existing.scalar_one_or_none()
-        if prev:
-            product_name = prev.product_name
+        if prev and prev.product_name.strip():
+            product_name = prev.product_name.strip()
             image_url = image_url or prev.image_url
             brand = brand or prev.brand
+        else:
+            catalog_result = await db.execute(
+                select(ProductModel).where(ProductModel.barcode == body.barcode)
+            )
+            product = catalog_result.scalar_one_or_none()
+            if product:
+                product_name = product.name.strip()
+                image_url = image_url or product.image_url
+                brand = brand or product.brand
+
+    if not product_name:
+        raise HTTPException(
+            status_code=422,
+            detail="Product name is required when the barcode is not in the catalog",
+        )
 
     price = PriceModel(
         product_name=product_name,
