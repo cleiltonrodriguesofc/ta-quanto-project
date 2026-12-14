@@ -119,7 +119,7 @@ describe('ShopScreen - Saved Lists Management', () => {
     it('Scenario 1: Check Logs (Fetching Saved Lists)', async () => {
         mockBasketService.fetchUserBaskets.mockResolvedValue(savedListsMock);
 
-        const { getByTestId, findByText } = render(<ShopScreen />);
+        const { getByTestId, findByText } = await render(<ShopScreen />);
 
         // Navigate to Saved Lists
         fireEvent.press(getByTestId('btn-saved-lists'));
@@ -137,7 +137,7 @@ describe('ShopScreen - Saved Lists Management', () => {
         mockBasketService.fetchUserBaskets.mockResolvedValue(savedListsMock);
         mockBasketService.renameBasketInSupabase.mockResolvedValue({ success: true });
 
-        const { getByTestId, findByText, findByTestId } = render(<ShopScreen />);
+        const { getByTestId, findByText, findByTestId } = await render(<ShopScreen />);
 
         // Navigate
         fireEvent.press(getByTestId('btn-saved-lists'));
@@ -178,7 +178,7 @@ describe('ShopScreen - Saved Lists Management', () => {
             }
         });
 
-        const { getByTestId, findByText, findByTestId } = render(<ShopScreen />);
+        const { getByTestId, findByText, findByTestId } = await render(<ShopScreen />);
 
         fireEvent.press(getByTestId('btn-saved-lists'));
         await findByText('Monthly Shopping');
@@ -208,7 +208,7 @@ describe('ShopScreen - Saved Lists Management', () => {
             }
         });
 
-        const { getByTestId, findByText, findByTestId } = render(<ShopScreen />);
+        const { getByTestId, findByText, findByTestId } = await render(<ShopScreen />);
 
         fireEvent.press(getByTestId('btn-saved-lists'));
         await findByText('Monthly Shopping');
