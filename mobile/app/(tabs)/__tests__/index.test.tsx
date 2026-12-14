@@ -54,7 +54,7 @@ describe('HomeScreen', () => {
     mockRouter.push.mockClear();
   });
 
-  const renderHomeScreen = () => render(
+  const renderHomeScreen = async () => render(
     <SupermarketProvider>
       <HomeScreen />
     </SupermarketProvider>
@@ -63,7 +63,7 @@ describe('HomeScreen', () => {
   it('should render home screen correctly', async () => {
     mockStorage.getStoredPrices.mockResolvedValue([]);
 
-    const { getByText } = renderHomeScreen();
+    const { getByText } = await renderHomeScreen();
 
     expect(getByText('TaQuanto?')).toBeTruthy();
     expect(getByText('welcome')).toBeTruthy();
@@ -76,7 +76,7 @@ describe('HomeScreen', () => {
   it('should display correct statistics', async () => {
     mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
 
-    const { getByText } = renderHomeScreen();
+    const { getByText } = await renderHomeScreen();
 
     await waitFor(() => {
       // Savings: 0 (since each product has only 1 price)
@@ -92,7 +92,7 @@ describe('HomeScreen', () => {
   it('should show correct empty state when no prices exist', async () => {
     mockStorage.getStoredPrices.mockResolvedValue([]);
 
-    const { getByText } = renderHomeScreen();
+    const { getByText } = await renderHomeScreen();
 
     await waitFor(() => {
       expect(getByText('no_products_found')).toBeTruthy();
@@ -105,7 +105,7 @@ describe('HomeScreen', () => {
 
     mockStorage.getStoredPrices.mockRejectedValue(new Error('Storage error'));
 
-    const { getByText, getAllByText } = renderHomeScreen();
+    const { getByText, getAllByText } = await renderHomeScreen();
 
     await waitFor(() => {
       // Should show default values when storage fails
@@ -131,7 +131,7 @@ describe('HomeScreen', () => {
     // Savings: 4.99 - 3.50 = 1.49
     mockStorage.getStoredPrices.mockResolvedValue(prices);
 
-    const { getByText } = renderHomeScreen();
+    const { getByText } = await renderHomeScreen();
 
     await waitFor(() => {
       expect(getByText('R$1.49')).toBeTruthy();
