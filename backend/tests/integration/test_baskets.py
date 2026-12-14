@@ -10,7 +10,7 @@ from tests.conftest import _register_user
 BASKET_PAYLOAD = {
     "name": "Compras da Semana",
     "supermarket": "Extra",
-    "total_amount": 150.00,
+    "total_amount": 76.50,
     "items": [
         {
             "barcode": "7890000000001",
@@ -50,6 +50,47 @@ async def test_create_basket(client: AsyncClient):
     assert data["items_count"] == 2
     assert "id" in data
 
+
+
+@pytest.mark.asyncio
+async def test_create_basket_rejects_invalid_items_and_total(client: AsyncClient):
+    tokens = await _register_user(client, "invalid-baskets@example.com")
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+    invalid_payloads = [
+        {**BASKET_PAYLOAD, "total_amount": 150.00},
+        {
+            **BASKET_PAYLOAD,
+            "items": [{**BASKET_PAYLOAD["items"][0], "quantity": 0}, BASKET_PAYLOAD["items"][1]],
+        },
+        {
+            **BASKET_PAYLOAD,
+            "items": [{**BASKET_PAYLOAD["items"][0], "price": -1}, BASKET_PAYLOAD["items"][1]],
+        },
+        {
+            **BASKET_PAYLOAD,
+            "items": [{**BASKET_PAYLOAD["items"][0], "product_name": "   "}, BASKET_PAYLOAD["items"][1]],
+        },
+    ]
+
+    for payload in invalid_payloads:
+        response = await client.post("/api/v1/saved-baskets/", json=payload, headers=headers)
+        assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_update_basket_rejects_total_that_does_not_match_items(client: AsyncClient):
+    tokens = await _register_user(client, "update-basket@example.com")
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    created = await client.post("/api/v1/saved-baskets/", json=BASKET_PAYLOAD, headers=headers)
+    basket_id = created.json()["id"]
+
+    response = await client.put(
+        f"/api/v1/saved-baskets/{basket_id}",
+        json={"total_amount": 150.00, "items": BASKET_PAYLOAD["items"]},
+        headers=headers,
+    )
+    assert response.status_code == 422
 
 @pytest.mark.asyncio
 async def test_list_my_baskets(client: AsyncClient):
