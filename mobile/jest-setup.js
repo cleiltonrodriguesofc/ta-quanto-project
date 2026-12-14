@@ -1,4 +1,12 @@
 import '@testing-library/jest-native/extend-expect';
+
+// Decorative icon components are not part of the behavior under test.
+// Mocking the ESM package keeps Jest's CommonJS test runtime compatible.
+jest.mock('lucide-react-native', () => {
+  const MockIcon = () => null;
+  return new Proxy({}, { get: () => MockIcon });
+});
+
 import { Alert } from 'react-native';
 
 // Spy on Alert to mock it safely
