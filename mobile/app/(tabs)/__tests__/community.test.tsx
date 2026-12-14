@@ -41,13 +41,6 @@ const mockPrices: PriceEntry[] = [
 describe('CommunityScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Mock current time for consistent date formatting
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2024-01-01T12:00:00.000Z'));
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
   });
 
   it('should render community screen correctly', async () => {
@@ -93,7 +86,7 @@ describe('CommunityScreen', () => {
       expect(getByText('Bread Loaf')).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText('search_placeholder'), 'Milk');
+    await fireEvent.changeText(getByPlaceholderText('search_placeholder'), 'Milk');
 
     await waitFor(() => {
       expect(getAllByText('Milk 1L')[0]).toBeTruthy();
@@ -110,7 +103,7 @@ describe('CommunityScreen', () => {
       expect(getAllByText('Milk 1L')[0]).toBeTruthy();
     });
 
-    fireEvent.press(getByText('price'));
+    await fireEvent.press(getByText('price'));
 
     await waitFor(() => {
       const priceElements = getAllByText(/R\$\d+\.\d+/);
@@ -137,7 +130,7 @@ describe('CommunityScreen', () => {
 
     const { getByPlaceholderText, getByText } = await render(<CommunityScreen />);
 
-    fireEvent.changeText(getByPlaceholderText('search_placeholder'), 'NonExistentProduct');
+    await fireEvent.changeText(getByPlaceholderText('search_placeholder'), 'NonExistentProduct');
 
     await waitFor(() => {
       expect(getByText('no_matching_prices')).toBeTruthy();
