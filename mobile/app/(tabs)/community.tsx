@@ -61,7 +61,7 @@ export default function CommunityScreen() {
 
     // Filter by search query
     if (searchQuery.trim()) {
-      filtered = prices.filter(price =>
+      filtered = filtered.filter(price =>
         price.productName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         price.supermarket.toLowerCase().includes(searchQuery.toLowerCase())
       );
@@ -69,9 +69,9 @@ export default function CommunityScreen() {
 
     // Sort by selected criteria
     if (sortBy === 'recent') {
-      filtered = filtered.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      filtered = [...filtered].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     } else {
-      filtered = filtered.sort((a, b) => a.price - b.price);
+      filtered = [...filtered].sort((a, b) => a.price - b.price);
     }
 
     return filtered;
