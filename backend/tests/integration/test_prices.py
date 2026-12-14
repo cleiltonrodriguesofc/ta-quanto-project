@@ -101,6 +101,37 @@ async def test_get_prices_by_barcode_not_found(client: AsyncClient):
     assert response.json() == []
 
 
+
+@pytest.mark.asyncio
+async def test_register_price_rejects_invalid_submission_without_awarding_xp(client: AsyncClient):
+    tokens = await _register_user(client, "invalid-prices@example.com")
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    me_before = await client.get("/api/v1/users/me", headers=headers)
+    xp_before = me_before.json()["xp"]
+    contrib_before = me_before.json()["contributions"]
+
+    valid_payload = {
+        "product_name": "Produto válido",
+        "barcode": "7890000000099",
+        "price": 2.50,
+        "supermarket": "Mercado Central",
+    }
+    invalid_payloads = [
+        {**valid_payload, "price": 0},
+        {**valid_payload, "price": -1},
+        {**valid_payload, "barcode": "   "},
+        {**valid_payload, "supermarket": "   "},
+        {**valid_payload, "product_name": "   "},
+    ]
+
+    for payload in invalid_payloads:
+        response = await client.post("/api/v1/prices/", json=payload, headers=headers)
+        assert response.status_code == 422
+
+    me_after = await client.get("/api/v1/users/me", headers=headers)
+    assert me_after.json()["xp"] == xp_before
+    assert me_after.json()["contributions"] == contrib_before
+
 @pytest.mark.asyncio
 async def test_register_price_increments_user_xp(client: AsyncClient):
     """
