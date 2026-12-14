@@ -1,9 +1,10 @@
 """
 Saved baskets router — listas de compras salvas por usuário.
 """
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -15,19 +16,53 @@ router = APIRouter(prefix="/api/v1/saved-baskets", tags=["saved-baskets"])
 
 
 class BasketItemIn(BaseModel):
-    barcode: str
-    product_name: str
-    price: float
-    quantity: int = 1
+    barcode: str = Field(min_length=1, max_length=100)
+    product_name: str = Field(min_length=1, max_length=255)
+    price: float = Field(gt=0, allow_inf_nan=False)
+    quantity: int = Field(default=1, gt=0)
     image_url: Optional[str] = None
-    brand: Optional[str] = None
+    brand: Optional[str] = Field(default=None, max_length=255)
+
+    @field_validator("barcode", "product_name")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
 
 
-class CreateBasketRequest(BaseModel):
-    name: str
-    supermarket: str
-    total_amount: float
+class _BasketItemsRequest(BaseModel):
+    total_amount: float = Field(ge=0, allow_inf_nan=False)
     items: List[BasketItemIn]
+
+    @model_validator(mode="after")
+    def total_matches_items(self):
+        expected = sum(
+            (Decimal(str(item.price)) * item.quantity for item in self.items),
+            Decimal("0"),
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        submitted = Decimal(str(self.total_amount)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if submitted != expected:
+            raise ValueError(
+                f"total_amount must equal the sum of item prices and quantities ({expected})"
+            )
+        return self
+
+
+class CreateBasketRequest(_BasketItemsRequest):
+    name: str = Field(min_length=1, max_length=255)
+    supermarket: str = Field(min_length=1, max_length=255)
+
+    @field_validator("name", "supermarket")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
 
 
 class BasketItemOut(BaseModel):
@@ -114,9 +149,8 @@ async def delete_basket(
     await db.commit()
 
 
-class UpdateBasketRequest(BaseModel):
-    total_amount: float
-    items: List[BasketItemIn]
+class UpdateBasketRequest(_BasketItemsRequest):
+    pass
 
 @router.put("/{basket_id}", response_model=BasketOut)
 async def update_basket(
@@ -144,7 +178,15 @@ async def update_basket(
 
 
 class RenameBasketRequest(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=255)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
 
 @router.patch("/{basket_id}", response_model=BasketOut)
 async def rename_basket(
