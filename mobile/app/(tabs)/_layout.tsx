@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Chrome as Home, Users, Plus, MapPin, User, Tag, Store, Package, ShoppingCart } from 'lucide-react-native';
+import { Home, Users, Plus, MapPin, User, Tag, Store, Package, ShoppingCart } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 export default function TabLayout() {
