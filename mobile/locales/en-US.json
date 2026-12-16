@@ -2,6 +2,8 @@
     "welcome": "Welcome to TaQuanto?",
     "recent_prices": "Recent Prices",
     "scan_barcode": "Scan Barcode",
+    "type_barcode": "Enter barcode",
+    "find_barcode_product": "Find product",
     "enter_manually": "Enter Manually",
     "profile": "Profile",
     "home": "Home",
