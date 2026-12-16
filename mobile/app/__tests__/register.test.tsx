@@ -146,17 +146,17 @@ describe('RegisterScreen', () => {
       timestamp: new Date().toISOString(),
     });
 
-    const { getByPlaceholderText, getByText } = render(
+    const { getByPlaceholderText, getByText } = await render(
       <SupermarketProvider>
         <RegisterScreen />
       </SupermarketProvider>
     );
 
-    fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    fireEvent.changeText(getByPlaceholderText('789...'), '789123');
-    fireEvent.changeText(getByPlaceholderText('0.00'), '4,99');
-    fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
-    fireEvent.press(getByText('save'));
+    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('789...'), '789123');
+    await fireEvent.changeText(getByPlaceholderText('0.00'), '4,99');
+    await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
+    await fireEvent.press(getByText('save'));
 
     await waitFor(() => {
       expect(mockStorage.savePriceEntry).toHaveBeenCalledWith(expect.objectContaining({
@@ -168,17 +168,17 @@ describe('RegisterScreen', () => {
     });
   });
 
-  it('rejects a zero price before saving', async () => {
-    const { getByPlaceholderText, getByText } = render(
+  it.each(['0', '-1', '1e3', '4,999', 'abc'])('rejects invalid price %s before saving', async (input) => {
+    const { getByPlaceholderText, getByText } = await render(
       <SupermarketProvider>
         <RegisterScreen />
       </SupermarketProvider>
     );
 
-    fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    fireEvent.changeText(getByPlaceholderText('0.00'), '0');
-    fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
-    fireEvent.press(getByText('save'));
+    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('0.00'), input);
+    await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
+    await fireEvent.press(getByText('save'));
 
     await waitFor(() => {
       expect(mockAlert).toHaveBeenCalledWith('invalid_price', 'enter_valid_price');
