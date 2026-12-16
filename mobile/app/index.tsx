@@ -29,7 +29,7 @@ export default function LandingScreen() {
                 </View>
                 <Text style={styles.appName}>TaQuanto?</Text>
                 <Text style={styles.tagline}>
-                    Compare preços, economize e compartilhe ofertas com a comunidade.
+                    Compare preços e acompanhe as melhores ofertas para economizar.
                 </Text>
             </View>
 
@@ -44,7 +44,7 @@ export default function LandingScreen() {
 
                 <TouchableOpacity
                     style={styles.createAccountButton}
-                    onPress={() => router.push('/auth/login')} // Register often goes to login page first or same flow
+                    onPress={() => router.push('/auth/register')}
                 >
                     <Text style={styles.createAccountText}>Criar uma conta</Text>
                 </TouchableOpacity>
