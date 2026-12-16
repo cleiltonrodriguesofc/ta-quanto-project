@@ -2,27 +2,32 @@ import { IPriceRepository } from '@/src/domain/repositories';
 import { Price } from '@/src/domain/entities';
 
 export class GetProductsBySupermarketUseCase {
-  constructor(private priceRepo: IPriceRepository) {}
+  constructor(
+    private readonly remotePrices: IPriceRepository,
+    private readonly localPrices: IPriceRepository,
+  ) {}
 
+  /** Include prices saved on this device while their upload is pending. */
   async execute(supermarketName: string): Promise<Price[]> {
-    const prices = await this.priceRepo.getAll();
+    const [remote, local] = await Promise.allSettled([
+      this.remotePrices.getAll(),
+      this.localPrices.getAll(),
+    ]);
+    if (remote.status === 'rejected' && local.status === 'rejected') throw remote.reason;
 
-    // Filter by supermarket and deduplicate by barcode/name, keeping the latest price
-    const supermarketPrices = prices.filter(p => p.supermarket === supermarketName);
-    const productMap = new Map<string, Price>();
-
-    for (const price of supermarketPrices) {
+    const prices = [
+      ...(remote.status === 'fulfilled' ? remote.value : []),
+      ...(local.status === 'fulfilled' ? local.value : []),
+    ];
+    const products = new Map<string, Price>();
+    for (const price of prices) {
+      if (price.supermarket !== supermarketName) continue;
       const key = price.barcode || price.productName;
-      if (!productMap.has(key)) {
-        productMap.set(key, price);
-      } else {
-        const existing = productMap.get(key)!;
-        if (new Date(price.timestamp).getTime() > new Date(existing.timestamp).getTime()) {
-           productMap.set(key, price);
-        }
+      const previous = products.get(key);
+      if (!previous || Date.parse(price.timestamp) >= Date.parse(previous.timestamp)) {
+        products.set(key, price);
       }
     }
-
-    return Array.from(productMap.values());
+    return [...products.values()];
   }
 }

@@ -4,17 +4,20 @@ import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import ShopScreen from '../(tabs)/shop';
 import { useSupermarketSession } from '@/context/SupermarketContext';
+import { getProductsBySupermarketName } from '@/utils/supermarketService';
 import * as basketService from '@/utils/basketService';
 
 
 // Mock Dependencies
+const mockPush = jest.fn();
+
 jest.mock('expo-router', () => ({
     useRouter: () => ({
-        push: jest.fn(),
+        push: mockPush,
         replace: jest.fn(),
         back: jest.fn(),
     }),
-    useFocusEffect: (cb: any) => cb(), // Execute immediately
+    useFocusEffect: (callback: React.EffectCallback) => jest.requireActual('react').useEffect(callback, [callback]),
 }));
 
 jest.mock('react-i18next', () => {
@@ -42,9 +45,14 @@ jest.mock('@/context/SupermarketContext', () => ({
 jest.mock('@/utils/basketService');
 jest.mock('@/utils/supermarketService');
 
-jest.mock('@/components/SupermarketSelector', () => ({
-    SupermarketSelector: () => <></>,
-}));
+jest.mock('@/components/SupermarketSelector', () => {
+    const { Text } = jest.requireActual('react-native');
+    return {
+        SupermarketSelector: ({ onSelect }: { onSelect: (name: string) => void }) => (
+            <Text onPress={() => onSelect('Mercado Novo')}>Mercado Novo</Text>
+        ),
+    };
+});
 
 // Mock Modal
 jest.mock('react-native', () => {
@@ -93,6 +101,38 @@ describe('ShopScreen - Saved Lists Management', () => {
         // Mock console.log to verify logging requirements
         jest.spyOn(console, 'log').mockImplementation(() => { });
         jest.spyOn(console, 'error').mockImplementation(() => { });
+    });
+
+    it('switches supermarkets, opens barcode registration and lets the shopper choose a quantity', async () => {
+        const product = {
+            id: 'new-price', barcode: '7891000325858', productName: 'Café',
+            supermarket: 'Mercado Novo', price: 12, timestamp: '2026-12-16T12:00:00Z',
+        };
+        jest.mocked(getProductsBySupermarketName).mockResolvedValue([product]);
+        const screen = await render(<ShopScreen />);
+
+        await fireEvent.press(screen.getByText('Test Market · change_supermarket'));
+        expect(screen.getByText('where_shopping')).toBeTruthy();
+        await fireEvent.press(screen.getByText('Mercado Novo'));
+        expect(mockSetSelectedSupermarket).toHaveBeenCalledWith('Mercado Novo');
+
+        mockUseSupermarketSession.mockReturnValue({
+            ...mockUseSupermarketSession(), selectedSupermarket: 'Mercado Novo',
+        });
+        await screen.rerender(<ShopScreen />);
+        expect(await screen.findByText('Café')).toBeTruthy();
+        expect(getProductsBySupermarketName).toHaveBeenLastCalledWith('Mercado Novo');
+        await fireEvent.press(screen.getByText('register_store_product'));
+        expect(mockPush).toHaveBeenCalledWith({
+            pathname: '/scan', params: { shopSupermarket: 'Mercado Novo' },
+        });
+        expect(mockAddToBasket).not.toHaveBeenCalled();
+
+        await fireEvent.press(screen.getByLabelText('increase_quantity'));
+        await fireEvent.press(screen.getByLabelText('add_to_basket'));
+        expect(mockAddToBasket).toHaveBeenCalledWith(expect.objectContaining({
+            productName: 'Café', supermarket: 'Mercado Novo', quantity: 2,
+        }));
     });
 
     const savedListsMock = [

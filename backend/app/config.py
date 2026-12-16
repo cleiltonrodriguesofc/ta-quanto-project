@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 30
     cosmos_api_token: str = ""
     go_upc_api_key: str = ""
+    oscbr_username: str = ""
+    oscbr_password: str = ""
+    si5_api_token: str = ""
     product_catalog_sync_enabled: bool = True
     product_catalog_sync_interval_seconds: int = 86400
     product_catalog_sync_start_delay_seconds: int = 60
