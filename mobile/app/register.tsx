@@ -130,21 +130,30 @@ export default function RegisterScreen() {
   };
 
   const handleSave = async () => {
-    if (!productName || !price || !supermarket || !barcode) {
+    const productNameValue = productName.trim();
+    const supermarketValue = supermarket.trim();
+    const barcodeValue = barcode.trim();
+    const priceText = price.trim();
+
+    if (!productNameValue || !priceText || !supermarketValue || !barcodeValue) {
       Alert.alert(t('missing_info'), t('fill_required'));
       return;
     }
 
-    const priceValue = parseFloat(price.replace(',', '.'));
+    const priceValue = Number(priceText.replace(',', '.'));
+    if (!Number.isFinite(priceValue) || priceValue <= 0) {
+      Alert.alert(t('invalid_price'), t('enter_valid_price'));
+      return;
+    }
 
     setIsLoading(true);
     try {
       await savePriceEntry({
-        productName,
+        productName: productNameValue,
         price: priceValue,
-        supermarket,
-        barcode,
-        brand,
+        supermarket: supermarketValue,
+        barcode: barcodeValue,
+        brand: brand.trim(),
         imageUrl,
         timestamp: new Date().toISOString(),
         location: undefined,
@@ -154,8 +163,8 @@ export default function RegisterScreen() {
 
       if (isFromBasket) {
         await addToBasket({
-          barcode,
-          productName,
+          barcode: barcodeValue,
+          productName: productNameValue,
           price: priceValue,
           quantity: 1, // Default to 1 since we removed quantity input
           supermarket,
@@ -175,7 +184,7 @@ export default function RegisterScreen() {
             } else if (fromProduct) {
               router.back();
             } else {
-              router.replace(`/product/${barcode}`);
+              router.replace(`/product/${barcodeValue}`);
             }
           }
         },
@@ -250,13 +259,25 @@ export default function RegisterScreen() {
           </View>
 
           <View style={styles.inputGroup}>
+            <Text style={styles.label}>{t('barcode_label')} *</Text>
+            <TextInput
+              style={styles.input}
+              value={barcode}
+              onChangeText={setBarcode}
+              placeholder="789..."
+              autoCapitalize="characters"
+              autoCorrect={false}
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('how_much_is_it')} *</Text>
             <TextInput
               style={styles.input}
               value={price}
               onChangeText={setPrice}
               placeholder="0.00"
-              keyboardType="numeric"
+              keyboardType="decimal-pad"
             />
           </View>
 
