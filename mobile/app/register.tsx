@@ -141,7 +141,7 @@ export default function RegisterScreen() {
     }
 
     const priceValue = Number(priceText.replace(',', '.'));
-    if (!Number.isFinite(priceValue) || priceValue <= 0) {
+    if (!/^\d+(?:[.,]\d{1,2})?$/.test(priceText) || !Number.isFinite(priceValue) || priceValue <= 0) {
       Alert.alert(t('invalid_price'), t('enter_valid_price'));
       return;
     }
@@ -184,7 +184,7 @@ export default function RegisterScreen() {
             } else if (fromProduct) {
               router.back();
             } else {
-              router.replace(`/product/${barcodeValue}`);
+              router.replace({ pathname: '/product/[barcode]', params: { barcode: barcodeValue } });
             }
           }
         },
@@ -263,6 +263,7 @@ export default function RegisterScreen() {
             <TextInput
               style={styles.input}
               value={barcode}
+              editable={!params.barcode}
               onChangeText={setBarcode}
               placeholder="789..."
               autoCapitalize="characters"
