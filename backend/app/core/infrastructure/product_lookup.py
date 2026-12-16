@@ -91,7 +91,8 @@ async def _prodbr(client, barcode):
     response = await client.get(f"https://prodbr.thenorian.com/api/v1/barcode/{barcode}")
     response.raise_for_status()
     data = response.json()
-    return _product(data.get("name"), data.get("brand"), None, [data.get("category")], "prodbr", "ODbL")
+    category = data.get("category") or {}
+    return _product(data.get("name"), data.get("brand"), None, [category.get("path")], "prodbr", "ODbL")
 
 
 async def _oscbr(client, barcode):
