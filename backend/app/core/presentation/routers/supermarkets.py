@@ -3,7 +3,8 @@ Supermarkets router
 """
 from typing import Optional
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+from typing import Annotated
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.infrastructure.database.session import get_db
@@ -23,7 +24,7 @@ class SupermarketOut(BaseModel):
 
 
 class CreateSupermarketRequest(BaseModel):
-    name: str
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
     address: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
