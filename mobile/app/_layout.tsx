@@ -10,13 +10,15 @@ if (typeof ErrorUtils !== 'undefined') {
 
 import { useEffect, useState } from 'react';
 import '@/utils/i18n';
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { useBackendWarmup } from '@/hooks/useBackendWarmup';
 import { SupermarketProvider } from '@/context/SupermarketContext';
-import { AuthProvider } from '@/context/AuthContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AddPriceButton } from '@/components/AddPriceButton';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 
 function WarmupBanner({ status }: { status: string }) {
   const [opacity] = useState(new Animated.Value(0));
@@ -49,6 +51,18 @@ function WarmupBanner({ status }: { status: string }) {
     </Animated.View>;
   }
   return null;
+}
+
+function GlobalAddPriceButton() {
+  const { session } = useAuth();
+  const [section] = useSegments();
+  const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
+  const inTabs = section === '(tabs)';
+
+  if (!session || (!inTabs && section !== 'supermarket')) return null;
+
+  return <AddPriceButton bottom={inTabs ? 96 : bottom + 16} onPress={() => router.push('/scan')} />;
 }
 
 export default function RootLayout() {
@@ -109,6 +123,7 @@ export default function RootLayout() {
           <Stack.Screen name="supermarket/[id]" />
           <Stack.Screen name="+not-found" />
         </Stack>
+        <GlobalAddPriceButton />
         <StatusBar style="auto" />
         {showBanner && <WarmupBanner status={warmupStatus} />}
       </SupermarketProvider>
