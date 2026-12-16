@@ -24,6 +24,16 @@ import { SupermarketSelector } from '@/components/SupermarketSelector';
 import { useSupermarketSession } from '@/context/SupermarketContext';
 import { useTranslation } from 'react-i18next';
 
+const SOURCE_ATTRIBUTIONS: Record<string, string> = {
+  openfoodfacts: 'Open Food Facts · ODbL/DbCL · CC BY-SA',
+  openbeautyfacts: 'Open Beauty Facts · ODbL/DbCL · CC BY-SA',
+  openpetfoodfacts: 'Open Pet Food Facts · ODbL/DbCL · CC BY-SA',
+  openproductsfacts: 'Open Products Facts · ODbL/DbCL · CC BY-SA',
+  prodbr: 'ProdBR · ODbL',
+  oscbr: 'OSCBR',
+  si5: 'SI5 Global',
+};
+
 let globalLastLoggedBarcode: string | null = null;
 
 export default function RegisterScreen() {
@@ -239,9 +249,9 @@ export default function RegisterScreen() {
             )}
           </View>
 
-          {productSource === 'openfoodfacts' && (
+          {SOURCE_ATTRIBUTIONS[productSource] && (
             <Text style={styles.sourceAttribution}>
-              Product data: Open Food Facts (ODbL/DbCL). Product images: CC BY-SA.
+              {SOURCE_ATTRIBUTIONS[productSource]}
             </Text>
           )}
 
