@@ -13,6 +13,19 @@ Priorizar leituras no cache local e no catálogo central do TaQuanto?, usando fo
 - O FastAPI inicia uma tarefa assíncrona no próprio processo e roda a importação automaticamente, com intervalo configurável. O progresso de cada categoria fica salvo no banco para retomar depois de reinícios.
 - A tela de cadastro mostra a atribuição para registros de Open Food Facts.
 
+## Consulta gratuita por código de barras
+
+Se o catálogo local e o histórico de preços não resolverem o código, o backend consulta a API unificada do Open Food Facts (inclui Beauty, Pet Food e Products Facts) e o ProdBR. Essas fontes não exigem credenciais de leitura.
+
+Para habilitar os outros provedores, use contas no plano gratuito e configure as variáveis no backend:
+
+- `OSCBR_USERNAME` e `OSCBR_PASSWORD`: a aplicação solicita e reutiliza o token de acesso enquanto estiver válido.
+- `SI5_API_TOKEN`: token da API SI5 Global. A franquia anunciada para o plano gratuito é de 30 consultas por dia.
+
+O backend salva o primeiro resultado que contém nome de produto e guarda a fonte e a licença. A consulta traz metadados do produto. Os preços exibidos pelo TáQuanto continuam vindo dos registros por supermercado. Quando uma fonte falha ou atinge a cota, a consulta tenta a próxima.
+
+Referências: [Open Facts](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/scanning-cosmetics-pet-food-and-other-products/), [ProdBR](https://prodbr.thenorian.com/sobre), [OSCBR](https://gtin.rscsistemas.com.br/documentacao) e [SI5](https://global.si5.com.br/documentacao).
+
 ## Agendador integrado ao FastAPI
 
 O FastAPI inicia a rotina de importação no startup; não é preciso criar um Cron Job ou outro serviço no Render. A primeira execução começa após 60 segundos por padrão e se repete a cada 24 horas. Cada ciclo consulta as categorias configuradas, com pausa entre requisições. A posição de cada categoria permanece no banco, então a importação continua após reinício do processo.

@@ -20,7 +20,6 @@ import {
     Plus,
     ShoppingCart,
     ChevronRight,
-    CirclePlus as PlusCircle,
     X,
     Search,
     ArrowLeft,
@@ -83,11 +82,8 @@ export default function ShopScreen() {
         if (!selectedSupermarket) {
             console.log('[Shop] No supermarket selected, forcing SELECT step');
             setCurrentStep('SELECT');
-        } else if (currentStep === 'SELECT') {
-            console.log('[Shop] Supermarket selected:', selectedSupermarket, 'moving to BASKET');
-            setCurrentStep('BASKET');
         }
-    }, [selectedSupermarket, currentStep]);
+    }, [selectedSupermarket]);
 
     useFocusEffect(
         useCallback(() => {
@@ -97,31 +93,35 @@ export default function ShopScreen() {
         }, [isShopMode, setShopMode])
     );
 
-    const loadLookupProducts = useCallback(async () => {
-        if (!selectedSupermarket) return;
+    useFocusEffect(useCallback(() => {
+        if (currentStep !== 'LOOKUP' || !selectedSupermarket) return;
+        let active = true;
+        setLookupProducts([]);
         setIsLoadingLookup(true);
-        try {
-            const products = await getProductsBySupermarketName(selectedSupermarket);
-            // Deduplicate by barcode to show unique products
-            const uniqueProducts: PriceEntry[] = [];
-            const seenBarcodes = new Set();
-            products.forEach(p => {
-                if (!seenBarcodes.has(p.barcode)) {
-                    seenBarcodes.add(p.barcode);
-                    uniqueProducts.push(p);
-                }
+        getProductsBySupermarketName(selectedSupermarket)
+            .then(products => {
+                if (active) setLookupProducts(products);
+            })
+            .catch(error => console.error('Error loading lookup products:', error))
+            .finally(() => {
+                if (active) setIsLoadingLookup(false);
             });
-            setLookupProducts(uniqueProducts);
-        } catch (error) {
-            console.error('Error loading lookup products:', error);
-        } finally {
-            setIsLoadingLookup(false);
-        }
-    }, [selectedSupermarket]);
+        return () => { active = false; };
+    }, [currentStep, selectedSupermarket]));
 
+    const selectSupermarket = (name: string) => {
+        setSelectedSupermarket(name);
+        setSearchQuery('');
+        setLookupQuantities({});
+        setEditingLookupBarcode(null);
+        setCurrentStep('LOOKUP');
+    };
 
-
-
+    const registerProductInStore = () => {
+        if (!selectedSupermarket) return;
+        setSearchQuery('');
+        router.push({ pathname: '/scan', params: { shopSupermarket: selectedSupermarket } });
+    };
 
     // List Management State
     const [editListModalVisible, setEditListModalVisible] = useState(false);
@@ -208,12 +208,10 @@ export default function ShopScreen() {
     };
 
     useEffect(() => {
-        if (currentStep === 'LOOKUP') {
-            loadLookupProducts();
-        } else if (currentStep === 'SAVED_LISTS') {
+        if (currentStep === 'SAVED_LISTS') {
             loadSavedLists();
         }
-    }, [currentStep, selectedSupermarket, loadLookupProducts, loadSavedLists]);
+    }, [currentStep, loadSavedLists]);
 
     const handleLoadSavedBasket = (savedBasket: any) => {
         Alert.alert(
@@ -464,7 +462,7 @@ export default function ShopScreen() {
 
     const filteredLookup = lookupProducts.filter(p =>
         p.productName.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !basket.some(b => b.barcode === p.barcode)
+        !basket.some(b => b.barcode === p.barcode && b.supermarket === selectedSupermarket)
     );
 
     if (currentStep === 'SELECT') {
@@ -482,7 +480,7 @@ export default function ShopScreen() {
                     <View style={{ width: '100%', paddingHorizontal: 20 }}>
                         <SupermarketSelector
                             selectedSupermarket={selectedSupermarket || ''}
-                            onSelect={setSelectedSupermarket}
+                            onSelect={selectSupermarket}
                         />
                     </View>
                 </View>
@@ -497,7 +495,12 @@ export default function ShopScreen() {
                     <TouchableOpacity onPress={() => setCurrentStep('BASKET')} style={styles.backButton}>
                         <ArrowLeft size={24} color="#FFFFFF" />
                     </TouchableOpacity>
-                    <Text style={styles.title}>{t('add_to_basket')}</Text>
+                    <View>
+                        <Text style={styles.title}>{t('add_to_basket')}</Text>
+                        <TouchableOpacity accessibilityRole="button" onPress={() => setCurrentStep('SELECT')}>
+                            <Text style={styles.supermarketText}>{selectedSupermarket} · {t('change_supermarket')}</Text>
+                        </TouchableOpacity>
+                    </View>
                     <View style={{ width: 24 }} />
                 </View>
 
@@ -518,6 +521,15 @@ export default function ShopScreen() {
                         )}
                     </View>
                 </View>
+
+                <TouchableOpacity
+                    style={styles.registerStoreProductButton}
+                    accessibilityRole="button"
+                    onPress={registerProductInStore}
+                >
+                    <Camera size={20} color="#FFFFFF" />
+                    <Text style={styles.scanSmallButtonText}>{t('register_store_product')}</Text>
+                </TouchableOpacity>
 
                 {isLoadingLookup ? (
                     <View style={styles.emptyContainer}>
@@ -575,6 +587,7 @@ export default function ShopScreen() {
 
                                             <TouchableOpacity
                                                 style={styles.qtyButtonSmall}
+                                                accessibilityLabel={t('increase_quantity', { defaultValue: '+' })}
                                                 onPress={() => updateLookupQuantity(item.barcode || '', 1)}
                                             >
                                                 <Plus size={16} color="#3A7DE8" />
@@ -583,6 +596,7 @@ export default function ShopScreen() {
 
                                         <TouchableOpacity
                                             style={styles.addButton}
+                                            accessibilityLabel={t('add_to_basket')}
                                             onPress={() => handleAddFromLookup(item)}
                                         >
                                             <Plus size={20} color="#FFFFFF" />
@@ -593,33 +607,11 @@ export default function ShopScreen() {
                             ListEmptyComponent={
                                 <View style={styles.emptyContainer}>
                                     <Text style={styles.emptyTitle}>{t('no_products_found')}</Text>
-                                    <Text style={styles.emptySubtitle}>{t('be_the_first')}</Text>
-                                    <TouchableOpacity
-                                        style={styles.scanLargeButton}
-                                        onPress={() => {
-                                            console.log('[Shop] Navigating to scanner from empty lookup');
-                                            router.push('/scan?fromBasket=true');
-                                        }}
-                                    >
-                                        <Camera size={24} color="#FFFFFF" />
-                                        <Text style={styles.scanLargeButtonText}>{t('scan_product')}</Text>
-                                    </TouchableOpacity>
                                 </View>
                             }
                         />
 
                         <View style={styles.lookupFixedFooter}>
-                            <TouchableOpacity
-                                style={styles.scanSmallButton}
-                                onPress={() => {
-                                    console.log('[Shop] Navigating to scanner from lookup footer');
-                                    router.push('/scan?fromBasket=true');
-                                }}
-                            >
-                                <Camera size={20} color="#FFFFFF" />
-                                <Text style={styles.scanSmallButtonText}>{t('scan_product')}</Text>
-                            </TouchableOpacity>
-
                             <TouchableOpacity
                                 style={styles.secondarySmallButton}
                                 onPress={() => {
@@ -743,16 +735,16 @@ export default function ShopScreen() {
                 </Modal>
 
                 <TouchableOpacity
-                    style={styles.fab}
+                    style={styles.createListButton}
                     onPress={() => {
-                        console.log('[Shop] Create new list requested (FAB)');
                         setActiveSavedListId(null);
                         setListName('');
                         replaceBasket([]); // Start fresh
                         setCurrentStep('BASKET');
                     }}
                 >
-                    <Plus size={32} color="#FFFFFF" />
+                    <Plus size={20} color="#FFFFFF" />
+                    <Text style={styles.createListButtonText}>{t('new_shopping_list')}</Text>
                 </TouchableOpacity>
             </View>
         );
@@ -766,7 +758,7 @@ export default function ShopScreen() {
                     {selectedSupermarket && (
                         <TouchableOpacity onPress={() => setCurrentStep('SELECT')} style={styles.supermarketHeader}>
                             <Store size={14} color="#E0E7FF" />
-                            <Text style={styles.supermarketText}>{selectedSupermarket}</Text>
+                            <Text style={styles.supermarketText}>{selectedSupermarket} · {t('change_supermarket')}</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -788,7 +780,7 @@ export default function ShopScreen() {
                         <ShoppingCart size={64} color="#CBD5E1" />
                     </View>
                     <Text style={styles.emptyTitle}>{t('empty_basket')}</Text>
-                    <Text style={styles.emptySubtitle}>{t('start_sharing_community_msg')}</Text>
+                    <Text style={styles.emptySubtitle}>{t('select_supermarket_session_desc')}</Text>
                     <TouchableOpacity
                         style={styles.addFirstButton}
                         onPress={() => {
@@ -859,15 +851,11 @@ export default function ShopScreen() {
                 </View>
             )}
 
-            <TouchableOpacity
-                style={styles.fab}
-                onPress={() => {
-                    console.log('[Shop] FAB clicked - moving to LOOKUP');
-                    setCurrentStep('LOOKUP');
-                }}
-            >
-                <PlusCircle size={24} color="#FFFFFF" />
-            </TouchableOpacity>
+            {basket.length > 0 && (
+                <TouchableOpacity style={styles.registerStoreProductButton} onPress={() => setCurrentStep('LOOKUP')}>
+                    <Text style={styles.scanSmallButtonText}>{t('add_to_basket')}</Text>
+                </TouchableOpacity>
+            )}
 
             {/* Save List Modal */}
             <Modal
@@ -1118,21 +1106,6 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: '600',
     },
-    scanLargeButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#10B981',
-        paddingHorizontal: 20,
-        paddingVertical: 12,
-        borderRadius: 8,
-        gap: 8,
-        marginTop: 10,
-    },
-    scanLargeButtonText: {
-        color: '#FFFFFF',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
     secondaryLargeButton: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1153,13 +1126,15 @@ const styles = StyleSheet.create({
     lookupFixedFooter: {
         backgroundColor: '#FFFFFF',
         padding: 20,
+        paddingRight: 86,
         borderTopWidth: 1,
         borderTopColor: '#E2E8F0',
         flexDirection: 'row',
         gap: 12,
     },
-    scanSmallButton: {
-        flex: 1,
+    registerStoreProductButton: {
+        marginHorizontal: 20,
+        marginBottom: 12,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -1244,22 +1219,6 @@ const styles = StyleSheet.create({
         color: '#3A7DE8',
         fontSize: 16,
         fontWeight: '600',
-    },
-    fab: {
-        position: 'absolute',
-        bottom: 30,
-        right: 30,
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        backgroundColor: '#10B981',
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 4,
-        elevation: 8,
     },
     modalOverlay: {
         flex: 1,

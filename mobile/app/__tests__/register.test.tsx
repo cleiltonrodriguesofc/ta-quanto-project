@@ -12,11 +12,14 @@ jest.mock('expo-location');
 
 
 // Mock expo-router
+const mockBack = jest.fn();
+
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: jest.fn(),
     replace: jest.fn(),
-    back: jest.fn(),
+    back: mockBack,
+    canGoBack: () => true,
   }),
   useLocalSearchParams: jest.fn(() => ({ barcode: '123456' })),
 }));
@@ -184,6 +187,30 @@ describe('RegisterScreen', () => {
       expect(mockAlert).toHaveBeenCalledWith('invalid_price', 'enter_valid_price');
     });
     expect(mockStorage.savePriceEntry).not.toHaveBeenCalled();
+  });
+
+  it('saves a price for the selected store and returns to its list', async () => {
+    mockUseLocalSearchParams.mockReturnValue({
+      barcode: '7891000325858', shopSupermarket: 'Mercado Novo', fromBasket: 'true',
+    });
+    const form = await render(
+      <SupermarketProvider>
+        <RegisterScreen />
+      </SupermarketProvider>
+    );
+    expect(form.queryByTestId('supermarket-selector')).toBeNull();
+    expect(form.getByText('Mercado Novo')).toBeTruthy();
+    await fireEvent.changeText(form.getByPlaceholderText('e.g., Coca-Cola 2L'), 'Café');
+    await fireEvent.changeText(form.getByPlaceholderText('0.00'), '12,50');
+    await fireEvent.press(form.getByText('save'));
+
+    await waitFor(() => {
+      expect(mockStorage.savePriceEntry).toHaveBeenCalledWith(expect.objectContaining({
+        barcode: '7891000325858', productName: 'Café', supermarket: 'Mercado Novo', price: 12.5,
+      }));
+      expect(mockBack).toHaveBeenCalledTimes(1);
+    });
+    expect(mockAlert).not.toHaveBeenCalled();
   });
 
   /*

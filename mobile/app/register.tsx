@@ -24,12 +24,23 @@ import { SupermarketSelector } from '@/components/SupermarketSelector';
 import { useSupermarketSession } from '@/context/SupermarketContext';
 import { useTranslation } from 'react-i18next';
 
+const SOURCE_ATTRIBUTIONS: Record<string, string> = {
+  openfoodfacts: 'Open Food Facts · ODbL/DbCL · CC BY-SA',
+  openbeautyfacts: 'Open Beauty Facts · ODbL/DbCL · CC BY-SA',
+  openpetfoodfacts: 'Open Pet Food Facts · ODbL/DbCL · CC BY-SA',
+  openproductsfacts: 'Open Products Facts · ODbL/DbCL · CC BY-SA',
+  prodbr: 'ProdBR · ODbL',
+  oscbr: 'OSCBR',
+  si5: 'SI5 Global',
+};
+
 let globalLastLoggedBarcode: string | null = null;
 
 export default function RegisterScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const fromProduct = params.fromProduct === 'true';
+  const shopSupermarket = typeof params.shopSupermarket === 'string' ? params.shopSupermarket : '';
   const { t } = useTranslation();
   const { selectedSupermarket, setSelectedSupermarket, addToBasket } = useSupermarketSession();
   // Track which barcode we last initialized for, so re-navigating to the same
@@ -75,10 +86,10 @@ export default function RegisterScreen() {
     }
 
     // Keep supermarket in sync with the global session.
-    if (selectedSupermarket) {
-      setSupermarket(selectedSupermarket);
+    if (shopSupermarket || selectedSupermarket) {
+      setSupermarket(shopSupermarket || selectedSupermarket || '');
     }
-  }, [params, selectedSupermarket]);
+  }, [params, selectedSupermarket, shopSupermarket]);
 
   useEffect(() => {
     const scannedBarcode = typeof params.barcode === 'string' ? params.barcode : '';
@@ -129,9 +140,14 @@ export default function RegisterScreen() {
     setSelectedSupermarket(name); // Update global session
   };
 
+  const returnToShopList = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/shop');
+  };
+
   const handleSave = async () => {
     const productNameValue = productName.trim();
-    const supermarketValue = supermarket.trim();
+    const supermarketValue = (shopSupermarket || supermarket).trim();
     const barcodeValue = barcode.trim();
     const priceText = price.trim();
 
@@ -158,6 +174,11 @@ export default function RegisterScreen() {
         timestamp: new Date().toISOString(),
         location: undefined,
       });
+
+      if (shopSupermarket) {
+        returnToShopList();
+        return;
+      }
 
       const isFromBasket = params.fromBasket === 'true';
 
@@ -211,7 +232,11 @@ export default function RegisterScreen() {
     >
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => fromProduct ? router.back() : router.replace('/(tabs)')}
+          onPress={() => {
+            if (shopSupermarket) returnToShopList();
+            else if (fromProduct) router.back();
+            else router.replace('/(tabs)');
+          }}
           style={styles.backButton}
         >
           <ArrowLeft size={24} color="#FFFFFF" />
@@ -239,9 +264,9 @@ export default function RegisterScreen() {
             )}
           </View>
 
-          {productSource === 'openfoodfacts' && (
+          {SOURCE_ATTRIBUTIONS[productSource] && (
             <Text style={styles.sourceAttribution}>
-              Product data: Open Food Facts (ODbL/DbCL). Product images: CC BY-SA.
+              {SOURCE_ATTRIBUTIONS[productSource]}
             </Text>
           )}
 
@@ -285,10 +310,14 @@ export default function RegisterScreen() {
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('supermarket')} *</Text>
-            <SupermarketSelector
-              selectedSupermarket={supermarket}
-              onSelect={handleSupermarketChange}
-            />
+            {shopSupermarket ? (
+              <Text style={styles.input}>{shopSupermarket}</Text>
+            ) : (
+              <SupermarketSelector
+                selectedSupermarket={supermarket}
+                onSelect={handleSupermarketChange}
+              />
+            )}
           </View>
 
           <View style={styles.inputGroup}>

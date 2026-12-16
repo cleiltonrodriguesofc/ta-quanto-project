@@ -51,6 +51,7 @@ export const lookupProductUseCase = new LookupProductUseCase(apiProductRepositor
 
 export const getProductsBySupermarketUseCase = new GetProductsBySupermarketUseCase(
   apiPriceRepository,
+  asyncStoragePriceRepository,
 );
 
 export const getUserProfileUseCase = new GetUserProfileUseCase(
