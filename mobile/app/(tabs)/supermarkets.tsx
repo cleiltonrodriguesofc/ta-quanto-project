@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
     View,
     Text,
@@ -10,7 +10,7 @@ import {
     ActivityIndicator,
     Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Store, Search, MapPin } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Supermarket } from '@/types/supermarket';
@@ -47,7 +47,7 @@ export default function SupermarketsScreen() {
         }
     };
 
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         try {
             const data = await getSupermarkets();
             setSupermarkets(data);
@@ -56,11 +56,11 @@ export default function SupermarketsScreen() {
         } finally {
             setLoading(false);
         }
-    };
-
-    useEffect(() => {
-        loadData();
     }, []);
+
+    useFocusEffect(useCallback(() => {
+        void loadData();
+    }, [loadData]));
 
     const onRefresh = async () => {
         setRefreshing(true);
