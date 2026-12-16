@@ -13,6 +13,7 @@ from app.config import settings
 from app.core.infrastructure.auth.dependencies import get_current_user
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel
 from app.core.infrastructure.database.session import get_db
+from app.core.infrastructure.product_lookup import lookup_free_product
 
 logger = logging.getLogger("taquanto.products")
 router = APIRouter(prefix="/api/v1/products", tags=["products"])
@@ -160,25 +161,7 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
     # External lookups are the slow path. Cache successful results for future users.
     product_data = None
     async with httpx.AsyncClient(timeout=6.0, headers={"User-Agent": OFF_USER_AGENT}) as client:
-        try:
-            response = await client.get(
-                f"https://world.openfoodfacts.org/api/v2/product/{barcode}",
-                params={"fields": "code,product_name,product_name_pt,brands,image_url,image_front_small_url,categories_tags"},
-            )
-            if response.status_code == 200:
-                payload = response.json()
-                data = payload.get("product") or {}
-                name = data.get("product_name_pt") or data.get("product_name")
-                if payload.get("status") == 1 and name:
-                    product_data = {
-                        "name": name, "brand": data.get("brands"),
-                        "image_url": data.get("image_front_small_url") or data.get("image_url"),
-                        "categories": data.get("categories_tags") or [],
-                        "source": "openfoodfacts",
-                        "license": "ODbL/DbCL; images CC BY-SA",
-                    }
-        except Exception as exc:
-            logger.info("Open Food Facts lookup failed for %s: %s", barcode, exc)
+        product_data = await lookup_free_product(client, barcode)
 
         if product_data is None and settings.cosmos_api_token:
             try:
