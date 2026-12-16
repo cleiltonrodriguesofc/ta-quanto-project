@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Camera, CreditCard as Edit3 } from 'lucide-react-native';
+import { Camera } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
 
@@ -27,10 +27,6 @@ export default function AddScreen() {
     router.push('/scan');
   };
 
-  const handleManualEntry = () => {
-    router.push('/register');
-  };
-
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -39,8 +35,6 @@ export default function AddScreen() {
       </View>
 
       <View style={styles.content}>
-        <Text style={styles.sectionTitle}>{t('choose_add_method')}</Text>
-
         <TouchableOpacity
           style={styles.optionCard}
           onPress={handleScanProduct}
@@ -53,22 +47,6 @@ export default function AddScreen() {
             <Text style={styles.optionTitle}>{t('scan_product')}</Text>
             <Text style={styles.optionDescription}>
               {t('scan_product_desc')}
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.optionCard}
-          onPress={handleManualEntry}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.iconContainer, { backgroundColor: '#10B981' + '20' }]}>
-            <Edit3 size={32} color="#10B981" />
-          </View>
-          <View style={styles.optionContent}>
-            <Text style={styles.optionTitle}>{t('manual_entry')}</Text>
-            <Text style={styles.optionDescription}>
-              {t('manual_entry_desc')}
             </Text>
           </View>
         </TouchableOpacity>
@@ -109,12 +87,6 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
     paddingTop: 30,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 24,
   },
   optionCard: {
     backgroundColor: '#FFFFFF',
