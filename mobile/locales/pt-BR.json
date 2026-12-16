@@ -2,6 +2,8 @@
     "welcome": "Bem-vindo ao TaQuanto?",
     "recent_prices": "Preços Recentes",
     "scan_barcode": "Escanear Código de Barras",
+    "type_barcode": "Digitar código de barras",
+    "find_barcode_product": "Buscar produto",
     "enter_manually": "Digitar Manualmente",
     "profile": "Perfil",
     "home": "Início",
