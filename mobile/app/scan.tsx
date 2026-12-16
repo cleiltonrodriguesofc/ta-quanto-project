@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Dimensions,
+  TextInput,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter, useFocusEffect, useLocalSearchParams, useIsFocused } from 'expo-router';
@@ -24,6 +25,9 @@ export default function ScanScreen() {
 
   const [scanned, setScanned] = useState(false);
   const [flash, setFlash] = useState(false);
+  const [showBarcodeInput, setShowBarcodeInput] = useState(false);
+  const [typedBarcode, setTypedBarcode] = useState('');
+  const validTypedBarcode = /^(?:[0-9]{8}|[0-9]{12,14})$/.test(typedBarcode);
   const scanHandled = useRef(false);
 
   useFocusEffect(
@@ -35,19 +39,55 @@ export default function ScanScreen() {
 
   const handleBarCodeScanned = ({ data }: { data: string }) => {
     const barcode = data.trim();
-    if (!isFocused || scanHandled.current || !barcode) return;
+    if (!isFocused || scanHandled.current || !barcode || barcode.length > 100) return;
 
     scanHandled.current = true;
     setScanned(true);
+    setShowBarcodeInput(false);
+    setTypedBarcode('');
     router.push({
       pathname: '/product/[barcode]',
       params: { barcode, fromBasket },
     });
   };
 
-  if (!permission) return <View style={styles.container} />;
+  const goBack = () => router.back();
 
-  if (!permission.granted) {
+  const submitBarcode = () => {
+    if (validTypedBarcode) handleBarCodeScanned({ data: typedBarcode });
+  };
+
+  if (showBarcodeInput) {
+    return (
+      <View style={styles.permissionContainer}>
+        <View style={styles.permissionCard}>
+          <Text style={styles.permissionTitle}>{t('type_barcode')}</Text>
+          <TextInput
+            style={styles.barcodeInput}
+            accessibilityLabel={t('barcode_label')}
+            placeholder={t('barcode_label')}
+            value={typedBarcode}
+            onChangeText={value => setTypedBarcode(value.replace(/[^0-9]/g, ''))}
+            keyboardType="number-pad"
+            maxLength={14}
+          />
+          <TouchableOpacity
+            style={[styles.permissionButton, !validTypedBarcode && styles.disabledButton]}
+            onPress={submitBarcode}
+            disabled={!validTypedBarcode}
+            accessibilityRole="button"
+          >
+            <Text style={styles.permissionButtonText}>{t('find_barcode_product')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setShowBarcodeInput(false)}>
+            <Text style={styles.secondaryAction}>{t('cancel')}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  if (!permission?.granted) {
     return (
       <View style={styles.permissionContainer}>
         <View style={styles.permissionCard}>
@@ -55,6 +95,12 @@ export default function ScanScreen() {
           <Text style={styles.permissionDescription}>{t('camera_permission')}</Text>
           <TouchableOpacity style={styles.permissionButton} onPress={requestPermission}>
             <Text style={styles.permissionButtonText}>{t('grant_permission')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setShowBarcodeInput(true)}>
+            <Text style={styles.secondaryAction}>{t('type_barcode')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" onPress={goBack}>
+            <Text style={styles.secondaryAction}>{t('cancel')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -77,7 +123,7 @@ export default function ScanScreen() {
 
       <View style={styles.overlay}>
         <View style={styles.header}>
-          <TouchableOpacity style={styles.iconButton} onPress={() => router.replace('/(tabs)/add')}>
+          <TouchableOpacity style={styles.iconButton} onPress={goBack}>
             <ArrowLeft size={24} color="#FFFFFF" />
           </TouchableOpacity>
           <Text style={styles.title}>{t('scan_barcode')}</Text>
@@ -92,8 +138,8 @@ export default function ScanScreen() {
         </View>
 
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.manualButton} onPress={() => router.push('/register')}>
-            <Text style={styles.manualButtonText}>{t('enter_manually')}</Text>
+          <TouchableOpacity style={styles.manualButton} onPress={() => setShowBarcodeInput(true)}>
+            <Text style={styles.manualButtonText}>{t('type_barcode')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -152,6 +198,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     color: '#FFFFFF',
+  },
+  barcodeInput: {
+    width: '100%',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+    color: '#1F2937',
+  },
+  disabledButton: {
+    opacity: 0.5,
+  },
+  secondaryAction: {
+    color: '#2563EB',
+    paddingTop: 16,
+    fontWeight: '600',
   },
   camera: {
     flex: 1,
