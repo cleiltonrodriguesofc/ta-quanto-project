@@ -8,7 +8,7 @@ import {
   Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Plus, Search } from 'lucide-react-native';
+import { Search } from 'lucide-react-native';
 import { getStoredPrices } from '@/utils/storage';
 import { calculatePotentialSavings } from '@/utils/savings';
 import { PriceEntry } from '@/types/price';
@@ -65,15 +65,6 @@ export default function HomeScreen() {
           <Text style={styles.statLabel}>{t('prices_shared')}</Text>
         </View>
       </View>
-
-      <TouchableOpacity
-        style={styles.addPriceButton}
-        onPress={() => router.push('/(tabs)/add')}
-        accessibilityRole="button"
-      >
-        <Plus size={20} color="#FFFFFF" />
-        <Text style={styles.addPriceButtonText}>{t('add_price')}</Text>
-      </TouchableOpacity>
 
       <View style={styles.recentActivity}>
         <Text style={styles.sectionTitle}>{t('recent_prices')}</Text>
@@ -177,22 +168,6 @@ const styles = StyleSheet.create({
     width: 1,
     backgroundColor: '#E5E7EB',
     marginVertical: 10,
-  },
-  addPriceButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginHorizontal: 20,
-    marginTop: 18,
-    paddingVertical: 15,
-    borderRadius: 12,
-    backgroundColor: '#3A7DE8',
-  },
-  addPriceButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
   },
   sectionTitle: {
     fontSize: 20,
