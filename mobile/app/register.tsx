@@ -211,7 +211,7 @@ export default function RegisterScreen() {
     >
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => fromProduct ? router.back() : router.replace('/(tabs)/add')}
+          onPress={() => fromProduct ? router.back() : router.replace('/(tabs)')}
           style={styles.backButton}
         >
           <ArrowLeft size={24} color="#FFFFFF" />
