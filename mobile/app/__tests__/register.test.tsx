@@ -45,12 +45,14 @@ jest.mock('@/components/SupermarketSelector', () => {
 });
 
 const mockStorage = storage as jest.Mocked<typeof storage>;
+const mockUseLocalSearchParams = jest.requireMock('expo-router').useLocalSearchParams as jest.Mock;
 
 const mockAlert = Alert.alert as jest.Mock;
 
 describe('RegisterScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseLocalSearchParams.mockReturnValue({ barcode: '123456' });
     if (mockStorage.getProductByBarcode) {
       mockStorage.getProductByBarcode.mockResolvedValue(null);
     }
@@ -66,6 +68,7 @@ describe('RegisterScreen', () => {
     expect(getByText('register_price')).toBeTruthy();
     expect(getByText('product_name *')).toBeTruthy();
     expect(getByPlaceholderText('e.g., Coca-Cola 2L')).toBeTruthy();
+    expect(getByPlaceholderText('789...')).toBeTruthy();
     expect(getByPlaceholderText('0.00')).toBeTruthy();
     expect(getByPlaceholderText('e.g., LocalMart, SuperSave')).toBeTruthy();
     expect(getByText('save')).toBeTruthy();
@@ -130,6 +133,57 @@ describe('RegisterScreen', () => {
         expect.any(Array)
       );
     });
+  });
+
+  it('allows manual registration when the barcode is entered', async () => {
+    mockUseLocalSearchParams.mockReturnValue({});
+    mockStorage.savePriceEntry.mockResolvedValue({
+      id: 'manual-id',
+      productName: 'Milk 1L',
+      barcode: '789123',
+      price: 4.99,
+      supermarket: 'LocalMart',
+      timestamp: new Date().toISOString(),
+    });
+
+    const { getByPlaceholderText, getByText } = render(
+      <SupermarketProvider>
+        <RegisterScreen />
+      </SupermarketProvider>
+    );
+
+    fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
+    fireEvent.changeText(getByPlaceholderText('789...'), '789123');
+    fireEvent.changeText(getByPlaceholderText('0.00'), '4,99');
+    fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
+    fireEvent.press(getByText('save'));
+
+    await waitFor(() => {
+      expect(mockStorage.savePriceEntry).toHaveBeenCalledWith(expect.objectContaining({
+        productName: 'Milk 1L',
+        barcode: '789123',
+        price: 4.99,
+        supermarket: 'LocalMart',
+      }));
+    });
+  });
+
+  it('rejects a zero price before saving', async () => {
+    const { getByPlaceholderText, getByText } = render(
+      <SupermarketProvider>
+        <RegisterScreen />
+      </SupermarketProvider>
+    );
+
+    fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
+    fireEvent.changeText(getByPlaceholderText('0.00'), '0');
+    fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
+    fireEvent.press(getByText('save'));
+
+    await waitFor(() => {
+      expect(mockAlert).toHaveBeenCalledWith('invalid_price', 'enter_valid_price');
+    });
+    expect(mockStorage.savePriceEntry).not.toHaveBeenCalled();
   });
 
   /*
