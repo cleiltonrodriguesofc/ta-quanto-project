@@ -4,6 +4,7 @@ import {
   getProductsBySupermarketUseCase,
 } from '@/src/application';
 import { Supermarket } from '@/types/supermarket';
+import { apiSupermarketRepository } from '@/src/infrastructure/api';
 import { getLocalSupermarkets } from './storage';
 
 export async function fetchSupermarkets(): Promise<Supermarket[]> {
@@ -35,3 +36,10 @@ export async function getSupermarketById(id: string | number): Promise<Supermark
 
 /** Alias utilizado pelas telas — equivale a fetchSupermarkets */
 export const getSupermarkets = fetchSupermarkets;
+
+export async function createSupermarket(name: string, address?: string): Promise<Supermarket> {
+  return apiSupermarketRepository.add({
+    name: name.trim(),
+    address: address?.trim() || undefined,
+  });
+}
