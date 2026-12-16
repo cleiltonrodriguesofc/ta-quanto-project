@@ -240,13 +240,6 @@ export default function ProductDetailsScreen() {
                 contentContainerStyle={styles.listContent}
                 ListHeaderComponent={
                     <>
-                        {currentStore && (
-                            <View style={styles.supermarketBadge}>
-                                <MapPin size={24} color="#FFFFFF" />
-                                <Text style={styles.supermarketBadgeText}>{currentStore}</Text>
-                            </View>
-                        )}
-
                         <View style={styles.productCard}>
                             {productInfo.imageUrl ? (
                                 <Image source={{ uri: productInfo.imageUrl }} style={styles.productImage} />
@@ -403,28 +396,6 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         color: '#1F2937',
         marginBottom: 4,
-    },
-    supermarketBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#3A7DE8',
-        paddingVertical: 12,
-        paddingHorizontal: 24,
-        borderRadius: 30,
-        marginBottom: 20,
-        gap: 10,
-        alignSelf: 'center',
-        shadowColor: '#3A7DE8',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 6,
-        elevation: 6,
-    },
-    supermarketBadgeText: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
     },
     productBrand: {
         fontSize: 14,
