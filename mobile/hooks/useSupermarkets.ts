@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getSupermarketsUseCase, getNearestSupermarketUseCase } from '@/src/application';
-import { asyncStorageSupermarketRepository } from '@/src/infrastructure/storage';
+import { createSupermarket } from '@/utils/supermarketService';
 import { Supermarket } from '@/types/supermarket';
 
 export function useSupermarkets() {
@@ -24,8 +24,8 @@ export function useSupermarkets() {
     loadSupermarkets();
   }, []);
 
-  const addSupermarket = async (name: string, type?: string, address?: string) => {
-    const newMarket = await asyncStorageSupermarketRepository.add({ name, type, address });
+  const addSupermarket = async (name: string) => {
+    const newMarket = await createSupermarket(name);
     setSupermarkets(prev => [...prev, newMarket as unknown as Supermarket]);
     return newMarket;
   };
