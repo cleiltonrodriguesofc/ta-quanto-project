@@ -167,7 +167,7 @@ export default function RegisterScreen() {
           productName: productNameValue,
           price: priceValue,
           quantity: 1, // Default to 1 since we removed quantity input
-          supermarket,
+          supermarket: supermarketValue,
           imageUrl,
           timestamp: new Date().toISOString(),
         });
