@@ -8,12 +8,13 @@ import {
     TextInput,
     RefreshControl,
     ActivityIndicator,
+    Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Store, Search, MapPin } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Supermarket } from '@/types/supermarket';
-import { getSupermarkets } from '@/utils/supermarketService';
+import { createSupermarket, getSupermarkets } from '@/utils/supermarketService';
 
 export default function SupermarketsScreen() {
     const router = useRouter();
@@ -22,6 +23,29 @@ export default function SupermarketsScreen() {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+
+    const [showForm, setShowForm] = useState(false);
+    const [name, setName] = useState('');
+    const [address, setAddress] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    const saveSupermarket = async () => {
+        if (!name.trim() || saving) return;
+        setSaving(true);
+        try {
+            const market = await createSupermarket(name, address);
+            setSupermarkets(current => [...current.filter(item => item.id !== market.id), market]
+                .sort((first, second) => first.name.localeCompare(second.name)));
+            setSearchQuery('');
+            setName('');
+            setAddress('');
+            setShowForm(false);
+        } catch {
+            Alert.alert(t('error'), t('add_supermarket_error'));
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const loadData = async () => {
         try {
@@ -94,6 +118,52 @@ export default function SupermarketsScreen() {
                 </View>
             </View>
 
+            <View style={styles.registration}>
+                {showForm ? (
+                    <>
+                        <TextInput
+                            style={styles.formInput}
+                            placeholder={t('supermarket_name')}
+                            accessibilityLabel={t('supermarket_name')}
+                            value={name}
+                            onChangeText={setName}
+                            maxLength={255}
+                            editable={!saving}
+                        />
+                        <TextInput
+                            style={styles.formInput}
+                            placeholder={t('supermarket_address_optional')}
+                            accessibilityLabel={t('supermarket_address_optional')}
+                            value={address}
+                            onChangeText={setAddress}
+                            editable={!saving}
+                        />
+                        <TouchableOpacity
+                            style={[styles.registerButton, (!name.trim() || saving) && styles.disabledButton]}
+                            accessibilityRole="button"
+                            onPress={saveSupermarket}
+                            disabled={!name.trim() || saving}
+                        >
+                            {saving ? <ActivityIndicator color="#FFFFFF" /> : (
+                                <Text style={styles.registerButtonText}>{t('save')}</Text>
+                            )}
+                        </TouchableOpacity>
+                        <TouchableOpacity accessibilityRole="button" disabled={saving} onPress={() => {
+                            setShowForm(false);
+                            setName('');
+                            setAddress('');
+                        }}>
+                            <Text style={styles.cancelText}>{t('cancel')}</Text>
+                        </TouchableOpacity>
+                    </>
+                ) : (
+                    <TouchableOpacity accessibilityRole="button" style={styles.registerButton}
+                        onPress={() => setShowForm(true)} disabled={loading}>
+                        <Text style={styles.registerButtonText}>{t('register_supermarket')}</Text>
+                    </TouchableOpacity>
+                )}
+            </View>
+
             {loading ? (
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" color="#3A7DE8" />
@@ -131,6 +201,34 @@ const styles = StyleSheet.create({
         fontSize: 28,
         fontWeight: 'bold',
         color: '#FFFFFF',
+    },
+    registration: {
+        marginHorizontal: 20,
+        gap: 8,
+    },
+    formInput: {
+        backgroundColor: '#FFFFFF',
+        color: '#1F2937',
+        borderRadius: 8,
+        padding: 12,
+    },
+    registerButton: {
+        alignItems: 'center',
+        backgroundColor: '#2563EB',
+        borderRadius: 8,
+        padding: 12,
+    },
+    registerButtonText: {
+        color: '#FFFFFF',
+        fontWeight: '600',
+    },
+    disabledButton: {
+        opacity: 0.5,
+    },
+    cancelText: {
+        textAlign: 'center',
+        color: '#2563EB',
+        padding: 8,
     },
     searchContainer: {
         paddingHorizontal: 20,
