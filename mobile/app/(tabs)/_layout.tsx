@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, Users, Plus, MapPin, User, Tag, Store, Package, ShoppingCart } from 'lucide-react-native';
+import { Home, Users, MapPin, User, Tag, Store, Package, ShoppingCart } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 export default function TabLayout() {
@@ -74,12 +74,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="add"
-        options={{
-          title: t('add_price'),
-          tabBarIcon: ({ size, color }) => (
-            <Plus size={size} color={color} />
-          ),
-        }}
+        options={{ href: null }}
       />
       <Tabs.Screen
         name="supermarkets"
