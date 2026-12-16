@@ -8,12 +8,14 @@ export class GetSupermarketsUseCase {
   ) {}
 
   async execute(): Promise<Supermarket[]> {
+    const local = await this.localSupermarketRepo.getAll();
     try {
       const remote = await this.remoteSupermarketRepo.getAll();
-      if (remote.length > 0) return remote;
+      const remoteNames = new Set(remote.map(market => market.name.trim().toLowerCase()));
+      return [...remote, ...local.filter(market => !remoteNames.has(market.name.trim().toLowerCase()))];
     } catch (error) {
       console.warn('[GetSupermarketsUseCase] Remote fetch error:', error);
     }
-    return this.localSupermarketRepo.getAll();
+    return local;
   }
 }
