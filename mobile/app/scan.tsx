@@ -53,7 +53,7 @@ export default function ScanScreen() {
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace(fromBasket === 'true' ? '/(tabs)/shop' : '/(tabs)/add');
+    else router.replace(fromBasket === 'true' ? '/(tabs)/shop' : '/(tabs)');
   };
 
   const submitBarcode = () => {
