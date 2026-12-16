@@ -51,7 +51,10 @@ export default function ScanScreen() {
     });
   };
 
-  const goBack = () => router.back();
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace(fromBasket === 'true' ? '/(tabs)/shop' : '/(tabs)/add');
+  };
 
   const submitBarcode = () => {
     if (validTypedBarcode) handleBarCodeScanned({ data: typedBarcode });
@@ -116,7 +119,7 @@ export default function ScanScreen() {
           enableTorch={flash}
           onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
           barcodeScannerSettings={{
-            barcodeTypes: ["qr", "ean13", "ean8", "upc_a", "upc_e", "code128"],
+            barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e", "code128"],
           }}
         />
       )}
