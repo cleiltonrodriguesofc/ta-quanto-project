@@ -75,7 +75,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="add"
         options={{
-          title: t('scan'),
+          title: t('add_price'),
           tabBarIcon: ({ size, color }) => (
             <Plus size={size} color={color} />
           ),
