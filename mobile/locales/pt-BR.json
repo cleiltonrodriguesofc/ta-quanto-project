@@ -76,6 +76,7 @@
     "unknown_product": "Produto Desconhecido",
     "looking_up_product": "Buscando produto...",
     "unknown_product_registration_hint": "Não encontramos este produto. Você pode cadastrá-lo e informar o preço. O código de barras já foi preenchido para você.",
+    "manual_product_registration_hint": "A busca ainda está em andamento. Se preferir, cadastre o produto agora. O código de barras já está preenchido.",
     "register_product": "Registrar produto",
     "best_price": "Melhor Preço",
     "average": "Média",
