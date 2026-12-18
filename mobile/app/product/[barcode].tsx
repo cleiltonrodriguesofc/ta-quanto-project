@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
     View,
     Text,
@@ -33,18 +33,20 @@ export default function ProductDetailsScreen() {
 
     const [prices, setPrices] = useState<PriceEntry[]>([]);
     const [catalogProduct, setCatalogProduct] = useState<Product | null>(null);
+    const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [priceStatus, setPriceStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [selectedPriceStore, setSelectedPriceStore] = useState<string | null>(null);
     const { selectedSupermarket: currentStore, addToBasket } = useSupermarketSession();
 
     useFocusEffect(useCallback(() => {
         let active = true;
+        setPrices([]);
+        setPriceStatus('loading');
         void (async () => {
             try {
                 const cachedPrices = await getLocalPrices(barcode);
                 if (!active) return;
                 setPrices(cachedPrices);
-                setPriceStatus('loading');
 
                 const sharedPrices = await refreshPricesByBarcode(barcode);
                 if (!active) return;
@@ -61,13 +63,21 @@ export default function ProductDetailsScreen() {
         return () => { active = false; };
     }, [barcode]));
 
-    useEffect(() => {
+    useFocusEffect(useCallback(() => {
         let active = true;
+        setCatalogProduct(null);
+        setCatalogStatus('loading');
         void getProductByBarcode(barcode).then(product => {
-            if (active) setCatalogProduct(product);
-        }).catch(error => console.warn('[Product Detail] Product lookup failed:', error));
+            if (!active) return;
+            setCatalogProduct(product);
+            setCatalogStatus('ready');
+        }).catch(error => {
+            if (!active) return;
+            console.warn('[Product Detail] Product lookup failed:', error);
+            setCatalogStatus('error');
+        });
         return () => { active = false; };
-    }, [barcode]);
+    }, [barcode]));
 
     const { latestPrices, mostRecent, stats } = useMemo(() => {
         const byStore = new Map<string, PriceEntry>();
@@ -92,10 +102,13 @@ export default function ProductDetailsScreen() {
     }, [prices]);
 
     const productInfo = {
-        productName: mostRecent?.productName || catalogProduct?.name,
+        productName: mostRecent?.productName?.trim() || catalogProduct?.name?.trim(),
         brand: mostRecent?.brand || catalogProduct?.brand,
         imageUrl: mostRecent?.imageUrl || catalogProduct?.imageUrl,
     };
+    const isLookingUpProduct = !productInfo.productName &&
+        (catalogStatus === 'loading' || priceStatus === 'loading');
+    const showRegisterProduct = !productInfo.productName && !isLookingUpProduct;
     const selectedSupermarket = selectedPriceStore ?? currentStore ?? stats?.minSupermarket;
     const currentSupermarketPrice = latestPrices.find(price =>
         price.supermarket === (currentStore ?? selectedSupermarket)
@@ -247,13 +260,29 @@ export default function ProductDetailsScreen() {
                                 <View style={styles.placeholderImage} />
                             )}
                             <View style={styles.productInfo}>
-                                <Text style={styles.productName}>{productInfo.productName || t('unknown_product')}</Text>
+                                <Text style={styles.productName}>
+                                    {productInfo.productName || t(isLookingUpProduct ? 'looking_up_product' : 'unknown_product')}
+                                </Text>
                                 {productInfo.brand && (
                                     <Text style={styles.productBrand}>{productInfo.brand}</Text>
                                 )}
                                 <Text style={styles.barcode}>{barcode}</Text>
                             </View>
                         </View>
+
+                        {showRegisterProduct && (
+                            <View style={styles.registerProductCard}>
+                                <Text style={styles.registerProductMessage}>{t('unknown_product_registration_hint')}</Text>
+                                <TouchableOpacity
+                                    style={[styles.verifyButton, styles.verifyButtonAdd]}
+                                    onPress={handleUpdatePrice}
+                                    accessibilityRole="button"
+                                >
+                                    <Plus size={20} color="#FFFFFF" />
+                                    <Text style={styles.verifyButtonTextWhite}>{t('register_product')}</Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
 
                         {stats && (
                             <View style={styles.statsContainer}>
@@ -329,9 +358,11 @@ export default function ProductDetailsScreen() {
                 }
             />
 
-            <TouchableOpacity style={styles.fab} onPress={handleUpdatePrice} accessibilityLabel={t('add_price')}>
-                <Plus size={24} color="#FFFFFF" />
-            </TouchableOpacity>
+            {!!productInfo.productName && (
+                <TouchableOpacity style={styles.fab} onPress={handleUpdatePrice} accessibilityLabel={t('add_price')} accessibilityRole="button">
+                    <Plus size={24} color="#FFFFFF" />
+                </TouchableOpacity>
+            )}
         </View>
     );
 }
@@ -406,6 +437,20 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: '#9CA3AF',
         fontFamily: 'monospace',
+    },
+    registerProductCard: {
+        backgroundColor: '#EFF6FF',
+        borderColor: '#BFDBFE',
+        borderWidth: 1,
+        borderRadius: 12,
+        padding: 16,
+        marginBottom: 20,
+        gap: 12,
+    },
+    registerProductMessage: {
+        fontSize: 14,
+        lineHeight: 20,
+        color: '#1E3A8A',
     },
     statsContainer: {
         flexDirection: 'row',
