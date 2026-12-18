@@ -10,6 +10,7 @@ import { getPricesByBarcodeUseCase, lookupProductUseCase } from '@/src/applicati
 import { Supermarket, Product } from '@/src/domain/entities';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getIdentifiedProductName } from '@/utils/productName';
 
 const PRODUCT_CACHE_KEY = 'taquanto_products';
 
@@ -145,7 +146,7 @@ const productLookupsInFlight = new Map<string, Promise<Product | null>>();
 
 const findOrFetchProductByBarcode = async (barcode: string): Promise<Product | null> => {
   const local = await getLocalProducts();
-  const cached = local.find(product => product.barcode === barcode);
+  const cached = local.find(product => product.barcode === barcode && getIdentifiedProductName(product.name, barcode));
   if (cached) return cached;
 
   const product = await lookupProductUseCase.execute(barcode);

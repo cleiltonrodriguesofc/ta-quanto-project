@@ -1,12 +1,12 @@
 import { ExternalProductResult } from './CosmosProductService';
+import { fetchProductJson } from './fetchProductJson';
 
 export class UPCItemDBProductService {
   async fetchByBarcode(barcode: string): Promise<ExternalProductResult | null> {
     try {
-      const response = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`);
-      const data = await response.json();
+      const data = await fetchProductJson(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(barcode)}`);
 
-      if (data.code === 'OK' && data.items && data.items.length > 0) {
+      if (data?.code === 'OK' && data.items && data.items.length > 0) {
         const item = data.items[0];
         return {
           barcode,

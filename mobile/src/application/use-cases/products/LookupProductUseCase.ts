@@ -1,5 +1,6 @@
 import { IProductRepository } from '@/src/domain/repositories';
 import { Product } from '@/src/domain/entities';
+import { getIdentifiedProductName } from '@/utils/productName';
 import {
   OpenBeautyFactsProductService,
   UPCItemDBProductService,
@@ -15,20 +16,29 @@ export class LookupProductUseCase {
 
   async execute(barcode: string): Promise<Product | null> {
     // ApiProductRepository is the shared backend catalog, after the device cache.
-    const cached = await this.productRepo.getByBarcode(barcode);
-    if (cached) {
-      console.log('[LookupProduct] Shared catalog hit:', barcode);
-      return cached;
+    let backendFailed = false;
+    try {
+      const cached = await this.productRepo.getByBarcode(barcode);
+      if (cached && getIdentifiedProductName(cached.name, barcode)) {
+        console.log('[LookupProduct] Shared catalog hit:', barcode);
+        return cached;
+      }
+    } catch (error) {
+      backendFailed = true;
+      console.warn('[LookupProduct] Backend unavailable; checking other providers:', error);
     }
 
     console.log('[LookupProduct] Backend miss; querying keyless providers...');
     const result = await this.raceValidResult([
       this.openBeautyFacts.fetchByBarcode(barcode),
       this.upcItemDB.fetchByBarcode(barcode),
-    ]);
+    ], barcode);
 
     if (!result) {
-      console.log('[LookupProduct] Product not found in available sources:', barcode);
+      if (backendFailed) {
+        throw new Error('Shared product lookup unavailable');
+      }
+      console.log('[LookupProduct] Product not identified by available sources:', barcode);
       return null;
     }
 
@@ -37,13 +47,14 @@ export class LookupProductUseCase {
 
   private async raceValidResult(
     promises: Promise<ExternalProductResult | null>[],
+    barcode: string,
   ): Promise<ExternalProductResult | null> {
     return new Promise(resolve => {
       let settled = 0;
       const total = promises.length;
       promises.forEach(p => {
         p.then(result => {
-          if (result?.name) resolve(result);
+          if (result && getIdentifiedProductName(result.name, barcode)) resolve(result);
         }).catch(() => {
           // An individual provider failure does not block the other provider.
         }).finally(() => {

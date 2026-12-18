@@ -6,14 +6,16 @@ from typing import Optional
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.infrastructure.auth.dependencies import get_current_user
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel
 from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.product_lookup import lookup_free_product
+from app.core.infrastructure.product_lookup import (
+    UNKNOWN_PRODUCT_NAMES, is_identified_product_name, lookup_free_product,
+)
 
 logger = logging.getLogger("taquanto.products")
 router = APIRouter(prefix="/api/v1/products", tags=["products"])
@@ -130,7 +132,7 @@ async def save_product(
 async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(ProductModel).where(ProductModel.barcode == barcode))
     cached = result.scalar_one_or_none()
-    if cached:
+    if cached and is_identified_product_name(cached.name, barcode):
         cached.lookup_count += 1
         await db.commit()
         prices = await db.execute(select(PriceModel.price, PriceModel.supermarket).where(PriceModel.barcode == barcode))
@@ -141,7 +143,10 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
     # Community price history can seed the catalog without another public lookup.
     result = await db.execute(
         select(PriceModel).where(
-            PriceModel.barcode == barcode, PriceModel.product_name != ""
+            PriceModel.barcode == barcode,
+            func.trim(PriceModel.product_name) != "",
+            func.trim(PriceModel.product_name) != barcode,
+            func.lower(func.trim(PriceModel.product_name)).not_in(UNKNOWN_PRODUCT_NAMES),
         ).order_by(desc(PriceModel.created_at)).limit(1)
     )
     local = result.scalar_one_or_none()
@@ -172,7 +177,7 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
                 if response.status_code == 200:
                     data = response.json()
                     name = data.get("description")
-                    if name:
+                    if is_identified_product_name(name, barcode):
                         product_data = {
                             "name": name, "brand": data.get("brand"),
                             "image_url": data.get("thumbnail"), "categories": [],
@@ -191,7 +196,7 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
                     data = response.json()
                     product = data.get("product") or {}
                     name = product.get("name")
-                    if name:
+                    if is_identified_product_name(name, barcode):
                         product_data = {
                             "name": name, "brand": product.get("brand"),
                             "image_url": product.get("imageUrl"), "categories": [],

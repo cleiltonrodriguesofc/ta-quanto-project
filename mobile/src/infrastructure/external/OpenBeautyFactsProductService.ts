@@ -1,4 +1,5 @@
 import { ExternalProductResult } from './CosmosProductService';
+import { fetchProductJson } from './fetchProductJson';
 
 /**
  * Busca produto na base colaborativa Open Beauty Facts (cosméticos e higiene).
@@ -11,15 +12,11 @@ export class OpenBeautyFactsProductService {
 
   async fetchByBarcode(barcode: string): Promise<ExternalProductResult | null> {
     try {
-      const response = await fetch(`${this.BASE_URL}/${barcode}.json`, {
-        headers: { 'User-Agent': this.USER_AGENT },
+      const data = await fetchProductJson(`${this.BASE_URL}/${encodeURIComponent(barcode)}.json`, {
+        'User-Agent': this.USER_AGENT,
       });
 
-      if (!response.ok) return null;
-
-      const data = await response.json();
-
-      if (data.status !== 1 || !data.product) return null;
+      if (!data || data.status !== 1 || !data.product) return null;
 
       const p = data.product;
 

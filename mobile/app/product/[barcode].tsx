@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
     View,
     Text,
@@ -36,6 +36,9 @@ export default function ProductDetailsScreen() {
     const [catalogProduct, setCatalogProduct] = useState<Product | null>(null);
     const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [priceStatus, setPriceStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [lookupAttempt, setLookupAttempt] = useState(0);
+    const [isSavingPrice, setIsSavingPrice] = useState(false);
+    const savingPrice = useRef(false);
     const [selectedPriceStore, setSelectedPriceStore] = useState<string | null>(null);
     const { selectedSupermarket: currentStore, addToBasket } = useSupermarketSession();
 
@@ -62,7 +65,7 @@ export default function ProductDetailsScreen() {
             }
         })();
         return () => { active = false; };
-    }, [barcode]));
+    }, [barcode, lookupAttempt]));
 
     useFocusEffect(useCallback(() => {
         let active = true;
@@ -78,7 +81,7 @@ export default function ProductDetailsScreen() {
             setCatalogStatus('error');
         });
         return () => { active = false; };
-    }, [barcode]));
+    }, [barcode, lookupAttempt]));
 
     const { latestPrices, mostRecent, stats } = useMemo(() => {
         const byStore = new Map<string, PriceEntry>();
@@ -109,14 +112,24 @@ export default function ProductDetailsScreen() {
         brand: mostRecent?.brand || catalogProduct?.brand,
         imageUrl: mostRecent?.imageUrl || catalogProduct?.imageUrl,
     };
-    const isLookingUpProduct = !productInfo.productName &&
-        (catalogStatus === 'loading' || priceStatus === 'loading');
-    // Manual registration must not depend on either network request completing.
-    const showRegisterProduct = !productInfo.productName;
+    const isSearching = catalogStatus === 'loading' || priceStatus === 'loading';
+    const isLookingUpProduct = !productInfo.productName && isSearching;
+    const hasLookupError = (!productInfo.productName && catalogStatus === 'error') || priceStatus === 'error';
+    const showRegisterProduct = !isSearching && !productInfo.productName;
     const selectedSupermarket = selectedPriceStore ?? currentStore ?? stats?.minSupermarket;
     const currentSupermarketPrice = latestPrices.find(price =>
         price.supermarket === (currentStore ?? selectedSupermarket)
     );
+
+    // An existing price in another supermarket does not fill the gap in the selected store.
+    const showRegisterPrice = !isSearching && !!productInfo.productName &&
+        (currentStore ? !currentSupermarketPrice : latestPrices.length === 0);
+    const showPriceActions = !isSearching && !isSavingPrice && !!productInfo.productName;
+    const retryLookup = () => {
+        setCatalogStatus('loading');
+        setPriceStatus('loading');
+        setLookupAttempt(attempt => attempt + 1);
+    };
 
     const isUpdatedToday = currentSupermarketPrice && new Date(currentSupermarketPrice.timestamp).toDateString() === new Date().toDateString();
 
@@ -125,11 +138,14 @@ export default function ProductDetailsScreen() {
             router.push('/auth/login');
             return;
         }
-        if (!currentSupermarketPrice) return;
+        if (isSearching || savingPrice.current || !currentSupermarketPrice || !productInfo.productName) return;
 
+        savingPrice.current = true;
+        setIsSavingPrice(true);
         try {
             const confirmed = await savePriceEntry({
                 ...currentSupermarketPrice,
+                productName: productInfo.productName,
                 timestamp: new Date().toISOString(),
             });
 
@@ -169,10 +185,14 @@ export default function ProductDetailsScreen() {
         } catch (error) {
             console.error('Error confirming price:', error);
             Alert.alert(t('error'), t('confirm_error'));
+        } finally {
+            savingPrice.current = false;
+            setIsSavingPrice(false);
         }
     };
 
     const handleUpdatePrice = () => {
+        if (isSearching || savingPrice.current) return;
         if (!session) {
             router.push('/auth/login');
             return;
@@ -187,6 +207,8 @@ export default function ProductDetailsScreen() {
                 productSource: catalogProduct?.source,
                 fromBasket,
                 fromProduct: 'true',
+                lookupComplete: 'true',
+                registrationKind: productInfo.productName ? 'price' : 'product_and_price',
             },
         });
     };
@@ -265,7 +287,8 @@ export default function ProductDetailsScreen() {
                             )}
                             <View style={styles.productInfo}>
                                 <Text style={styles.productName}>
-                                    {productInfo.productName || t(isLookingUpProduct ? 'looking_up_product' : 'unknown_product')}
+                                    {productInfo.productName || t(isLookingUpProduct ? 'looking_up_product' :
+                                        catalogStatus === 'error' ? 'product_lookup_unavailable' : 'unknown_product')}
                                 </Text>
                                 {productInfo.brand && (
                                     <Text style={styles.productBrand}>{productInfo.brand}</Text>
@@ -274,10 +297,45 @@ export default function ProductDetailsScreen() {
                             </View>
                         </View>
 
-                        {showRegisterProduct && (
+                        {isSearching && (
+                            <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
+                                <View style={styles.progressRow} accessibilityRole="progressbar">
+                                    <ActivityIndicator color="#3A7DE8" />
+                                    <Text style={styles.progressMessage}>
+                                        {t(catalogStatus === 'loading' && priceStatus === 'loading' ? 'searching_catalog_and_prices' :
+                                            catalogStatus === 'loading' ? 'searching_product_sources' : 'searching_registered_prices')}
+                                    </Text>
+                                </View>
+                            </View>
+                        )}
+
+                        {!isSearching && hasLookupError && (
+                            <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
+                                {catalogStatus === 'error' && !productInfo.productName && (
+                                    <Text style={styles.registerProductMessage}>{t('product_lookup_incomplete')}</Text>
+                                )}
+                                {priceStatus === 'error' && (
+                                    <Text style={styles.registerProductMessage}>{t('prices_unavailable')}</Text>
+                                )}
+                                <TouchableOpacity
+                                    style={styles.retryButton}
+                                    onPress={retryLookup}
+                                    disabled={isSavingPrice}
+                                    accessibilityRole="button"
+                                >
+                                    <Text style={styles.registerProductMessage}>{t('retry_lookup')}</Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+
+                        {(showRegisterProduct || showRegisterPrice) && (
                             <View style={styles.registerProductCard}>
                                 <Text style={styles.registerProductMessage}>
-                                    {t(isLookingUpProduct ? 'manual_product_registration_hint' : 'unknown_product_registration_hint')}
+                                    {t(showRegisterProduct ?
+                                        (catalogStatus === 'error' ? 'product_lookup_manual_hint' : 'unknown_product_registration_hint') :
+                                        (priceStatus === 'error' ? 'price_lookup_manual_hint' :
+                                            currentStore ? 'no_price_for_store_hint' : 'no_price_registration_hint'),
+                                    { supermarket: currentStore })}
                                 </Text>
                                 <TouchableOpacity
                                     style={styles.registerProductButton}
@@ -285,8 +343,19 @@ export default function ProductDetailsScreen() {
                                     accessibilityRole="button"
                                 >
                                     <Plus size={20} color="#FFFFFF" />
-                                    <Text style={styles.verifyButtonTextWhite}>{t('register_product')}</Text>
+                                    <Text style={styles.verifyButtonTextWhite}>
+                                        {t(showRegisterProduct ? 'register_product_and_price' : 'register_price')}
+                                    </Text>
                                 </TouchableOpacity>
+                            </View>
+                        )}
+
+                        {isSavingPrice && (
+                            <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
+                                <View style={styles.progressRow} accessibilityRole="progressbar">
+                                    <ActivityIndicator color="#3A7DE8" />
+                                    <Text style={styles.progressMessage}>{t('saving_price')}</Text>
+                                </View>
                             </View>
                         )}
 
@@ -313,7 +382,7 @@ export default function ProductDetailsScreen() {
                             </View>
                         )}
 
-                        {productInfo.productName && currentSupermarketPrice && (
+                        {!isSearching && productInfo.productName && currentSupermarketPrice && (
                             <View style={[
                                 styles.verificationCard,
                                 isUpdatedToday ? styles.cardUpdated : styles.cardVerify
@@ -327,7 +396,7 @@ export default function ProductDetailsScreen() {
                                         : t('is_price_still', { price: currentSupermarketPrice.price.toFixed(2) })
                                     }
                                 </Text>
-                                {!isUpdatedToday && (
+                                {!isUpdatedToday && !isSavingPrice && (
                                     <View style={styles.verificationButtons}>
                                         <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonNo]} onPress={handleUpdatePrice}>
                                             <X size={20} color="#EF4444" />
@@ -343,28 +412,19 @@ export default function ProductDetailsScreen() {
                         )}
 
                         <Text style={styles.sectionTitle}>{t('supermarket_prices')}</Text>
-                        {currentStore && !currentSupermarketPrice && priceStatus === 'ready' && (
-                            <Text style={styles.emptyText}>{t('price_not_found_supermarket')}</Text>
-                        )}
-                        {latestPrices.length > 0 && priceStatus === 'error' && (
-                            <Text style={styles.emptyText}>{t('prices_unavailable')}</Text>
-                        )}
+
                     </>
                 }
                 ListEmptyComponent={
                     <View style={styles.emptyState}>
-                        {priceStatus === 'loading' ? (
-                            <ActivityIndicator color="#3A7DE8" />
-                        ) : (
-                            <Text style={styles.emptyText}>
-                                {t(priceStatus === 'error' ? 'prices_unavailable' : 'no_prices_recorded')}
-                            </Text>
+                        {!isSearching && priceStatus === 'ready' && (
+                            <Text style={styles.emptyText}>{t('no_prices_recorded')}</Text>
                         )}
                     </View>
                 }
             />
 
-            {!!productInfo.productName && (
+            {showPriceActions && !showRegisterPrice && (
                 <TouchableOpacity style={styles.fab} onPress={handleUpdatePrice} accessibilityLabel={t('add_price')} accessibilityRole="button">
                     <Plus size={24} color="#FFFFFF" />
                 </TouchableOpacity>
@@ -452,6 +512,25 @@ const styles = StyleSheet.create({
         padding: 16,
         marginBottom: 20,
         gap: 12,
+    },
+    progressRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    progressMessage: {
+        flex: 1,
+        fontSize: 14,
+        lineHeight: 20,
+        color: '#1E3A8A',
+    },
+    retryButton: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 44,
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+        borderRadius: 8,
     },
     registerProductMessage: {
         fontSize: 14,

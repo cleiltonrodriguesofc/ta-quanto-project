@@ -61,6 +61,13 @@ export default function RegisterScreen() {
   const [productSource, setProductSource] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
+  const saving = useRef(false);
+  const [isLookingUp, setIsLookingUp] = useState(
+    typeof params.barcode === 'string' && params.lookupComplete !== 'true'
+  );
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const [identifiedByLookup, setIdentifiedByLookup] = useState(false);
+  const registeringPriceOnly = params.registrationKind === 'price' || identifiedByLookup;
 
   useEffect(() => {
     const incomingBarcode = typeof params.barcode === 'string' ? params.barcode : '';
@@ -94,15 +101,25 @@ export default function RegisterScreen() {
 
   useEffect(() => {
     const scannedBarcode = typeof params.barcode === 'string' ? params.barcode : '';
-    if (!scannedBarcode) return;
+    if (!scannedBarcode || params.lookupComplete === 'true') {
+      setIsLookingUp(false);
+      setLookupFailed(false);
+      setIdentifiedByLookup(false);
+      return;
+    }
     let active = true;
+    setIsLookingUp(true);
+    setLookupFailed(false);
+    setIdentifiedByLookup(false);
 
     // Product metadata is useful, but the form and price entry stay usable
     // while the device cache, shared catalog, or providers are being checked.
     void Promise.resolve(getProductByBarcode(scannedBarcode)).then(product => {
       if (!active || !product) return;
+      const name = getIdentifiedProductName(product.name, scannedBarcode);
+      if (name) setIdentifiedByLookup(true);
       if (!productNameEdited.current) {
-        setProductName(current => current || getIdentifiedProductName(product.name, scannedBarcode) || '');
+        setProductName(current => current || name || '');
       }
       if (!brandEdited.current) {
         setBrand(current => current || product.brand || '');
@@ -110,11 +127,14 @@ export default function RegisterScreen() {
       setImageUrl(current => current || product.imageUrl || '');
       if (product.source) setProductSource(product.source);
     }).catch(error => {
+      if (active) setLookupFailed(true);
       console.warn('[Register] Background product enrichment failed:', error);
+    }).finally(() => {
+      if (active) setIsLookingUp(false);
     });
 
     return () => { active = false; };
-  }, [params.barcode]);
+  }, [params.barcode, params.lookupComplete]);
 
 
   const handleTakePhoto = async () => {
@@ -147,7 +167,8 @@ export default function RegisterScreen() {
   };
 
   const handleSave = async () => {
-    const productNameValue = productName.trim();
+    if (saving.current || isLookingUp) return;
+    const productNameValue = getIdentifiedProductName(productName, barcode);
     const supermarketValue = (shopSupermarket || supermarket).trim();
     const barcodeValue = barcode.trim();
     const priceText = price.trim();
@@ -163,6 +184,7 @@ export default function RegisterScreen() {
       return;
     }
 
+    saving.current = true;
     setIsLoading(true);
     try {
       await savePriceEntry({
@@ -195,7 +217,8 @@ export default function RegisterScreen() {
         });
       }
 
-      Alert.alert(t('success'), isFromBasket ? t('item_added_to_basket') : t('product_registered'), [
+      Alert.alert(t('success'), isFromBasket ? t('item_added_to_basket') :
+        t(registeringPriceOnly ? 'price_saved_locally' : 'product_and_price_saved_locally'), [
         {
           text: isFromBasket ? t('add_more') : 'OK',
           onPress: () => {
@@ -222,6 +245,7 @@ export default function RegisterScreen() {
       console.error('Error saving price:', error);
       Alert.alert(t('error'), t('error'));
     } finally {
+      saving.current = false;
       setIsLoading(false);
     }
   };
@@ -242,12 +266,27 @@ export default function RegisterScreen() {
         >
           <ArrowLeft size={24} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.title}>{t('register_price')}</Text>
+        <Text style={styles.title}>
+          {t(params.registrationKind === 'product_and_price' || (!registeringPriceOnly && !isLookingUp) ?
+            'register_product_and_price' : 'register_price')}
+        </Text>
         <View style={styles.placeholder} />
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.formCard}>
+          {isLookingUp && (
+            <View style={styles.lookupStatus} accessibilityLiveRegion="polite" accessibilityRole="progressbar">
+              <ActivityIndicator size="small" color="#3A7DE8" />
+              <Text style={styles.lookupStatusText}>{t('searching_product_sources')}</Text>
+            </View>
+          )}
+          {lookupFailed && (
+            <Text style={styles.lookupStatusText}>{t('product_lookup_manual_hint')}</Text>
+          )}
+          {!fromProduct && !!params.barcode && !isLookingUp && !lookupFailed && !registeringPriceOnly && (
+            <Text style={styles.lookupStatusText}>{t('unknown_product_registration_hint')}</Text>
+          )}
 
           <View style={styles.imageContainer}>
             {imageUrl ? (
@@ -339,12 +378,17 @@ export default function RegisterScreen() {
 
 
           <TouchableOpacity
-            style={[styles.saveButton, isLoading && styles.saveButtonDisabled]}
+            style={[styles.saveButton, (isLoading || isLookingUp) && styles.saveButtonDisabled]}
             onPress={handleSave}
-            disabled={isLoading}
+            disabled={isLoading || isLookingUp}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isLoading || isLookingUp, busy: isLoading }}
           >
             {isLoading ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
+              <>
+                <ActivityIndicator size="small" color="#FFFFFF" />
+                <Text style={styles.saveButtonText}>{t('saving_price')}</Text>
+              </>
             ) : (
               <>
                 <Save size={20} color="#FFFFFF" />
@@ -360,6 +404,18 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  lookupStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 20,
+  },
+  lookupStatusText: {
+    flexShrink: 1,
+    color: '#1E3A8A',
+    fontSize: 14,
+    lineHeight: 20,
+  },
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',

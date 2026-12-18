@@ -53,7 +53,7 @@ apiClient.interceptors.response.use(
           // Tenta atualizar o token
           const { data } = await axios.post(`${API_URL}/api/v1/auth/refresh`, {
             refresh_token: refreshToken
-          });
+          }, { timeout: 30000 });
           
           if (data.access_token) {
             await AsyncStorage.setItem('@auth_access_token', data.access_token);
