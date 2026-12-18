@@ -379,7 +379,7 @@ export default function RegisterScreen() {
 
           <TouchableOpacity
             style={[styles.saveButton, (isLoading || isLookingUp) && styles.saveButtonDisabled]}
-            onPress={handleSave}
+            onPress={() => { void handleSave(); }}
             disabled={isLoading || isLookingUp}
             accessibilityRole="button"
             accessibilityState={{ disabled: isLoading || isLookingUp, busy: isLoading }}
@@ -387,7 +387,7 @@ export default function RegisterScreen() {
             {isLoading ? (
               <>
                 <ActivityIndicator size="small" color="#FFFFFF" />
-                <Text style={styles.saveButtonText}>{t('saving_price')}</Text>
+                <Text style={styles.saveButtonText}>{t(registeringPriceOnly ? 'saving_price' : 'saving_product_and_price')}</Text>
               </>
             ) : (
               <>
@@ -433,6 +433,8 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   title: {
+    flex: 1,
+    textAlign: 'center',
     fontSize: 20,
     fontWeight: 'bold',
     color: '#FFFFFF',

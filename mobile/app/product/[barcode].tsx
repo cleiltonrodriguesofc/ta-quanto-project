@@ -402,7 +402,7 @@ export default function ProductDetailsScreen() {
                                             <X size={20} color="#EF4444" />
                                             <Text style={styles.verifyButtonText}>{t('no')}</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonYes]} onPress={handleConfirmPrice}>
+                                        <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonYes]} onPress={() => { void handleConfirmPrice(); }}>
                                             <Check size={20} color="#10B981" />
                                             <Text style={styles.verifyButtonText}>{isFromBasket ? t('confirm_and_add') : t('yes')}</Text>
                                         </TouchableOpacity>

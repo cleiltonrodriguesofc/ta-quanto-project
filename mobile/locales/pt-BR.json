@@ -208,5 +208,6 @@
     "register_product_and_price": "Registrar produto e preço",
     "saving_price": "Salvando preço...",
     "price_saved_locally": "Preço salvo no dispositivo. A sincronização será feita em segundo plano.",
-    "product_and_price_saved_locally": "Produto e preço salvos no dispositivo. A sincronização será feita em segundo plano."
+    "product_and_price_saved_locally": "Produto e preço salvos no dispositivo. A sincronização será feita em segundo plano.",
+    "saving_product_and_price": "Salvando produto e preço..."
 }

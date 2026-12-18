@@ -140,6 +140,27 @@ describe('RegisterScreen', () => {
     expect(mockStorage.savePriceEntry).toHaveBeenCalledTimes(1);
   });
 
+  it('shows saving feedback for a newly identified-by-user product and price', async () => {
+    mockUseLocalSearchParams.mockReturnValue({
+      barcode: '7891032014621', fromProduct: 'true',
+      registrationKind: 'product_and_price', lookupComplete: 'true',
+    });
+    const savedPrice = {
+      id: 'price-2', barcode: '7891032014621', productName: 'Café',
+      price: 12.50, supermarket: 'LocalMart', timestamp: new Date().toISOString(),
+    };
+    let completeSave!: (price: typeof savedPrice) => void;
+    mockStorage.savePriceEntry.mockReturnValue(new Promise(resolve => { completeSave = resolve; }));
+    const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
+    await fireEvent.changeText(form.getByPlaceholderText('e.g., Coca-Cola 2L'), 'Café');
+    await fireEvent.changeText(form.getByPlaceholderText('0.00'), '12,50');
+    await fireEvent.changeText(form.getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
+    await fireEvent.press(form.getByText('save'));
+    expect(form.getByText('saving_product_and_price')).toBeTruthy();
+    await act(async () => completeSave(savedPrice));
+    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('success', 'product_and_price_saved_locally', expect.any(Array)));
+  });
+
   it('should show validation error for empty required fields', async () => {
     const { getByText } = await render(
       <SupermarketProvider>
