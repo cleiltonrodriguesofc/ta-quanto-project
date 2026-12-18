@@ -72,12 +72,12 @@ async def _db_heartbeat_loop() -> None:
 async def _product_catalog_sync_loop() -> None:
     """Periodically enrich the shared catalog while the FastAPI process is running."""
     await asyncio.sleep(max(0, settings.product_catalog_sync_start_delay_seconds))
-    interval = max(60, settings.product_catalog_sync_interval_seconds)
+    interval = max(3600, settings.product_catalog_sync_interval_seconds)
     while True:
         try:
             logger.info("[Product Catalog] scheduled sync starting")
             imported = await sync_product_catalog_once()
-            logger.info("[Product Catalog] scheduled sync finished; processed=%s", imported)
+            logger.info("[Product Catalog] scheduled sync finished; changed=%s", imported)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -141,7 +141,7 @@ async def on_startup() -> None:
         logger.info(
             "[Product Catalog] scheduler started; first run in %ds, interval %ds",
             max(0, settings.product_catalog_sync_start_delay_seconds),
-            max(60, settings.product_catalog_sync_interval_seconds),
+            max(3600, settings.product_catalog_sync_interval_seconds),
         )
 
 
