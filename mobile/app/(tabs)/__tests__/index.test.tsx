@@ -118,6 +118,24 @@ describe('HomeScreen', () => {
     spy.mockRestore();
   });
 
+  it('shows the latest report of each product only once without changing the price count', async () => {
+    mockStorage.getStoredPrices.mockResolvedValue([
+      { ...mockPrices[0], id: 'older', timestamp: '2024-01-01T08:00:00Z', price: 4.50 },
+      ...mockPrices,
+      { ...mockPrices[0], id: 'latest', timestamp: '2024-01-02T10:00:00Z', price: 5.25 },
+      { ...mockPrices[1], id: 'third', barcode: '789', productName: 'Rice', price: 8.00 },
+    ]);
+    const screen = await renderHomeScreen();
+    await waitFor(() => {
+      expect(screen.getAllByText('Milk 1L')).toHaveLength(1);
+      expect(screen.getByText('R$5.25')).toBeTruthy();
+      expect(screen.getByText('Bread Loaf')).toBeTruthy();
+      expect(screen.getByText('Rice')).toBeTruthy();
+      expect(screen.getByText('5')).toBeTruthy();
+      expect(screen.queryByText('R$4.50')).toBeNull();
+    });
+  });
+
   it('should calculate potential savings correctly', async () => {
     // Two prices for the same product to generate savings
     const prices: PriceEntry[] = [
