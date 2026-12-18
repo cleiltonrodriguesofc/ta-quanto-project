@@ -23,7 +23,7 @@ export class ApiProductRepository implements IProductRepository {
     } catch (error: any) {
       if (error.response?.status === 404) return null;
       console.error('[ApiProductRepository] Erro ao buscar produto:', error);
-      return null;
+      throw error;
     }
   }
 

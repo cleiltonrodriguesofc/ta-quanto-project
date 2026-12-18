@@ -51,6 +51,14 @@ def _text(value):
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+UNKNOWN_PRODUCT_NAMES = ("produto desconhecido", "unknown product")
+
+
+def is_identified_product_name(name, barcode: str) -> bool:
+    name = _text(name)
+    return bool(name and name.lower() not in UNKNOWN_PRODUCT_NAMES and name != barcode)
+
+
 def _product(name, brand, image_url, categories, source, license_name):
     name = _text(name)
     if not name:
@@ -135,7 +143,7 @@ async def lookup_free_product(client: httpx.AsyncClient, barcode: str) -> dict |
         try:
             async with asyncio.timeout(2.5):
                 product = await provider(client, barcode)
-            if product:
+            if product and is_identified_product_name(product["name"], barcode):
                 return product
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code != 404:

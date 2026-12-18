@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import RegisterScreen from '../register';
 import { SupermarketProvider } from '@/context/SupermarketContext';
@@ -68,7 +68,7 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    expect(getByText('register_price')).toBeTruthy();
+    expect(getByText('register_product_and_price')).toBeTruthy();
     expect(getByText('product_name *')).toBeTruthy();
     expect(getByPlaceholderText('e.g., Coca-Cola 2L')).toBeTruthy();
     expect(getByPlaceholderText('789...')).toBeTruthy();
@@ -92,6 +92,52 @@ describe('RegisterScreen', () => {
     expect(form.getByPlaceholderText('789...').props.value).toBe('7891032014621');
     expect(form.getByPlaceholderText('789...').props.editable).toBe(false);
     expect(form.getByPlaceholderText('e.g., Coca-Cola 2L').props.value).toBe('');
+  });
+
+  it('skips another lookup when the product details search is complete and prefills known product information', async () => {
+    mockUseLocalSearchParams.mockReturnValue({
+      barcode: '7891032014621', fromProduct: 'true', productName: 'Café',
+      registrationKind: 'price', lookupComplete: 'true',
+    });
+    const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
+    expect(form.getByText('register_price')).toBeTruthy();
+    expect(form.getByPlaceholderText('e.g., Coca-Cola 2L').props.value).toBe('Café');
+    expect(mockStorage.getProductByBarcode).not.toHaveBeenCalled();
+  });
+
+  it('shows searching feedback for a direct barcode scan and only enables saving after lookup', async () => {
+    let completeLookup!: (product: null) => void;
+    mockStorage.getProductByBarcode.mockReturnValue(new Promise(resolve => { completeLookup = resolve; }));
+    const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
+    expect(form.getByText('searching_product_sources')).toBeTruthy();
+    await fireEvent.press(form.getByText('save'));
+    expect(mockStorage.savePriceEntry).not.toHaveBeenCalled();
+    await act(async () => completeLookup(null));
+    await waitFor(() => expect(form.queryByText('searching_product_sources')).toBeNull());
+    expect(form.getByText('register_product_and_price')).toBeTruthy();
+  });
+
+  it('shows saving text until a price is durably saved and reports the correct result', async () => {
+    mockUseLocalSearchParams.mockReturnValue({
+      barcode: '7891032014621', fromProduct: 'true', productName: 'Café',
+      registrationKind: 'price', lookupComplete: 'true',
+    });
+    const savedPrice = {
+      id: 'price-1', barcode: '7891032014621', productName: 'Café',
+      price: 12.50, supermarket: 'LocalMart', timestamp: new Date().toISOString(),
+    };
+    let completeSave!: (price: typeof savedPrice) => void;
+    mockStorage.savePriceEntry.mockReturnValue(new Promise(resolve => { completeSave = resolve; }));
+    const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
+    await fireEvent.changeText(form.getByPlaceholderText('0.00'), '12,50');
+    await fireEvent.changeText(form.getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
+    await fireEvent.press(form.getByText('save'));
+    expect(form.getByText('saving_price')).toBeTruthy();
+    expect(form.queryByText('save')).toBeNull();
+    await act(async () => completeSave(savedPrice));
+    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('success', 'price_saved_locally', expect.any(Array)));
+    expect(form.queryByText('saving_price')).toBeNull();
+    expect(mockStorage.savePriceEntry).toHaveBeenCalledTimes(1);
   });
 
   it('should show validation error for empty required fields', async () => {
@@ -149,7 +195,7 @@ describe('RegisterScreen', () => {
     await waitFor(() => {
       expect(mockAlert).toHaveBeenCalledWith(
         'success',
-        'product_registered',
+        'product_and_price_saved_locally',
         expect.any(Array)
       );
     });

@@ -56,3 +56,22 @@ async def test_missing_optional_credentials_skip_authenticated_providers(monkeyp
 
     assert result is None
     assert hosts == ["world.openfoodfacts.org", "prodbr.thenorian.com"]
+
+
+@pytest.mark.asyncio
+async def test_generic_product_name_does_not_stop_fallback(monkeypatch):
+    monkeypatch.setattr(product_lookup.settings, "oscbr_username", "")
+    monkeypatch.setattr(product_lookup.settings, "si5_api_token", "")
+    hosts = []
+
+    def handler(request):
+        hosts.append(request.url.host)
+        if request.url.host == "world.openfoodfacts.org":
+            return httpx.Response(200, json={"product": {"product_name": "Produto Desconhecido"}})
+        return httpx.Response(200, json={"name": "Feijão"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await product_lookup.lookup_free_product(client, "7891000325858")
+
+    assert result["name"] == "Feijão"
+    assert hosts == ["world.openfoodfacts.org", "prodbr.thenorian.com"]
