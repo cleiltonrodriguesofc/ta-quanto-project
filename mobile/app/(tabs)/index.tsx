@@ -37,11 +37,19 @@ export default function HomeScreen() {
       const calculatedSavings = calculatePotentialSavings(prices);
       setTotalSavings(calculatedSavings);
 
-      // Get 3 most recent prices
+      // Show up to 3 distinct products, retaining their latest reported price.
       const sortedPrices = [...prices].sort((a, b) =>
         new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       );
-      setRecentPrices(sortedPrices.slice(0, 3));
+      const seenProducts = new Set<string>();
+      const uniqueRecent = sortedPrices.filter(price => {
+        const barcode = price.barcode?.trim();
+        const key = barcode ? `barcode:${barcode}` : `name:${price.productName.trim().toLowerCase()}`;
+        if (seenProducts.has(key)) return false;
+        seenProducts.add(key);
+        return true;
+      });
+      setRecentPrices(uniqueRecent.slice(0, 3));
     } catch (error) {
       console.error('Error loading stats:', error);
     }
@@ -73,6 +81,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               key={`${price.id}-${index}`}
               style={styles.activityCard}
+              disabled={!price.barcode?.trim()}
               onPress={() => router.push(`/product/${price.barcode}`)}
             >
               <View style={styles.activityContent}>
