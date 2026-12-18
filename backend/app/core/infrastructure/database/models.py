@@ -84,6 +84,18 @@ class ProductCatalogSyncState(Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class ProductCatalogImportBudget(Base):
+    """Durable calendar-month quota and scheduler checkpoint for background imports."""
+    __tablename__ = "product_catalog_import_budget"
+
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)
+    reserved_rows: Mapped[int] = mapped_column(Integer, default=0)
+    created_rows: Mapped[int] = mapped_column(Integer, default=0)
+    enriched_rows: Mapped[int] = mapped_column(Integer, default=0)
+    next_job_index: Mapped[int] = mapped_column(Integer, default=0)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class PriceModel(Base):
     __tablename__ = "prices"
 

@@ -15,9 +15,16 @@ class Settings(BaseSettings):
     oscbr_password: str = ""
     si5_api_token: str = ""
     product_catalog_sync_enabled: bool = True
-    product_catalog_sync_interval_seconds: int = 86400
+    product_catalog_sync_interval_seconds: int = 21600
     product_catalog_sync_start_delay_seconds: int = 60
     product_catalog_sync_retry_seconds: int = 900
+    product_catalog_page_size: int = 25
+    product_catalog_monthly_row_limit: int = 3000
+    product_catalog_db_size_limit_mb: int = 300
+    product_catalog_country: str = "en:brazil"
+    product_catalog_categories: str = "en:rice,en:beans,en:sugars,en:coffee,en:soybean-oils,en:salts,en:pasta,en:cassava-flours,en:milks,en:wheat-flours,en:margarines,en:tomato-pastes,en:corn-flours,en:powdered-milks"
+    product_catalog_prodbr_enabled: bool = True
+    taquanto_contact_url: str = "https://github.com/cleiltonrodriguesofc/ta-quanto-project"
     cosmos_api_url: str = "https://api.cosmos.bluesoft.com.br/gtins"
     host: str = "0.0.0.0"
     port: int = 8000
