@@ -77,6 +77,23 @@ describe('RegisterScreen', () => {
     expect(getByText('save')).toBeTruthy();
   });
 
+  it('prefills and locks the scanned barcode without filling a placeholder product name', async () => {
+    mockUseLocalSearchParams.mockReturnValue({
+      barcode: '7891032014621', fromProduct: 'true', productName: 'Produto Desconhecido',
+    });
+    mockStorage.getProductByBarcode.mockResolvedValue({
+      barcode: '7891032014621', name: 'Unknown Product', createdAt: new Date().toISOString(),
+    });
+    const form = await render(
+      <SupermarketProvider>
+        <RegisterScreen />
+      </SupermarketProvider>
+    );
+    expect(form.getByPlaceholderText('789...').props.value).toBe('7891032014621');
+    expect(form.getByPlaceholderText('789...').props.editable).toBe(false);
+    expect(form.getByPlaceholderText('e.g., Coca-Cola 2L').props.value).toBe('');
+  });
+
   it('should show validation error for empty required fields', async () => {
     const { getByText } = await render(
       <SupermarketProvider>

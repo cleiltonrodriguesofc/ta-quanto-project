@@ -20,6 +20,7 @@ import {
   requestCameraPermissionsAsync
 } from 'expo-image-picker';
 import { getProductByBarcode, savePriceEntry } from '@/utils/storage';
+import { getIdentifiedProductName } from '@/utils/productName';
 import { SupermarketSelector } from '@/components/SupermarketSelector';
 import { useSupermarketSession } from '@/context/SupermarketContext';
 import { useTranslation } from 'react-i18next';
@@ -75,7 +76,7 @@ export default function RegisterScreen() {
     //     component stayed mounted in the Navigator cache.
     if (incomingBarcode && initializedForBarcode.current !== incomingBarcode) {
       setBarcode(incomingBarcode);
-      setProductName(typeof params.productName === 'string' ? params.productName : '');
+      setProductName(getIdentifiedProductName(typeof params.productName === 'string' ? params.productName : undefined, incomingBarcode) || '');
       setImageUrl(typeof params.imageUrl === 'string' ? params.imageUrl : '');
       setBrand(typeof params.brand === 'string' ? params.brand : '');
       setProductSource(typeof params.productSource === 'string' ? params.productSource : '');
@@ -101,7 +102,7 @@ export default function RegisterScreen() {
     void Promise.resolve(getProductByBarcode(scannedBarcode)).then(product => {
       if (!active || !product) return;
       if (!productNameEdited.current) {
-        setProductName(current => current || product.name || '');
+        setProductName(current => current || getIdentifiedProductName(product.name, scannedBarcode) || '');
       }
       if (!brandEdited.current) {
         setBrand(current => current || product.brand || '');

@@ -76,6 +76,7 @@
     "unknown_product": "Unknown Product",
     "looking_up_product": "Looking up product...",
     "unknown_product_registration_hint": "We couldn't find this product. You can register it and enter its price. The barcode has already been filled in for you.",
+    "manual_product_registration_hint": "The search is still in progress. You can register the product now if you prefer. The barcode is already filled in.",
     "register_product": "Register product",
     "best_price": "Best Price",
     "average": "Average",

@@ -16,6 +16,7 @@ import { getLocalPrices, getProductByBarcode, refreshPricesByBarcode, savePriceE
 import { PriceEntry } from '@/types/price';
 import { Product } from '@/src/domain/entities';
 import { formatTimeAgo } from '@/utils/date';
+import { getIdentifiedProductName } from '@/utils/productName';
 import { formatLocationDisplay } from '@/utils/location';
 import { useSupermarketSession } from '@/context/SupermarketContext';
 import { useTranslation } from 'react-i18next';
@@ -87,7 +88,8 @@ export default function ProductDetailsScreen() {
             if (!previous || Date.parse(price.timestamp) > Date.parse(previous.timestamp)) {
                 byStore.set(price.supermarket, price);
             }
-            if (!mostRecent || Date.parse(price.timestamp) > Date.parse(mostRecent.timestamp)) {
+            if (getIdentifiedProductName(price.productName, barcode) &&
+                (!mostRecent || Date.parse(price.timestamp) > Date.parse(mostRecent.timestamp))) {
                 mostRecent = price;
             }
         }
@@ -99,16 +101,18 @@ export default function ProductDetailsScreen() {
             minSupermarket: best.supermarket,
         } : null;
         return { latestPrices, mostRecent, stats };
-    }, [prices]);
+    }, [prices, barcode]);
 
     const productInfo = {
-        productName: mostRecent?.productName?.trim() || catalogProduct?.name?.trim(),
+        productName: getIdentifiedProductName(mostRecent?.productName, barcode) ||
+            getIdentifiedProductName(catalogProduct?.name, barcode),
         brand: mostRecent?.brand || catalogProduct?.brand,
         imageUrl: mostRecent?.imageUrl || catalogProduct?.imageUrl,
     };
     const isLookingUpProduct = !productInfo.productName &&
         (catalogStatus === 'loading' || priceStatus === 'loading');
-    const showRegisterProduct = !productInfo.productName && !isLookingUpProduct;
+    // Manual registration must not depend on either network request completing.
+    const showRegisterProduct = !productInfo.productName;
     const selectedSupermarket = selectedPriceStore ?? currentStore ?? stats?.minSupermarket;
     const currentSupermarketPrice = latestPrices.find(price =>
         price.supermarket === (currentStore ?? selectedSupermarket)
@@ -272,9 +276,11 @@ export default function ProductDetailsScreen() {
 
                         {showRegisterProduct && (
                             <View style={styles.registerProductCard}>
-                                <Text style={styles.registerProductMessage}>{t('unknown_product_registration_hint')}</Text>
+                                <Text style={styles.registerProductMessage}>
+                                    {t(isLookingUpProduct ? 'manual_product_registration_hint' : 'unknown_product_registration_hint')}
+                                </Text>
                                 <TouchableOpacity
-                                    style={[styles.verifyButton, styles.verifyButtonAdd]}
+                                    style={styles.registerProductButton}
                                     onPress={handleUpdatePrice}
                                     accessibilityRole="button"
                                 >
@@ -307,7 +313,7 @@ export default function ProductDetailsScreen() {
                             </View>
                         )}
 
-                        {currentSupermarketPrice && (
+                        {productInfo.productName && currentSupermarketPrice && (
                             <View style={[
                                 styles.verificationCard,
                                 isUpdatedToday ? styles.cardUpdated : styles.cardVerify
@@ -546,10 +552,16 @@ const styles = StyleSheet.create({
         backgroundColor: '#ECFDF5',
         borderColor: '#A7F3D0',
     },
-    verifyButtonAdd: {
+    registerProductButton: {
         backgroundColor: '#3A7DE8',
-        borderColor: '#2563EB',
-        borderWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 48,
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+        borderRadius: 8,
+        gap: 8,
     },
     verifyButtonText: {
         fontSize: 14,

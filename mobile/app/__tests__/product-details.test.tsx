@@ -52,7 +52,7 @@ describe('ProductDetailsScreen registration action', () => {
         });
     });
 
-    it('does not label the product unknown or show registration while lookup is pending', async () => {
+    it('offers manual registration while lookup is pending, without labeling the product unknown', async () => {
         let finishLookup!: (product: Product | null) => void;
         mockStorage.getProductByBarcode.mockReturnValue(new Promise(resolve => {
             finishLookup = resolve;
@@ -61,12 +61,74 @@ describe('ProductDetailsScreen registration action', () => {
 
         expect(screen.getByText('looking_up_product')).toBeTruthy();
         expect(screen.queryByText('unknown_product')).toBeNull();
-        expect(screen.queryByText('register_product')).toBeNull();
+        expect(screen.getByText('manual_product_registration_hint')).toBeTruthy();
+        await fireEvent.press(screen.getByText('register_product'));
+        expect(mockPush).toHaveBeenCalledWith({
+            pathname: '/register',
+            params: expect.objectContaining({ barcode: mockBarcode, productName: undefined, fromProduct: 'true' }),
+        });
 
         await act(async () => {
             finishLookup(null);
         });
-        await waitFor(() => expect(screen.getByText('register_product')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('unknown_product_registration_hint')).toBeTruthy());
+    });
+
+    it('offers registration even if the price refresh has not completed', async () => {
+        mockStorage.refreshPricesByBarcode.mockReturnValue(new Promise(() => {}));
+        const screen = await render(<ProductDetailsScreen />);
+
+        expect(screen.getByText('register_product')).toBeTruthy();
+        expect(screen.getByText('manual_product_registration_hint')).toBeTruthy();
+    });
+
+    it.each(['Produto Desconhecido', 'Unknown Product', mockBarcode])(
+        'allows registration when history and the catalog only contain %s',
+        async placeholder => {
+            mockStorage.getProductByBarcode.mockResolvedValue({
+                barcode: mockBarcode,
+                name: placeholder,
+                createdAt: new Date().toISOString(),
+            });
+            mockStorage.refreshPricesByBarcode.mockResolvedValue([{
+                id: 'placeholder-price',
+                barcode: mockBarcode,
+                productName: placeholder,
+                supermarket: 'Mercado',
+                price: 12.5,
+                timestamp: new Date().toISOString(),
+            }]);
+
+            const screen = await render(<ProductDetailsScreen />);
+            await waitFor(() => expect(screen.getByText('unknown_product_registration_hint')).toBeTruthy());
+            expect(screen.getByText('unknown_product')).toBeTruthy();
+            expect(screen.queryByLabelText('add_price')).toBeNull();
+
+            await fireEvent.press(screen.getByText('register_product'));
+            expect(mockPush).toHaveBeenCalledWith({
+                pathname: '/register',
+                params: expect.objectContaining({ barcode: mockBarcode, productName: undefined }),
+            });
+        }
+    );
+
+    it('uses the identified catalog name instead of a placeholder in price history', async () => {
+        mockStorage.getProductByBarcode.mockResolvedValue({
+            barcode: mockBarcode,
+            name: 'Café',
+            createdAt: new Date().toISOString(),
+        });
+        mockStorage.refreshPricesByBarcode.mockResolvedValue([{
+            id: 'placeholder-price',
+            barcode: mockBarcode,
+            productName: 'Produto Desconhecido',
+            supermarket: 'Mercado',
+            price: 12.5,
+            timestamp: new Date().toISOString(),
+        }]);
+        const screen = await render(<ProductDetailsScreen />);
+        await waitFor(() => expect(screen.getByText('Café')).toBeTruthy());
+        expect(screen.queryByText('register_product')).toBeNull();
     });
 
     it('keeps the normal add-price action when the catalog identifies the product', async () => {
