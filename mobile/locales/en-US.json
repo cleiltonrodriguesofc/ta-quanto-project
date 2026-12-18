@@ -208,5 +208,6 @@
     "register_product_and_price": "Register product and price",
     "saving_price": "Saving price...",
     "price_saved_locally": "Price saved on this device. Sync will run in the background.",
-    "product_and_price_saved_locally": "Product and price saved on this device. Sync will run in the background."
+    "product_and_price_saved_locally": "Product and price saved on this device. Sync will run in the background.",
+    "saving_product_and_price": "Saving product and price..."
 }
