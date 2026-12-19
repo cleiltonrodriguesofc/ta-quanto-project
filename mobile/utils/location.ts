@@ -58,5 +58,5 @@ export const formatLocationDisplay = (location: LocationData): string => {
   if (location.address) {
     return location.address;
   }
-  return `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`;
+  return `${location.latitude.toFixed(4).replace(".", ",")} / ${location.longitude.toFixed(4).replace(".", ",")}`;
 };

@@ -17,6 +17,7 @@ jest.mock('@/src/infrastructure/api/apiClient', () => ({
 // Mock dependencies
 jest.mock('@/utils/storage');
 jest.mock('expo-location');
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 
 
 // Mock expo-router
@@ -86,14 +87,13 @@ describe('RegisterScreen', () => {
 
     expect(getByText('register_product_and_price')).toBeTruthy();
     expect(getByText('product_name *')).toBeTruthy();
-    expect(getByPlaceholderText('e.g., Coca-Cola 2L')).toBeTruthy();
-    expect(getByPlaceholderText('789...')).toBeTruthy();
-    expect(getByPlaceholderText('0.00')).toBeTruthy();
+    expect(getByPlaceholderText('Ex.: Café torrado 500 g')).toBeTruthy();
+    expect(getByPlaceholderText('R$ 0,00')).toBeTruthy();
     expect(getByPlaceholderText('e.g., LocalMart, SuperSave')).toBeTruthy();
     expect(getByText('save')).toBeTruthy();
   });
 
-  it('prefills and locks the scanned barcode without filling a placeholder product name', async () => {
+  it('hides the scanned barcode without filling a placeholder product name', async () => {
     mockUseLocalSearchParams.mockReturnValue({
       barcode: '7891032014621', fromProduct: 'true', productName: 'Produto Desconhecido',
     });
@@ -105,9 +105,8 @@ describe('RegisterScreen', () => {
         <RegisterScreen />
       </SupermarketProvider>
     );
-    expect(form.getByPlaceholderText('789...').props.value).toBe('7891032014621');
-    expect(form.getByPlaceholderText('789...').props.editable).toBe(false);
-    expect(form.getByPlaceholderText('e.g., Coca-Cola 2L').props.value).toBe('');
+    expect(form.queryByPlaceholderText('789...')).toBeNull();
+    expect(form.getByPlaceholderText('Ex.: Café torrado 500 g').props.value).toBe('');
   });
 
   it('skips another lookup when the product details search is complete and prefills known product information', async () => {
@@ -117,7 +116,24 @@ describe('RegisterScreen', () => {
     });
     const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
     expect(form.getByText('register_price')).toBeTruthy();
-    expect(form.getByPlaceholderText('e.g., Coca-Cola 2L').props.value).toBe('Café');
+    expect(form.getByLabelText('Tá Quanto aí?')).toBeTruthy();
+    const input = form.getByPlaceholderText('R$ 0,00');
+    expect(input.props.autoFocus).toBe(true);
+    expect(input.props.keyboardType).toBe('number-pad');
+    expect(input.props.returnKeyType).toBe('done');
+    expect(input.props.showSoftInputOnFocus).not.toBe(false);
+    await fireEvent.changeText(input, '499');
+    expect(form.getByDisplayValue('R$ 4,99')).toBeTruthy();
+    await fireEvent(form.getByDisplayValue('R$ 4,99'), 'submitEditing');
+    expect(form.queryByText('1')).toBeNull();
+    expect(form.getByTestId('save-footer')).toBeTruthy();
+    expect(form.getByText('Foto do produto (opcional)')).toBeTruthy();
+    await fireEvent.press(form.getByText('take_photo'));
+    await waitFor(() => expect(form.getByLabelText('Trocar foto do produto')).toBeTruthy());
+    expect(jest.requireMock('@/src/infrastructure/api/apiClient').apiClient.post).not.toHaveBeenCalled();
+    expect(form.queryByPlaceholderText('Ex.: Café torrado 500 g')).toBeNull();
+    expect(form.queryByPlaceholderText('Ex.: Melitta')).toBeNull();
+    expect(form.getByText('Café')).toBeTruthy();
     expect(mockStorage.getProductByBarcode).not.toHaveBeenCalled();
   });
 
@@ -145,13 +161,13 @@ describe('RegisterScreen', () => {
     let completeSave!: (price: typeof savedPrice) => void;
     mockStorage.savePriceEntry.mockReturnValue(new Promise(resolve => { completeSave = resolve; }));
     const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
-    await fireEvent.changeText(form.getByPlaceholderText('0.00'), '12,50');
+    await fireEvent.changeText(form.getByPlaceholderText('R$ 0,00'), '12,50');
     await fireEvent.changeText(form.getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
     await fireEvent.press(form.getByText('save'));
     expect(form.getByText('saving_price')).toBeTruthy();
     expect(form.queryByText('save')).toBeNull();
     await act(async () => completeSave(savedPrice));
-    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('success', 'price_saved_locally', expect.any(Array)));
+    await waitFor(() => expect(form.getByText('Salvo com sucesso.')).toBeTruthy());
     expect(form.queryByText('saving_price')).toBeNull();
     expect(mockStorage.savePriceEntry).toHaveBeenCalledTimes(1);
   });
@@ -168,13 +184,13 @@ describe('RegisterScreen', () => {
     let completeSave!: (price: typeof savedPrice) => void;
     mockStorage.savePriceEntry.mockReturnValue(new Promise(resolve => { completeSave = resolve; }));
     const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
-    await fireEvent.changeText(form.getByPlaceholderText('e.g., Coca-Cola 2L'), 'Café');
-    await fireEvent.changeText(form.getByPlaceholderText('0.00'), '12,50');
+    await fireEvent.changeText(form.getByPlaceholderText('Ex.: Café torrado 500 g'), 'Café');
+    await fireEvent.changeText(form.getByPlaceholderText('R$ 0,00'), '12,50');
     await fireEvent.changeText(form.getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
     await fireEvent.press(form.getByText('save'));
     expect(form.getByText('saving_product_and_price')).toBeTruthy();
     await act(async () => completeSave(savedPrice));
-    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('success', 'product_and_price_saved_locally', expect.any(Array)));
+    await waitFor(() => expect(form.getByText('Salvo com sucesso.')).toBeTruthy());
   });
 
   it('should show validation error for empty required fields', async () => {
@@ -210,8 +226,8 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    await fireEvent.changeText(getByPlaceholderText('0.00'), '4.99');
+    await fireEvent.changeText(getByPlaceholderText('Ex.: Café torrado 500 g'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('R$ 0,00'), '4.99');
     await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
 
     await fireEvent.press(getByText('save'));
@@ -230,11 +246,7 @@ describe('RegisterScreen', () => {
     });
 
     await waitFor(() => {
-      expect(mockAlert).toHaveBeenCalledWith(
-        'success',
-        'product_and_price_saved_locally',
-        expect.any(Array)
-      );
+      expect(getByText('Salvo com sucesso.')).toBeTruthy();
     });
   });
 
@@ -255,9 +267,9 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('Ex.: Café torrado 500 g'), 'Milk 1L');
     await fireEvent.changeText(getByPlaceholderText('789...'), '789123');
-    await fireEvent.changeText(getByPlaceholderText('0.00'), '4,99');
+    await fireEvent.changeText(getByPlaceholderText('R$ 0,00'), '4,99');
     await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
     await fireEvent.press(getByText('save'));
 
@@ -278,8 +290,8 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    await fireEvent.changeText(getByPlaceholderText('0.00'), input);
+    await fireEvent.changeText(getByPlaceholderText('Ex.: Café torrado 500 g'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('R$ 0,00'), input);
     await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
     await fireEvent.press(getByText('save'));
 
@@ -300,17 +312,17 @@ describe('RegisterScreen', () => {
     );
     expect(form.queryByTestId('supermarket-selector')).toBeNull();
     expect(form.getByText('Mercado Novo')).toBeTruthy();
-    await fireEvent.changeText(form.getByPlaceholderText('e.g., Coca-Cola 2L'), 'Café');
-    await fireEvent.changeText(form.getByPlaceholderText('0.00'), '12,50');
+    await fireEvent.changeText(form.getByPlaceholderText('Ex.: Café torrado 500 g'), 'Café');
+    await fireEvent.changeText(form.getByPlaceholderText('R$ 0,00'), '12,50');
     await fireEvent.press(form.getByText('save'));
 
     await waitFor(() => {
       expect(mockStorage.savePriceEntry).toHaveBeenCalledWith(expect.objectContaining({
         barcode: '7891000325858', productName: 'Café', supermarket: 'Mercado Novo', price: 12.5,
       }));
-      expect(mockBack).toHaveBeenCalledTimes(1);
+      expect(form.getByText('Salvo com sucesso.')).toBeTruthy();
     });
-    expect(mockAlert).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1), { timeout: 2500 });
   });
 
   /*
@@ -351,8 +363,8 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    await fireEvent.changeText(getByPlaceholderText('0.00'), '4.99');
+    await fireEvent.changeText(getByPlaceholderText('Ex.: Café torrado 500 g'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('R$ 0,00'), '4.99');
     await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
 
     await fireEvent.press(getByText('save'));

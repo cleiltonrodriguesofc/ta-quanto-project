@@ -140,7 +140,7 @@ describe('Location Utils', () => {
 
       const result = formatLocationDisplay(location);
 
-      expect(result).toBe('-23.5505, -46.6333');
+      expect(result).toBe('-23,5505 / -46,6333');
     });
 
     it('should format coordinates with proper precision', () => {
@@ -151,7 +151,7 @@ describe('Location Utils', () => {
 
       const result = formatLocationDisplay(location);
 
-      expect(result).toBe('-23.5505, -46.6333');
+      expect(result).toBe('-23,5505 / -46,6333');
     });
   });
 });

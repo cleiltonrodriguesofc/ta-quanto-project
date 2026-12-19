@@ -1,3 +1,4 @@
+import { brl } from '@/utils/brasil';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -58,13 +59,13 @@ export default function HomeScreen() {
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <Text style={styles.title}>TaQuanto?</Text>
+        <Text style={styles.title}>TáQuanto?</Text>
         <Text style={styles.subtitle}>{t('welcome')}</Text>
       </View>
 
       <View style={styles.statsCard}>
         <View style={styles.statItem}>
-          <Text style={styles.statNumber}>R${totalSavings.toFixed(2)}</Text>
+          <Text style={styles.statNumber}>{brl(totalSavings)}</Text>
           <Text style={styles.statLabel}>{t('potential_savings')}</Text>
         </View>
         <View style={styles.statDivider} />
@@ -101,12 +102,12 @@ export default function HomeScreen() {
                     >
                       {price.productName}
                     </Text>
-                    <Text style={styles.activityPrice}>R${price.price.toFixed(2)}</Text>
+                    <Text style={styles.activityPrice}>{brl(price.price)}</Text>
                   </View>
                   <View style={styles.activityDetails}>
                     <Text style={styles.activitySupermarket}>{price.supermarket}</Text>
                     <Text style={styles.activityTime}>
-                      {new Date(price.timestamp).toLocaleDateString()}
+                      {new Date(price.timestamp).toLocaleDateString('pt-BR')}
                     </Text>
                   </View>
                 </View>

@@ -1,3 +1,4 @@
+import { brl } from '@/utils/brasil';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
@@ -93,7 +94,7 @@ export default function CommunityScreen() {
         <View style={styles.cardInfo}>
           <View style={styles.priceHeader}>
             <Text style={styles.productName} numberOfLines={2}>{item.productName}</Text>
-            <Text style={styles.price}>R${item.price.toFixed(2)}</Text>
+            <Text style={styles.price}>{brl(item.price)}</Text>
           </View>
           <View style={styles.priceDetails}>
             <Text style={styles.supermarket}>{item.supermarket}</Text>

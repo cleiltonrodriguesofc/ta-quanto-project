@@ -1,3 +1,4 @@
+import { brl } from '@/utils/brasil';
 import React from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity } from 'react-native';
 import { Heart, MessageCircle, Share2, MoreHorizontal, TrendingDown } from 'lucide-react-native';
@@ -65,7 +66,7 @@ export default function SocialPostCard({ post }: SocialPostCardProps) {
                             </View>
                             <View style={styles.priceTag}>
                                 <Text style={styles.currency}>R$</Text>
-                                <Text style={styles.priceValue}>{post.content.price?.toFixed(2)}</Text>
+                                <Text style={styles.priceValue}>{brl(post.content.price ?? 0).slice(3)}</Text>
                             </View>
                         </View>
                     </TouchableOpacity>
@@ -100,9 +101,9 @@ export default function SocialPostCard({ post }: SocialPostCardProps) {
                                 </View>
                                 <View style={styles.priceContainer}>
                                     {post.content.oldPrice && (
-                                        <Text style={styles.oldPrice}>R${post.content.oldPrice.toFixed(2)}</Text>
+                                        <Text style={styles.oldPrice}>{brl(post.content.oldPrice)}</Text>
                                     )}
-                                    <Text style={styles.newPrice}>R${post.content.price?.toFixed(2)}</Text>
+                                    <Text style={styles.newPrice}>{brl(post.content.price ?? 0)}</Text>
                                 </View>
                             </View>
                         </View>

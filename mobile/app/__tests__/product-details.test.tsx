@@ -80,7 +80,7 @@ describe('ProductDetailsScreen registration and feedback', () => {
         await waitFor(() => expect(screen.getByText('register_product_and_price')).toBeTruthy());
         expect(screen.getByText('unknown_product')).toBeTruthy();
         expect(screen.getByText('unknown_product_registration_hint')).toBeTruthy();
-        expect(screen.getByText(mockBarcode)).toBeTruthy();
+        expect(screen.queryByText(mockBarcode)).toBeNull();
 
         await fireEvent.press(screen.getByText('register_product_and_price'));
         expect(mockPush).toHaveBeenCalledWith({
@@ -102,10 +102,14 @@ describe('ProductDetailsScreen registration and feedback', () => {
         expect(screen.getByText('searching_registered_prices')).toBeTruthy();
         expect(screen.queryByText('register_price')).toBeNull();
         expect(screen.queryByLabelText('add_price')).toBeNull();
+        expect(screen.queryByText('add_price')).toBeNull();
         await act(async () => finishPrices([]));
-        await waitFor(() => expect(screen.getByText('register_price')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('add_price')).toBeTruthy());
         expect(screen.queryByText('register_product_and_price')).toBeNull();
-        await fireEvent.press(screen.getByText('register_price'));
+        expect(screen.getByText('no_price_registration_hint')).toBeTruthy();
+        expect(screen.queryByText('no_prices_recorded')).toBeNull();
+        expect(screen.queryByText('supermarket_prices')).toBeNull();
+        await fireEvent.press(screen.getByText('add_price'));
         expect(mockPush).toHaveBeenCalledWith({
             pathname: '/register',
             params: expect.objectContaining({
@@ -122,7 +126,7 @@ describe('ProductDetailsScreen registration and feedback', () => {
         expect(screen.queryByText('register_product_and_price')).toBeNull();
         expect(screen.queryByText('no_prices_recorded')).toBeNull();
         await act(async () => finishLookup(foundProduct));
-        await waitFor(() => expect(screen.getByText('register_price')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('add_price')).toBeTruthy());
     });
 
     it.each(['Produto Desconhecido', 'Unknown Product', mockBarcode])(
@@ -160,8 +164,10 @@ describe('ProductDetailsScreen registration and feedback', () => {
         mockStorage.getProductByBarcode.mockResolvedValue(foundProduct);
         mockStorage.refreshPricesByBarcode.mockResolvedValue([{ ...existingPrice, supermarket: 'Outro mercado' }]);
         const screen = await render(<ProductDetailsScreen />);
-        await waitFor(() => expect(screen.getByText('register_price')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('add_price')).toBeTruthy());
         expect(screen.getByText('no_price_for_store_hint')).toBeTruthy();
+        expect(screen.getByText('supermarket_prices')).toBeTruthy();
+        expect(screen.getAllByText('Outro mercado').length).toBeGreaterThan(0);
         expect(screen.queryByText('register_product_and_price')).toBeNull();
     });
 
@@ -172,7 +178,7 @@ describe('ProductDetailsScreen registration and feedback', () => {
         expect(screen.queryByText('unknown_product')).toBeNull();
         expect(screen.getByText('register_product_and_price')).toBeTruthy();
         await fireEvent.press(screen.getByText('retry_lookup'));
-        await waitFor(() => expect(screen.getByText('register_price')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('add_price')).toBeTruthy());
         expect(mockStorage.getProductByBarcode).toHaveBeenCalledTimes(2);
     });
 
@@ -184,6 +190,8 @@ describe('ProductDetailsScreen registration and feedback', () => {
         expect(screen.getByText('retry_lookup')).toBeTruthy();
         expect(screen.queryByText('no_prices_recorded')).toBeNull();
         expect(screen.getByText('price_lookup_manual_hint')).toBeTruthy();
+        expect(screen.getByText('register_price')).toBeTruthy();
+        expect(screen.queryByText('no_price_registration_hint')).toBeNull();
     });
 
     it('shows saving feedback and hides price actions while confirmation is pending', async () => {
