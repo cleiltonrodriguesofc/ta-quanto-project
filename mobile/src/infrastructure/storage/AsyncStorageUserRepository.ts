@@ -3,15 +3,21 @@ import { IUserRepository } from '@/src/domain/repositories';
 import { User } from '@/src/domain/entities';
 
 const USER_KEY = 'taquanto_user';
+const accountKey = (id: string) => USER_KEY + ':' + id;
 
 export class AsyncStorageUserRepository implements IUserRepository {
   async getById(id: string): Promise<User | null> {
+    if (!id) return null;
     try {
-      const stored = await AsyncStorage.getItem(USER_KEY);
-      if (!stored) return null;
-      const user: User = JSON.parse(stored);
-      if (user.id === id) return user;
-      return user; // Return local profile if available
+      const stored = await AsyncStorage.getItem(accountKey(id));
+      const user: User | null = stored ? JSON.parse(stored) : null;
+      if (user?.id === id) return user;
+      // Migrate a legacy cache only when its owner matches the authenticated account.
+      const legacy = await AsyncStorage.getItem(USER_KEY);
+      const old: User | null = legacy ? JSON.parse(legacy) : null;
+      if (old?.id !== id) return null;
+      await this.save(old);
+      return old;
     } catch (error) {
       console.error('[AsyncStorageUserRepository] getById error:', error);
       return null;
@@ -19,26 +25,15 @@ export class AsyncStorageUserRepository implements IUserRepository {
   }
 
   async getLocalUser(): Promise<User | null> {
-    try {
-      const stored = await AsyncStorage.getItem(USER_KEY);
-      return stored ? JSON.parse(stored) : null;
-    } catch (error) {
-      console.error('[AsyncStorageUserRepository] getLocalUser error:', error);
-      return null;
-    }
+    return null; // Callers must identify the account explicitly.
   }
 
   async save(user: User): Promise<void> {
-    try {
-      await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
-    } catch (error) {
-      console.error('[AsyncStorageUserRepository] save error:', error);
-      throw error;
-    }
+    if (!user.id) throw new Error('Profile owner is required');
+    await AsyncStorage.setItem(accountKey(user.id), JSON.stringify(user));
   }
 
   async uploadAvatar(_userId: string, localUri: string): Promise<string> {
-    // Local storage doesn't upload avatars — returns local URI directly
     return localUri;
   }
 

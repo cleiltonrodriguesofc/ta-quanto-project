@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getAuthenticatedUserId } from './authenticatedUser';
 import { saveLocalSupermarkets } from './storage';
 import { getSupermarketsUseCase } from '@/src/application';
 import { asyncStoragePriceRepository } from '@/src/infrastructure/storage';
@@ -21,15 +21,16 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
   let syncedCount = 0;
 
   // Só sincroniza se o usuário estiver autenticado
-  const token = await AsyncStorage.getItem('@auth_access_token');
-  if (!token) {
+  const owner = await getAuthenticatedUserId();
+  if (!owner) {
     return { syncedCount: 0, errors: [] };
   }
 
   try {
-    const offlinePrices = await asyncStoragePriceRepository.getPending();
+    const offlinePrices = (await asyncStoragePriceRepository.getPending()).filter(price => price.userId === owner);
     if (offlinePrices.length > 0) {
       for (const price of offlinePrices) {
+        if (await getAuthenticatedUserId() !== owner) break;
         try {
           await apiPriceRepository.add(price);
           await asyncStoragePriceRepository.markSynced([price.id]);

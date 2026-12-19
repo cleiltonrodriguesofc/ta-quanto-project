@@ -9,7 +9,8 @@ import {
   uploadAvatarUseCase,
   lookupProductUseCase,
 } from '@/src/application';
-import { supabasePriceRepository } from '@/src/infrastructure/supabase';
+import { apiPriceRepository } from '@/src/infrastructure/api';
+import { getAuthenticatedUserId } from './authenticatedUser';
 import { NewPrice } from '@/src/domain/entities';
 
 export async function checkApiConnection(): Promise<boolean> {
@@ -34,7 +35,7 @@ export async function postPrice(price: Partial<PriceEntry>): Promise<PriceEntry>
     supermarket: price.supermarket || '',
     brand: price.brand,
     imageUrl: price.imageUrl,
-    userId: price.userId,
+    userId: await getAuthenticatedUserId(),
     timestamp: price.timestamp || new Date().toISOString(),
   };
 
@@ -49,7 +50,7 @@ export async function getPricesForProduct(barcode: string): Promise<PriceEntry[]
 
 export async function getPricesByUser(userId: string): Promise<PriceEntry[]> {
   try {
-    const prices = await supabasePriceRepository.getByUser(userId);
+    const prices = await apiPriceRepository.getByUser(userId);
     return prices as unknown as PriceEntry[];
   } catch (error) {
     console.error('[API Facade] getPricesByUser error:', error);
@@ -61,31 +62,11 @@ export async function fetchUserProfile(userId: string): Promise<UserProfile | nu
   const user = await getUserProfileUseCase.execute(userId);
   if (!user) return null;
 
-  return {
-    id: user.id,
-    displayName: user.displayName,
-    avatarId: user.avatarId,
-    joinedDate: user.joinedDate,
-    stats: user.stats,
-    level: user.level,
-    points: user.points,
-    settings: user.settings,
-  } as unknown as UserProfile;
+  return user;
 }
 
 export async function updateUserProfile(profile: UserProfile): Promise<UserProfile> {
-  const user = {
-    id: profile.id,
-    displayName: profile.displayName,
-    avatarId: profile.avatarId,
-    joinedDate: profile.joinedDate,
-    stats: profile.stats,
-    level: profile.level,
-    points: profile.points,
-    settings: profile.settings,
-  };
-
-  await saveUserProfileUseCase.execute(user);
+  await saveUserProfileUseCase.execute(profile);
   return profile;
 }
 

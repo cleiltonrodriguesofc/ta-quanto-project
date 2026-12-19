@@ -50,6 +50,7 @@ export class ApiPriceRepository implements IPriceRepository {
   async add(price: NewPrice): Promise<Price> {
     try {
       const response = await apiClient.post<any>('/api/v1/prices/', {
+        owner_user_id: price.userId,
         product_name: price.productName || '',
         barcode: price.barcode,
         price: price.price,

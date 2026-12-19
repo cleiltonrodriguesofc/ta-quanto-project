@@ -76,3 +76,20 @@ async def test_me_invalid_token(client: AsyncClient):
     """Token inválido deve retornar 401 ou 403."""
     response = await client.get("/api/v1/users/me", headers={"Authorization": "Bearer token.invalido"})
     assert response.status_code in (401, 403)
+
+
+@pytest.mark.asyncio
+async def test_profile_validation_and_account_guard(client: AsyncClient):
+    tokens = await _register_user(client, "profile-validation@example.com")
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    assert (await client.put("/api/v1/users/me", json={"name": "  "}, headers=headers)).status_code == 422
+    assert (await client.put("/api/v1/users/me", json={"avatar_url": "file:///local/photo.jpg"}, headers=headers)).status_code == 422
+    assert (await client.put("/api/v1/users/me", json={"name": "Wrong", "expected_user_id": "other"}, headers=headers)).status_code == 409
+    res = await client.put("/api/v1/users/me", json={"name": "  Novo nome  ", "avatar_url": "avatar3"}, headers=headers)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["name"] == "Novo nome"
+    assert data["avatar_url"] == "avatar3"
+    assert data["joined_date"]
+    assert data["recent_contributions"] == []
+    assert data["badges"] == []

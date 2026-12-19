@@ -1,0 +1,95 @@
+import React from 'react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import ProfileScreen from '../profile';
+import { getUserProfileUseCase, saveUserProfileUseCase } from '@/src/application';
+import { asyncStoragePriceRepository } from '@/src/infrastructure/storage';
+import { User } from '@/src/domain/entities';
+
+const mockSignOut = jest.fn();
+const mockReplace = jest.fn();
+const mockRouter = { replace: mockReplace, push: jest.fn() };
+const mockSession = { userId: 'account-a', email: 'user@example.com', accessToken: 'token' };
+jest.mock('expo-router', () => ({
+    useRouter: () => mockRouter,
+    useFocusEffect: (callback: React.EffectCallback) => jest.requireActual('react').useEffect(callback, [callback]),
+}));
+jest.mock('@/context/AuthContext', () => ({
+    useAuth: () => ({ session: mockSession, isLoading: false, signOut: mockSignOut }),
+}));
+jest.mock('@/src/application', () => ({
+    getUserProfileUseCase: { executeWithStatus: jest.fn() },
+    saveUserProfileUseCase: { execute: jest.fn() },
+}));
+jest.mock('@/src/infrastructure/storage', () => ({
+    asyncStoragePriceRepository: { getPending: jest.fn() },
+}));
+jest.mock('@/utils/syncService', () => ({ syncOfflineData: jest.fn() }));
+jest.mock('react-i18next', () => {
+    const t = (key: string) => key;
+    return { useTranslation: () => ({ t, i18n: { language: 'pt-BR' } }) };
+});
+
+const user: User = {
+    id: 'account-a', displayName: 'Cleilton', email: 'user@example.com', avatarId: 'avatar1',
+    joinedDate: '2026-12-01T00:00:00Z', points: 130, level: 3,
+    stats: { pricesShared: 14, productsContributed: 8, supermarketsContributed: 4, streakDays: 2, totalSavings: 0, rank: 0 },
+    settings: { notifications: true, darkMode: false }, badges: ['first_share', 'contributor'],
+    recentActivity: [{ id: 'one', productName: 'Café', price: 9.5, supermarket: 'Mercado A', timestamp: '2026-12-18T12:00:00Z' }],
+};
+
+describe('ProfileScreen', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.mocked(getUserProfileUseCase.executeWithStatus).mockResolvedValue({ user, source: 'server' });
+        jest.mocked(asyncStoragePriceRepository.getPending).mockResolvedValue([]);
+        jest.mocked(saveUserProfileUseCase.execute).mockResolvedValue(undefined);
+    });
+
+    it('shows loading then real profile metrics and history', async () => {
+        let finish!: (x: { user: User; source: 'server' }) => void;
+        jest.mocked(getUserProfileUseCase.executeWithStatus).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+        const screen = await render(<ProfileScreen />);
+        expect(screen.getByText('profile_loading')).toBeTruthy();
+        await act(async () => finish({ user, source: 'server' }));
+        await waitFor(() => expect(screen.getByText('Cleilton')).toBeTruthy());
+        expect(screen.getByText('130 XP')).toBeTruthy();
+        expect(screen.getByText('14')).toBeTruthy();
+        expect(screen.getByText('8')).toBeTruthy();
+        expect(screen.getByText('Café')).toBeTruthy();
+        expect(screen.queryByText('profile_cached')).toBeNull();
+    });
+
+    it('labels cached data and does not claim the server is up to date', async () => {
+        jest.mocked(getUserProfileUseCase.executeWithStatus).mockResolvedValue({ user, source: 'cache' });
+        const screen = await render(<ProfileScreen />);
+        await waitFor(() => expect(screen.getByText('profile_cached')).toBeTruthy());
+        expect(screen.getByText('retry_lookup')).toBeTruthy();
+    });
+
+    it('edits and saves through the authenticated backend with feedback', async () => {
+        let finish!: () => void;
+        jest.mocked(saveUserProfileUseCase.execute).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+        const screen = await render(<ProfileScreen />);
+        await waitFor(() => expect(screen.getByLabelText('edit_profile')).toBeTruthy());
+        await fireEvent.press(screen.getByLabelText('edit_profile'));
+        await fireEvent.changeText(screen.getByPlaceholderText('enter_name_placeholder'), 'Novo nome');
+        await fireEvent.press(screen.getByText('save_profile'));
+        expect(screen.getByText('profile_saving')).toBeTruthy();
+        expect(saveUserProfileUseCase.execute).toHaveBeenCalledWith(expect.objectContaining({ id: 'account-a', displayName: 'Novo nome' }));
+        await act(async () => finish());
+        await waitFor(() => expect(screen.getByText('Novo nome')).toBeTruthy());
+    });
+
+    it('preserves pending records and delegates logout to AuthContext', async () => {
+        mockSignOut.mockResolvedValue(undefined);
+        const screen = await render(<ProfileScreen />);
+        await waitFor(() => expect(screen.getByText('logout')).toBeTruthy());
+        await fireEvent.press(screen.getByText('logout'));
+        const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+        expect(buttons).toBeDefined();
+        await act(async () => { buttons?.[1].onPress?.(); });
+        await waitFor(() => expect(mockSignOut).toHaveBeenCalledTimes(1));
+        expect(mockReplace).toHaveBeenCalledWith('/auth/login');
+    });
+});
