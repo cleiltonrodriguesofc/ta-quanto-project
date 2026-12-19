@@ -31,6 +31,8 @@ export const refreshPricesByBarcode = async (barcode: string): Promise<PriceEntr
 };
 
 export async function storePrice(price: Partial<PriceEntry>): Promise<PriceEntry> {
+  const owner = await getAuthenticatedUserId();
+  if (!owner) throw new Error('Entre na sua conta para compartilhar preços.');
   const added = await asyncStoragePriceRepository.add({
     barcode: price.barcode || '',
     productName: price.productName || '',
@@ -38,7 +40,7 @@ export async function storePrice(price: Partial<PriceEntry>): Promise<PriceEntry
     supermarket: price.supermarket || '',
     brand: price.brand,
     imageUrl: price.imageUrl,
-    userId: await getAuthenticatedUserId(),
+    userId: owner,
     timestamp: price.timestamp || new Date().toISOString(),
   });
   // Return as soon as the device has durably stored the report. Network sync
@@ -148,11 +150,11 @@ const findOrFetchProductByBarcode = async (barcode: string): Promise<Product | n
 };
 
 export async function getStoredBasket(): Promise<any[]> {
-  return asyncStorageBasketRepository.getItems();
+  return asyncStorageBasketRepository.getItems(await getAuthenticatedUserId());
 }
 
 export async function storeBasket(basket: any[]): Promise<void> {
-  await asyncStorageBasketRepository.saveAll(basket);
+  await asyncStorageBasketRepository.saveAll(basket, await getAuthenticatedUserId());
 }
 
 export async function clearStoredPrices(): Promise<void> {

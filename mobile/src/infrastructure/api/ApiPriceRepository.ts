@@ -33,7 +33,7 @@ export class ApiPriceRepository implements IPriceRepository {
       });
       return response.data.map(p => this.mapToPrice(p));
     } catch (error) {
-      console.error('Erro ao buscar preços na API', error);
+      console.error('Erro ao buscar preços na API');
       return [];
     }
   }
@@ -43,7 +43,7 @@ export class ApiPriceRepository implements IPriceRepository {
       const response = await apiClient.get<any[]>(`/api/v1/prices/user/${encodeURIComponent(userId)}`);
       return response.data.map(p => this.mapToPrice(p));
     } catch (error) {
-      console.error(`Erro ao buscar preços para o usuário ${userId}`, error);
+      console.error('Erro ao buscar histórico de preços');
       return [];
     }
   }
@@ -63,7 +63,7 @@ export class ApiPriceRepository implements IPriceRepository {
       });
       return this.mapToPrice(response.data);
     } catch (error) {
-      console.error('Erro ao registrar preço na API', error);
+      console.error('Erro ao registrar preço na API');
       throw error;
     }
   }

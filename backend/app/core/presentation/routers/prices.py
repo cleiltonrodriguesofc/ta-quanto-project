@@ -13,7 +13,7 @@ from sqlalchemy import select, desc, func, case, literal
 from app.config import settings
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel
-from app.core.infrastructure.auth.dependencies import get_current_user
+from app.core.infrastructure.auth.dependencies import get_current_user, get_optional_current_user
 from app.core.infrastructure.product_lookup import is_identified_product_name
 from app.core.infrastructure.product_photos import store_product_photo
 
@@ -113,12 +113,12 @@ async def get_price_stats(db: AsyncSession = Depends(get_db)):
 
 
 class RegisterPriceRequest(BaseModel):
-    product_name: str
+    product_name: str = Field(max_length=255)
     barcode: str = Field(min_length=1, max_length=100)
     price: float = Field(gt=0, allow_inf_nan=False)
     supermarket: str = Field(min_length=1, max_length=255)
     brand: Optional[str] = Field(default=None, max_length=255)
-    image_url: Optional[str] = None
+    image_url: Optional[str] = Field(default=None, max_length=2048)
     owner_user_id: Optional[str] = None
     latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     longitude: Optional[float] = Field(default=None, ge=-180, le=180)
@@ -143,10 +143,11 @@ class RegisterPriceRequest(BaseModel):
 async def get_prices(
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
+    viewer: UserModel | None = Depends(get_optional_current_user),
 ):
     result = await db.execute(select(PriceModel, ProductModel.image_url).outerjoin(
         ProductModel, ProductModel.barcode == PriceModel.barcode).order_by(desc(PriceModel.created_at)).limit(limit))
-    return [_to_out(p, image) for p, image in result.all()]
+    return [_to_out(p, image, viewer_id=viewer.id if viewer else None) for p, image in result.all()]
 
 
 @router.get("/current-products", response_model=list[PriceOut])
@@ -155,6 +156,7 @@ async def get_current_products(
     offset: int = Query(0, ge=0),
     q: str = Query("", max_length=100),
     db: AsyncSession = Depends(get_db),
+    viewer: UserModel | None = Depends(get_optional_current_user),
 ):
     # First choose the newest report per barcode/store, then the cheapest
     # among those current prices. A historic low cannot become today's offer.
@@ -174,11 +176,11 @@ async def get_current_products(
             PriceModel.brand.ilike(term, escape="\\") | PriceModel.barcode.ilike(term, escape="\\"))
     rows = (await db.execute(query.order_by(func.lower(PriceModel.product_name), PriceModel.barcode)
         .offset(offset).limit(limit))).all()
-    return [_to_out(price, image) for price, image in rows]
+    return [_to_out(price, image, viewer_id=viewer.id if viewer else None) for price, image in rows]
 
 
 @router.get("/recent-products", response_model=list[PriceOut])
-async def get_recent_products(db: AsyncSession = Depends(get_db)):
+async def get_recent_products(db: AsyncSession = Depends(get_db), viewer: UserModel | None = Depends(get_optional_current_user)):
     barcode = func.nullif(func.trim(PriceModel.barcode), "")
     key = case((barcode.is_not(None), literal("gtin:") + barcode),
                else_=literal("name:") + func.lower(func.trim(PriceModel.product_name)))
@@ -190,24 +192,26 @@ async def get_recent_products(db: AsyncSession = Depends(get_db)):
         .outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
         .where(ranked.c.position == 1)
         .order_by(PriceModel.created_at.desc(), PriceModel.id.desc()).limit(3))).all()
-    return [_to_out(price, image) for price, image in rows]
+    return [_to_out(price, image, viewer_id=viewer.id if viewer else None) for price, image in rows]
 
 
 @router.get("/barcode/{barcode}", response_model=list[PriceOut])
-async def get_prices_by_barcode(barcode: str, db: AsyncSession = Depends(get_db)):
+async def get_prices_by_barcode(barcode: str, db: AsyncSession = Depends(get_db), viewer: UserModel | None = Depends(get_optional_current_user)):
     result = await db.execute(
         select(PriceModel, ProductModel.image_url).outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
         .where(PriceModel.barcode == barcode).order_by(desc(PriceModel.created_at))
     )
-    return [_to_out(p, image) for p, image in result.all()]
+    return [_to_out(p, image, viewer_id=viewer.id if viewer else None) for p, image in result.all()]
 
 
 @router.get("/user/{user_id}", response_model=list[PriceOut])
-async def get_prices_by_user(user_id: str, db: AsyncSession = Depends(get_db)):
+async def get_prices_by_user(user_id: UUID, db: AsyncSession = Depends(get_db), current_user: UserModel = Depends(get_current_user)):
+    if str(user_id) != str(current_user.id):
+        raise HTTPException(404, "Histórico não encontrado")
     result = await db.execute(
-        select(PriceModel).where(PriceModel.user_id == user_id).order_by(desc(PriceModel.created_at))
+        select(PriceModel).where(PriceModel.user_id == current_user.id).order_by(desc(PriceModel.created_at))
     )
-    return [_to_out(p) for p in result.scalars().all()]
+    return [_to_out(p, viewer_id=current_user.id) for p in result.scalars().all()]
 
 
 @router.post("/", response_model=PriceOut, status_code=201)
@@ -264,7 +268,7 @@ async def register_price(
     ).order_by(desc(PriceModel.created_at)).limit(1))).scalar_one_or_none()
     if own_today is not None and round(own_today.price, 2) == round(body.price, 2):
         # Idempotent replay, including retries after an interrupted sync.
-        return _to_out(own_today)
+        return _to_out(own_today, viewer_id=current_user.id)
     product = (await db.execute(select(ProductModel).where(ProductModel.barcode == body.barcode))).scalar_one_or_none()
     new_product = product is None or not is_identified_product_name(product.name, body.barcode)
 
@@ -309,7 +313,7 @@ async def register_price(
     await db.commit()
     _invalidate_stats()
     await db.refresh(price)
-    return _to_out(price)
+    return _to_out(price, viewer_id=current_user.id)
 
 
 class PricePhotoRequest(BaseModel):
@@ -343,10 +347,10 @@ async def attach_price_photo(
         product.image_url = image_url
     await db.commit()
     await db.refresh(price)
-    return _to_out(price)
+    return _to_out(price, viewer_id=owner_id)
 
 
-def _to_out(p: PriceModel, catalog_image: str | None = None) -> PriceOut:
+def _to_out(p: PriceModel, catalog_image: str | None = None, viewer_id: str | None = None) -> PriceOut:
     return PriceOut(
         id=str(p.id),
         product_name=p.product_name,
@@ -355,6 +359,6 @@ def _to_out(p: PriceModel, catalog_image: str | None = None) -> PriceOut:
         supermarket=p.supermarket,
         brand=p.brand,
         image_url=catalog_image or p.image_url,
-        user_id=str(p.user_id) if p.user_id else None,
+        user_id=str(p.user_id) if viewer_id is not None and str(p.user_id) == str(viewer_id) else None,
         created_at=p.created_at.isoformat() + "Z",
     )

@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getStoredPrices, savePriceEntry, clearAllPrices } from '../storage';
 import { PriceEntry } from '@/types/price';
 import { checkApiConnection } from '../api';
+import { getAuthenticatedUserId } from '../authenticatedUser';
+jest.mock('../authenticatedUser', () => ({ getAuthenticatedUserId: jest.fn() }));
 
 // Mock API
 jest.mock('../api', () => ({
@@ -19,6 +21,7 @@ const mockAsyncStorage = AsyncStorage as jest.Mocked<typeof AsyncStorage>;
 describe('Storage Utils', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(getAuthenticatedUserId).mockResolvedValue('test-account');
     (checkApiConnection as jest.Mock).mockResolvedValue(false); // Default to offline for storage tests
   });
 
@@ -59,6 +62,11 @@ describe('Storage Utils', () => {
   });
 
   describe('savePriceEntry', () => {
+    it('never stores an ownerless contribution', async () => {
+      jest.mocked(getAuthenticatedUserId).mockResolvedValueOnce(undefined);
+      await expect(savePriceEntry({ productName: 'Bread', price: 2, supermarket: 'Store' })).rejects.toThrow('Entre na sua conta');
+      expect(mockAsyncStorage.setItem).not.toHaveBeenCalled();
+    });
     it('should save new price entry', async () => {
       const existingPrices: PriceEntry[] = [];
       mockAsyncStorage.getItem.mockResolvedValue(JSON.stringify(existingPrices));

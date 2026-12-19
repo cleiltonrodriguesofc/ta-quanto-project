@@ -2,7 +2,7 @@ import { IBasketRepository } from '@/src/domain/repositories';
 import { BasketItem, NewBasketItem } from '@/src/domain/entities';
 
 /**
- * The active shopping basket is local-first and device-scoped.
+ * The active shopping basket is local-first and account-scoped (separate guest basket).
  * Saved baskets are handled by ManageSavedBasketUseCase and its separate API.
  */
 export class ManageBasketUseCase {

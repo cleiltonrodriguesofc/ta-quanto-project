@@ -2,12 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { IBasketRepository } from '@/src/domain/repositories';
 import { BasketItem } from '@/src/domain/entities';
 
-const BASKET_KEY = 'taquanto_shopping_basket';
+// Do not assign old unowned device baskets to a different account on upgrade.
+const basketKey = (userId?: string) => `taquanto_shopping_basket:v2:${userId || 'guest'}`;
 
 export class AsyncStorageBasketRepository implements IBasketRepository {
-  async getItems(_userId?: string): Promise<BasketItem[]> {
+  async getItems(userId?: string): Promise<BasketItem[]> {
     try {
-      const stored = await AsyncStorage.getItem(BASKET_KEY);
+      const stored = await AsyncStorage.getItem(basketKey(userId));
       return stored ? JSON.parse(stored) : [];
     } catch (error) {
       console.error('[AsyncStorageBasketRepository] getItems error:', error);
@@ -15,8 +16,8 @@ export class AsyncStorageBasketRepository implements IBasketRepository {
     }
   }
 
-  async syncItem(_userId: string, item: BasketItem): Promise<void> {
-    const items = await this.getItems();
+  async syncItem(userId: string, item: BasketItem): Promise<void> {
+    const items = await this.getItems(userId);
     const index = items.findIndex(i => i.id === item.id);
     let updated: BasketItem[];
     if (index >= 0) {
@@ -25,20 +26,20 @@ export class AsyncStorageBasketRepository implements IBasketRepository {
     } else {
       updated = [...items, item];
     }
-    await AsyncStorage.setItem(BASKET_KEY, JSON.stringify(updated));
+    await AsyncStorage.setItem(basketKey(userId), JSON.stringify(updated));
   }
 
-  async saveAll(items: BasketItem[]): Promise<void> {
-    await AsyncStorage.setItem(BASKET_KEY, JSON.stringify(items));
+  async saveAll(items: BasketItem[], userId?: string): Promise<void> {
+    await AsyncStorage.setItem(basketKey(userId), JSON.stringify(items));
   }
 
-  async removeItem(_userId: string, itemId: string): Promise<void> {
-    const items = await this.getItems();
+  async removeItem(userId: string, itemId: string): Promise<void> {
+    const items = await this.getItems(userId);
     const updated = items.filter(i => i.id !== itemId);
-    await AsyncStorage.setItem(BASKET_KEY, JSON.stringify(updated));
+    await AsyncStorage.setItem(basketKey(userId), JSON.stringify(updated));
   }
 
-  async clear(_userId?: string): Promise<void> {
-    await AsyncStorage.removeItem(BASKET_KEY);
+  async clear(userId?: string): Promise<void> {
+    await AsyncStorage.removeItem(basketKey(userId));
   }
 }

@@ -64,9 +64,9 @@ async def _db_heartbeat_loop() -> None:
         except asyncio.CancelledError:
             # Servidor encerrando — sai limpo
             raise
-        except Exception as exc:
+        except Exception:
             # Não deixa o loop morrer por falha pontual de rede
-            logger.warning("[DB Heartbeat] falha no ping: %s", exc)
+            logger.warning("[DB Heartbeat] database connection failed")
 
 
 async def _product_catalog_sync_loop() -> None:
@@ -185,7 +185,6 @@ async def health_check(response: Response):
     global _DB_LAST_PING_TS
     db_ok = False
     db_latency_ms: float | None = None
-    db_error: str | None = None
 
     try:
         now = time.monotonic()
@@ -202,8 +201,8 @@ async def health_check(response: Response):
             db_latency_ms = round((time.monotonic() - t0) * 1000, 2)
             _DB_LAST_PING_TS = time.monotonic()
             db_ok = True
-    except Exception as exc:
-        db_error = str(exc)
+    except Exception:
+        logger.warning("[Health] database check failed")
 
     uptime_seconds = round(time.monotonic() - _PROCESS_START, 1)
 
@@ -218,6 +217,5 @@ async def health_check(response: Response):
         "database": {
             "connected": db_ok,
             "latency_ms": db_latency_ms,
-            **({"error": db_error} if db_error else {}),
         },
     }
