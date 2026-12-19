@@ -43,5 +43,8 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8000
     environment: str = "development"
+    api_docs_enabled: bool = False
+    cors_allowed_origins: str = ""
+    product_image_allowed_hosts: str = "images.openfoodfacts.org,cdn-cosmos.bluesoft.com.br"
 
 settings = Settings()

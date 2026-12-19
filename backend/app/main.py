@@ -12,7 +12,7 @@ from scripts.sync_product_catalog import sync_product_catalog_once
 
 from app.core.presentation.routers import packaging_ocr, auth, google_auth, prices, products, users, supermarkets, basket
 from app.core.infrastructure.database.session import engine, AsyncSessionLocal
-from app.core.infrastructure.database.models import Base, SupermarketModel
+from app.core.infrastructure.database.models import Base, SupermarketModel, RefreshTokenModel
 
 logger = logging.getLogger("taquanto.heartbeat")
 
@@ -93,17 +93,19 @@ app = FastAPI(
     title="TaQuanto? API",
     description="Backend da plataforma TaQuanto? — comparação de preços de supermercado.",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
 )
 
-# CORS — permite requests do Expo Go e builds do app
+# CORS is for browser clients; native APK requests do not require it.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Em produção, restringir para o domínio do app
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[origin.strip() for origin in settings.cors_allowed_origins.split(",")
+                   if origin.strip() and origin.strip() != "*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Bypass-Tunnel-Reminder"],
 )
 
 # Routers
@@ -125,6 +127,19 @@ async def on_startup() -> None:
     # Garante que o schema existe
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+    # Upgrade historical plaintext refresh tokens without invalidating accounts.
+    # Future writes already store digests; process small batches and never log tokens.
+    async with AsyncSessionLocal() as db:
+        while True:
+            rows = (await db.execute(select(RefreshTokenModel).where(
+                ~RefreshTokenModel.token.startswith("sha256:")
+            ).limit(500).with_for_update())).scalars().all()
+            if not rows:
+                break
+            for row in rows:
+                row.token = auth.refresh_digest(row.token)
+            await db.commit()
 
     # Inicia o heartbeat em background (não bloqueia o startup)
     _heartbeat_task = asyncio.create_task(

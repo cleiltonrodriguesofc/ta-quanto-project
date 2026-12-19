@@ -10,6 +10,7 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.infrastructure.image_urls import safe_image_url
 from app.core.infrastructure.auth.dependencies import get_current_user
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel
 from app.core.infrastructure.database.session import get_db
@@ -54,7 +55,7 @@ def _out(product: ProductModel, avg_price: float | None = None, supermarket: str
         barcode=product.barcode,
         name=product.name,
         brand=product.brand,
-        image_url=product.image_url,
+        image_url=safe_image_url(product.image_url),
         avg_price=avg_price,
         supermarket=supermarket,
         categories=_categories(product.categories),
@@ -76,6 +77,7 @@ async def _save_product(
 ) -> ProductModel:
     result = await db.execute(select(ProductModel).where(ProductModel.barcode == barcode))
     row = result.scalar_one_or_none()
+    image_url = safe_image_url(image_url)
     encoded_categories = "|" + "|".join(categories or []) + "|"
     if row is None:
         row = ProductModel(
@@ -122,7 +124,7 @@ async def save_product(
 ):
     del current_user
     product = await _save_product(
-        db, body.barcode, body.name, body.brand, body.image_url,
+        db, body.barcode, body.name, body.brand, None,
         body.categories, source="community",
     )
     await db.commit()
@@ -188,7 +190,7 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
                             "source": "cosmos", "license": None,
                         }
             except Exception as exc:
-                logger.info("Cosmos lookup failed for %s: %s", barcode, exc)
+                logger.info("Cosmos lookup failed")
 
         if product_data is None and settings.go_upc_api_key:
             try:
@@ -207,7 +209,7 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
                             "source": "go-upc", "license": None,
                         }
             except Exception as exc:
-                logger.info("Go-UPC lookup failed for %s: %s", barcode, exc)
+                logger.info("Go-UPC lookup failed")
 
     if product_data:
         product = await _save_product(

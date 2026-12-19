@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, func, case, literal
 from app.config import settings
+from app.core.infrastructure.image_urls import safe_image_url
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel
 from app.core.infrastructure.auth.dependencies import get_current_user, get_optional_current_user
@@ -226,7 +227,8 @@ async def register_price(
     current_user = (await db.execute(select(UserModel).where(UserModel.id == current_user.id)
         .with_for_update().execution_options(populate_existing=True))).scalar_one()
     product_name = body.product_name.strip() if body.product_name else ""
-    image_url = body.image_url
+    # Clients cannot attach arbitrary remote URLs; uploads use the dedicated endpoint.
+    image_url = None
     brand = body.brand
 
     if not product_name and body.barcode:
@@ -239,7 +241,7 @@ async def register_price(
         prev = existing.scalar_one_or_none()
         if prev and prev.product_name.strip():
             product_name = prev.product_name.strip()
-            image_url = image_url or prev.image_url
+            image_url = image_url or safe_image_url(prev.image_url)
             brand = brand or prev.brand
         else:
             catalog_result = await db.execute(
@@ -248,7 +250,7 @@ async def register_price(
             product = catalog_result.scalar_one_or_none()
             if product:
                 product_name = product.name.strip()
-                image_url = image_url or product.image_url
+                image_url = image_url or safe_image_url(product.image_url)
                 brand = brand or product.brand
 
     if not is_identified_product_name(product_name, body.barcode):
@@ -270,6 +272,7 @@ async def register_price(
         # Idempotent replay, including retries after an interrupted sync.
         return _to_out(own_today, viewer_id=current_user.id)
     product = (await db.execute(select(ProductModel).where(ProductModel.barcode == body.barcode))).scalar_one_or_none()
+    image_url = image_url or (safe_image_url(product.image_url) if product else None)
     new_product = product is None or not is_identified_product_name(product.name, body.barcode)
 
     if own_today is not None:
@@ -358,7 +361,7 @@ def _to_out(p: PriceModel, catalog_image: str | None = None, viewer_id: str | No
         price=p.price,
         supermarket=p.supermarket,
         brand=p.brand,
-        image_url=catalog_image or p.image_url,
+        image_url=safe_image_url(catalog_image) or safe_image_url(p.image_url),
         user_id=str(p.user_id) if viewer_id is not None and str(p.user_id) == str(viewer_id) else None,
         created_at=p.created_at.isoformat() + "Z",
     )

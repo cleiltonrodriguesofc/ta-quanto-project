@@ -4,7 +4,10 @@ import { sessionStorage } from './sessionStorage';
 
 // URL do FastAPI (pode ser o IP local durante o desenvolvimento, ex: http://192.168.1.100:8000)
 // Configurado via variável de ambiente
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
+const API_URL = (process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? 'http://localhost:8000' : 'https://taquanto-jv0e.onrender.com')).trim().replace(/\/+$/, '');
+if (!__DEV__ && !/^https:\/\/[^\s/@?#]+(?::\d+)?(?:\/[^\s?#]*)?$/i.test(API_URL)) {
+  throw new Error('O aplicativo distribuído exige uma URL HTTPS válida para a API.');
+}
 
 
 export const apiClient = axios.create({

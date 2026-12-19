@@ -25,6 +25,8 @@ def test_photo_compression_preserves_aspect_and_removes_metadata():
 
 @pytest.mark.asyncio
 async def test_photo_attaches_to_owned_price_and_shared_catalog(client, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "product_image_allowed_hosts", "example.com")
     async def upload(encoded):
         assert encoded == "abcd"
         return "https://example.com/photo.jpg"
