@@ -442,7 +442,7 @@ export default function ProductDetailsScreen() {
                     </>
                 }
                 ListEmptyComponent={
-                    hideEmptyPriceList ? null : <View style={styles.emptyState}>
+                    hideEmptyPriceList ? undefined : <View style={styles.emptyState}>
                         {!isSearching && priceStatus === 'ready' && (
                             <Text style={styles.emptyText}>{t('no_prices_recorded')}</Text>
                         )}
