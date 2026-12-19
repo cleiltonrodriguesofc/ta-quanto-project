@@ -1,3 +1,4 @@
+import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
@@ -5,7 +6,7 @@ import {
     Text,
     StyleSheet,
     FlatList,
-    Image,
+
     TouchableOpacity,
     ActivityIndicator,
     Alert,
@@ -298,11 +299,7 @@ export default function ProductDetailsScreen() {
                 ListHeaderComponent={
                     <>
                         <View style={styles.productCard}>
-                            {productInfo.imageUrl ? (
-                                <Image source={{ uri: productInfo.imageUrl }} style={styles.productImage} />
-                            ) : (
-                                <View style={styles.placeholderImage} />
-                            )}
+                            <ProductImage uri={productInfo.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage} />} />
                             <View style={styles.productInfo}>
                                 <Text style={styles.productName}>
                                     {productInfo.productName || t(isLookingUpProduct ? 'looking_up_product' :

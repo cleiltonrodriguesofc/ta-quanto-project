@@ -1,3 +1,4 @@
+import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -6,7 +7,7 @@ import {
     StyleSheet,
     FlatList,
     TouchableOpacity,
-    Image,
+
     Alert,
     TextInput,
     KeyboardAvoidingView,
@@ -396,13 +397,9 @@ export default function ShopScreen() {
     const renderItem = ({ item }: { item: BasketItem }) => (
         <View style={styles.itemCard}>
             <View style={styles.itemInfo}>
-                {item.imageUrl ? (
-                    <Image source={{ uri: item.imageUrl }} style={styles.itemImage} />
-                ) : (
-                    <View style={styles.placeholderImage}>
+                <ProductImage uri={item.imageUrl} style={styles.itemImage} fallback={<View style={styles.placeholderImage}>
                         <ShoppingCart size={24} color="#9CA3AF" />
-                    </View>
-                )}
+                    </View>} />
                 <View style={styles.itemDetails}>
                     <Text style={styles.itemName} numberOfLines={1}>{item.productName}</Text>
                     <Text style={styles.itemPrice}>{brl(item.price)}</Text>
@@ -545,13 +542,9 @@ export default function ShopScreen() {
                             renderItem={({ item }) => (
                                 <View style={styles.itemCard}>
                                     <View style={styles.itemInfo}>
-                                        {item.imageUrl ? (
-                                            <Image source={{ uri: item.imageUrl }} style={styles.itemImage} />
-                                        ) : (
-                                            <View style={styles.placeholderImage}>
+                                        <ProductImage uri={item.imageUrl} style={styles.itemImage} fallback={<View style={styles.placeholderImage}>
                                                 <ShoppingCart size={24} color="#9CA3AF" />
-                                            </View>
-                                        )}
+                                            </View>} />
                                         <View style={styles.itemDetails}>
                                             <Text style={styles.itemName} numberOfLines={1}>{item.productName}</Text>
                                             <Text style={styles.itemPrice}>{brl(item.price)}</Text>

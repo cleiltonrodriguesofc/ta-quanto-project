@@ -1,3 +1,4 @@
+import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
@@ -6,7 +7,7 @@ import {
     StyleSheet,
     FlatList,
     ActivityIndicator,
-    Image,
+
     TouchableOpacity,
     RefreshControl,
 } from 'react-native';
@@ -68,13 +69,9 @@ export default function SupermarketDetailScreen() {
             onPress={() => router.push(`/product/${item.barcode}`)}
         >
             <View style={styles.cardContent}>
-                {item.imageUrl ? (
-                    <Image source={{ uri: item.imageUrl }} style={styles.productImage} />
-                ) : (
-                    <View style={styles.placeholderImage}>
+                <ProductImage uri={item.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage}>
                         <Search size={24} color="#CBD5E1" />
-                    </View>
-                )}
+                    </View>} />
                 <View style={styles.cardInfo}>
                     <Text style={styles.productName} numberOfLines={2}>
                         {item.productName}

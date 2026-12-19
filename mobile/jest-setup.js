@@ -130,3 +130,9 @@ jest.mock('react-native/Libraries/Components/Keyboard/Keyboard', () => ({
   removeAllListeners: jest.fn(),
   isVisible: jest.fn(() => false),
 }));
+// Native encrypted credential store used by the API client.
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async () => null),
+  setItemAsync: jest.fn(async () => {}),
+  deleteItemAsync: jest.fn(async () => {}),
+}));

@@ -1,6 +1,7 @@
 import { IAuthService, AuthSession } from '../../domain/repositories/IAuthService';
+import axios from 'axios';
 import { apiClient } from './apiClient';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { sessionStorage } from './sessionStorage';
 import { jwtDecode } from 'jwt-decode'; // We will need to add jwt-decode
 
 export class ApiAuthService implements IAuthService {
@@ -9,8 +10,8 @@ export class ApiAuthService implements IAuthService {
       const response = await apiClient.post('/api/v1/auth/login', { email, password });
       const { access_token, refresh_token } = response.data;
       
-      await AsyncStorage.setItem('@auth_access_token', access_token);
-      await AsyncStorage.setItem('@auth_refresh_token', refresh_token);
+      await sessionStorage.setItem('@auth_access_token', access_token);
+      await sessionStorage.setItem('@auth_refresh_token', refresh_token);
       
       const decoded: any = jwtDecode(access_token);
       
@@ -20,7 +21,8 @@ export class ApiAuthService implements IAuthService {
         accessToken: access_token,
       };
     } catch (error) {
-      console.error('Login failed', error);
+      console.warn('[Auth] Falha no login');
+      if (axios.isAxiosError(error) && !error.response) throw new Error('Não foi possível conectar. Tente novamente.');
       throw new Error('Credenciais inválidas');
     }
   }
@@ -35,8 +37,8 @@ export class ApiAuthService implements IAuthService {
       });
       const { access_token, refresh_token } = response.data;
       
-      await AsyncStorage.setItem('@auth_access_token', access_token);
-      await AsyncStorage.setItem('@auth_refresh_token', refresh_token);
+      await sessionStorage.setItem('@auth_access_token', access_token);
+      await sessionStorage.setItem('@auth_refresh_token', refresh_token);
       
       const decoded: any = jwtDecode(access_token);
       
@@ -45,8 +47,8 @@ export class ApiAuthService implements IAuthService {
         email: email,
         accessToken: access_token,
       };
-    } catch (error) {
-      console.error('Register failed', error);
+    } catch {
+      console.warn('[Auth] Falha no cadastro');
       throw new Error('Erro ao registrar usuário');
     }
   }
@@ -58,21 +60,21 @@ export class ApiAuthService implements IAuthService {
 
   async signOut(): Promise<void> {
     try {
-      const refresh_token = await AsyncStorage.getItem('@auth_refresh_token');
+      const refresh_token = await sessionStorage.getItem('@auth_refresh_token');
       if (refresh_token) {
         await apiClient.post('/api/v1/auth/logout', { refresh_token });
       }
-    } catch (e) {
-      console.error('Logout sync error', e);
+    } catch {
+      console.warn('[Auth] Falha ao sincronizar saída');
     } finally {
-      await AsyncStorage.removeItem('@auth_access_token');
-      await AsyncStorage.removeItem('@auth_refresh_token');
+      await sessionStorage.removeItem('@auth_access_token');
+      await sessionStorage.removeItem('@auth_refresh_token');
     }
   }
 
   async getSession(): Promise<AuthSession | null> {
     try {
-      const accessToken = await AsyncStorage.getItem('@auth_access_token');
+      const accessToken = await sessionStorage.getItem('@auth_access_token');
       if (!accessToken) return null;
 
       const decoded: any = jwtDecode(accessToken);
@@ -87,7 +89,7 @@ export class ApiAuthService implements IAuthService {
       }
 
       // Access token expirado → tenta renovar com o refresh token
-      const refreshToken = await AsyncStorage.getItem('@auth_refresh_token');
+      const refreshToken = await sessionStorage.getItem('@auth_refresh_token');
       if (!refreshToken) return null;
 
       try {
@@ -96,8 +98,8 @@ export class ApiAuthService implements IAuthService {
         });
 
         if (data.access_token) {
-          await AsyncStorage.setItem('@auth_access_token', data.access_token);
-          await AsyncStorage.setItem('@auth_refresh_token', data.refresh_token);
+          await sessionStorage.setItem('@auth_access_token', data.access_token);
+          await sessionStorage.setItem('@auth_refresh_token', data.refresh_token);
 
           const newDecoded: any = jwtDecode(data.access_token);
           return {
@@ -107,9 +109,10 @@ export class ApiAuthService implements IAuthService {
           };
         }
       } catch (refreshError) {
-        console.warn('[ApiAuthService] Refresh token inválido, sessão encerrada.');
-        await AsyncStorage.removeItem('@auth_access_token');
-        await AsyncStorage.removeItem('@auth_refresh_token');
+        if (axios.isAxiosError(refreshError) && [400, 401, 403].includes(refreshError.response?.status ?? 0)) {
+          await sessionStorage.removeItem('@auth_access_token');
+          await sessionStorage.removeItem('@auth_refresh_token');
+        }
       }
 
       return null;

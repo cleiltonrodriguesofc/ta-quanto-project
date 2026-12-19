@@ -30,7 +30,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // Verifica se há sessão ativa nos tokens do AsyncStorage
     authUseCases.getSession().then((s) => {
       setSession(s);
-      console.log(`[Auth] Session: ${s?.email || s?.userId || 'Nenhuma sessão'}`);
     }).catch(() => {
       setSession(null);
     }).finally(() => {
