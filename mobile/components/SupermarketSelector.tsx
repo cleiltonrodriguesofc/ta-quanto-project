@@ -70,7 +70,7 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
                             {item.name}
                         </Text>
                         <Text style={styles.itemDetails}>
-                            {t('supermarket')} • {item.address || t('no_address')}
+                            {!item.type || item.type.toLowerCase() === 'supermarket' ? t('supermarket') : item.type} • {item.address || t('no_address')}
                         </Text>
                     </View>
                     {isNearest && (
