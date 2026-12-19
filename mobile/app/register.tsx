@@ -95,8 +95,8 @@ export default function RegisterScreen() {
     }
 
     // Keep supermarket in sync with the global session.
-    if (shopSupermarket || selectedSupermarket) {
-      setSupermarket(shopSupermarket || selectedSupermarket || '');
+    if (shopSupermarket || selectedSupermarket || params.initialStore) {
+      setSupermarket(shopSupermarket || selectedSupermarket || (typeof params.initialStore === 'string' ? params.initialStore : ''));
     }
   }, [params, selectedSupermarket, shopSupermarket]);
 
@@ -146,40 +146,40 @@ export default function RegisterScreen() {
     const target = initializedForBarcode.current;
     setPhotoMessage('');
     try {
-    const { status } = await requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert(t('permission_denied'), t('camera_denied_msg'));
-      return;
-    }
-
-    const result = await launchCameraAsync({
-      mediaTypes: 'images',
-      allowsEditing: canRead,
-      base64: canRead,
-      aspect: [1, 1],
-      quality: canRead ? 0.65 : 0.3,
-    });
-
-    if (!result.canceled) {
-      const asset = result.assets[0];
-      if (initializedForBarcode.current !== target) return;
-      setImageUrl(asset.uri);
-      if (!canRead) return;
-      if (!asset.base64 || asset.base64.length > 5600000) {
-        setPhotoMessage('photo_manual');
+      const { status } = await requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(t('permission_denied'), t('camera_denied_msg'));
         return;
       }
-      setReading(true);
-      const { apiClient } = await import('@/src/infrastructure/api/apiClient');
-      const { data } = await apiClient.post<{name?: string; brand?: string}>(
-        '/api/v1/products/recognize', { image: asset.base64 }, { timeout: 18000 }
-      );
-      if (initializedForBarcode.current !== target) return;
-      const name = getIdentifiedProductName(data.name, barcode);
-      if (name && !productNameEdited.current) setProductName(name);
-      if (data.brand && !brandEdited.current) setBrand(data.brand);
-      setPhotoMessage(name ? 'photo_review' : 'photo_manual');
-    }
+
+      const result = await launchCameraAsync({
+        mediaTypes: 'images',
+        allowsEditing: canRead,
+        base64: canRead,
+        aspect: [1, 1],
+        quality: canRead ? 0.65 : 0.3,
+      });
+
+      if (!result.canceled) {
+        const asset = result.assets[0];
+        if (initializedForBarcode.current !== target) return;
+        setImageUrl(asset.uri);
+        if (!canRead) return;
+        if (!asset.base64 || asset.base64.length > 5600000) {
+          setPhotoMessage('photo_manual');
+          return;
+        }
+        setReading(true);
+        const { apiClient } = await import('@/src/infrastructure/api/apiClient');
+        const { data } = await apiClient.post<{name?: string; brand?: string}>(
+          '/api/v1/products/recognize', { image: asset.base64 }, { timeout: 18000 }
+        );
+        if (initializedForBarcode.current !== target) return;
+        const name = getIdentifiedProductName(data.name, barcode);
+        if (name && !productNameEdited.current) setProductName(name);
+        if (data.brand && !brandEdited.current) setBrand(data.brand);
+        setPhotoMessage(name ? 'photo_review' : 'photo_manual');
+      }
     } catch {
       if (initializedForBarcode.current === target) setPhotoMessage('photo_manual');
     } finally {

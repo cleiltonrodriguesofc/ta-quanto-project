@@ -196,3 +196,25 @@ async def test_profile_rewards_and_duplicate_reports(client: AsyncClient):
     hc = {"Authorization": f"Bearer {c['access_token']}"}
     assert (await client.post("/api/v1/prices/", json={**payload, "price": 11.0}, headers=hc)).status_code == 201
     assert (await client.get("/api/v1/users/me", headers=hc)).json()["xp"] == 5
+
+
+@pytest.mark.asyncio
+async def test_confirmation_resets_at_brasilia_midnight(client, monkeypatch):
+    from datetime import datetime
+    from app.core.presentation.routers import prices
+
+    class Clock(datetime):
+        @classmethod
+        def utcnow(cls):
+            return cls.now_utc
+
+    tokens = await _register_user(client, "midnight@example.com")
+    headers = {"Authorization": "Bearer " + tokens["access_token"]}
+    payload = {"product_name": "Arroz", "barcode": "7895551112233", "price": 8, "supermarket": "Loja"}
+    monkeypatch.setattr(prices, "datetime", Clock)
+    ids = []
+    for hour, minute in [(0, 30), (2, 59), (3, 0)]:
+        Clock.now_utc = datetime(2026, 12, 18, hour, minute)
+        response = await client.post("/api/v1/prices/", json=payload, headers=headers)
+        ids.append(response.json()["id"])
+    assert ids[0] == ids[1] != ids[2]

@@ -16,11 +16,11 @@ describe('account-scoped offline sync', () => {
     const entry = { productName: 'Café', barcode: '7890001234567', price: 9, supermarket: 'Mercado', timestamp: '2026-12-18' };
     const mine = { ...entry, id: 'mine', userId: 'mine' };
     jest.mocked(getAuthenticatedUserId).mockResolvedValue('mine');
-    jest.mocked(asyncStoragePriceRepository.getPending).mockResolvedValue([mine, { ...entry, id: 'other', userId: 'other' }, { ...entry, id: 'legacy' }]);
+    jest.mocked(asyncStoragePriceRepository.getPending).mockResolvedValue([mine, { ...mine, id: 'older', price: 8 }, { ...entry, id: 'other', userId: 'other' }, { ...entry, id: 'legacy' }]);
     jest.mocked(apiPriceRepository.add).mockResolvedValue(mine);
     expect(await syncOfflineData()).toEqual({ syncedCount: 1, errors: [] });
     expect(apiPriceRepository.add).toHaveBeenCalledTimes(1);
     expect(apiPriceRepository.add).toHaveBeenCalledWith(mine);
-    expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['mine']);
+    expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['mine', 'older']);
   });
 });

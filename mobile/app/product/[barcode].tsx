@@ -136,17 +136,14 @@ export default function ProductDetailsScreen() {
         setLookupAttempt(attempt => attempt + 1);
     };
 
-    const alreadyReported = !!session?.userId && !!currentSupermarketPrice && prices.some(entry =>
-        entry.userId === session.userId &&
-        entry.supermarket.trim().toLowerCase() === currentSupermarketPrice.supermarket.trim().toLowerCase() &&
-        businessDay(entry.timestamp) === businessDay(new Date().toISOString())
-    );
-    const samePriceToday = alreadyReported && prices.some(entry =>
-        entry.userId === session?.userId &&
-        entry.supermarket.trim().toLowerCase() === currentSupermarketPrice?.supermarket.trim().toLowerCase() &&
-        entry.price === currentSupermarketPrice?.price &&
-        businessDay(entry.timestamp) === businessDay(new Date().toISOString())
-    );
+    const today = businessDay(new Date().toISOString());
+    const myReport = session?.userId && currentSupermarketPrice ? prices
+        .filter(entry => entry.userId === session.userId &&
+            entry.supermarket.trim().toLowerCase() === currentSupermarketPrice.supermarket.trim().toLowerCase() &&
+            businessDay(entry.timestamp) === today)
+        .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0] : undefined;
+    const alreadyReported = !!myReport;
+    const samePriceToday = myReport?.price === currentSupermarketPrice?.price;
 
     const handleConfirmPrice = async () => {
         if (!session) {
@@ -159,13 +156,13 @@ export default function ProductDetailsScreen() {
         setIsSavingPrice(true);
         try {
             if (!alreadyReported) {
-            const confirmed = await savePriceEntry({
-                ...currentSupermarketPrice,
-                productName: productInfo.productName,
-                timestamp: new Date().toISOString(),
-            });
+                const confirmed = await savePriceEntry({
+                    ...currentSupermarketPrice,
+                    productName: productInfo.productName,
+                    timestamp: new Date().toISOString(),
+                });
 
-            setPrices(current => [confirmed, ...current]);
+                setPrices(current => [confirmed, ...current]);
             }
 
             if (isFromBasket) {
@@ -222,6 +219,7 @@ export default function ProductDetailsScreen() {
                 imageUrl: productInfo.imageUrl,
                 brand: productInfo.brand,
                 productSource: catalogProduct?.source,
+                initialStore: currentSupermarketPrice?.supermarket ?? currentStore ?? undefined,
                 fromBasket,
                 fromProduct: 'true',
                 lookupComplete: 'true',
