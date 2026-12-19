@@ -130,6 +130,8 @@ export default function ProductDetailsScreen() {
     // An existing price in another supermarket does not fill the gap in the selected store.
     const showRegisterPrice = !isSearching && !!productInfo.productName &&
         (currentStore ? !currentSupermarketPrice : latestPrices.length === 0);
+    const missingPrice = showRegisterPrice && priceStatus === 'ready';
+    const hideEmptyPriceList = missingPrice && latestPrices.length === 0;
     const showPriceActions = !isSearching && !isSavingPrice && !!productInfo.productName;
     const retryLookup = () => {
         setCatalogStatus('loading');
@@ -344,22 +346,22 @@ export default function ProductDetailsScreen() {
                         )}
 
                         {(showRegisterProduct || showRegisterPrice) && (
-                            <View style={styles.registerProductCard}>
-                                <Text style={styles.registerProductMessage}>
+                            <View style={[styles.registerProductCard, missingPrice && styles.missingPriceCard]}>
+                                <Text style={[styles.registerProductMessage, missingPrice && styles.missingPriceMessage]} accessibilityRole={missingPrice ? 'header' : undefined}>
                                     {t(showRegisterProduct ?
                                         (catalogStatus === 'error' ? 'product_lookup_manual_hint' : 'unknown_product_registration_hint') :
                                         (priceStatus === 'error' ? 'price_lookup_manual_hint' :
-                                            currentStore ? 'no_price_for_store_hint' : 'no_price_registration_hint'),
+                                            currentStore && latestPrices.length > 0 ? 'no_price_for_store_hint' : 'no_price_registration_hint'),
                                     { supermarket: currentStore })}
                                 </Text>
                                 <TouchableOpacity
-                                    style={styles.registerProductButton}
+                                    style={[styles.registerProductButton, missingPrice && styles.missingPriceButton]}
                                     onPress={handleUpdatePrice}
                                     accessibilityRole="button"
                                 >
                                     <Plus size={20} color="#FFFFFF" />
-                                    <Text style={styles.verifyButtonTextWhite}>
-                                        {t(showRegisterProduct ? 'register_product_and_price' : 'register_price')}
+                                    <Text style={[styles.verifyButtonTextWhite, missingPrice && styles.missingPriceButtonText]}>
+                                        {t(showRegisterProduct ? 'register_product_and_price' : missingPrice ? 'add_price' : 'register_price')}
                                     </Text>
                                 </TouchableOpacity>
                             </View>
@@ -435,12 +437,12 @@ export default function ProductDetailsScreen() {
                             </View>
                         )}
 
-                        <Text style={styles.sectionTitle}>{t('supermarket_prices')}</Text>
+                        {!hideEmptyPriceList && <Text style={styles.sectionTitle}>{t('supermarket_prices')}</Text>}
 
                     </>
                 }
                 ListEmptyComponent={
-                    <View style={styles.emptyState}>
+                    hideEmptyPriceList ? null : <View style={styles.emptyState}>
                         {!isSearching && priceStatus === 'ready' && (
                             <Text style={styles.emptyText}>{t('no_prices_recorded')}</Text>
                         )}
@@ -536,6 +538,24 @@ const styles = StyleSheet.create({
         padding: 16,
         marginBottom: 20,
         gap: 12,
+    },
+    missingPriceCard: {
+        borderColor: '#93C5FD',
+        padding: 20,
+        gap: 16,
+    },
+    missingPriceMessage: {
+        fontSize: 20,
+        lineHeight: 26,
+        fontWeight: '700',
+        textAlign: 'center',
+    },
+    missingPriceButton: {
+        minHeight: 52,
+    },
+    missingPriceButtonText: {
+        fontSize: 16,
+        fontWeight: '700',
     },
     progressRow: {
         flexDirection: 'row',
