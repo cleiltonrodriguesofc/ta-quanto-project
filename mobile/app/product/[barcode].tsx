@@ -402,10 +402,8 @@ export default function ProductDetailsScreen() {
                                 styles.verificationCard,
                                 alreadyReported ? styles.cardUpdated : styles.cardVerify
                             ]}>
-                                <Text style={styles.verificationTitle}>{currentSupermarketPrice.supermarket} · {brl(currentSupermarketPrice.price)}</Text>
-                                <Text style={styles.verificationTitle}>
-                                    {alreadyReported ? t('price_updated_today') : t('verify_price')}
-                                </Text>
+                                <Text style={styles.verificationTitle}>{currentSupermarketPrice.supermarket}</Text>
+                                {!alreadyReported && <Text style={styles.verificationTitle}>{t('verify_price')}</Text>}
                                 <Text style={styles.verificationText}>
                                     {alreadyReported
                                         ? t(samePriceToday ? 'own_price_today' : 'already_reported_today')

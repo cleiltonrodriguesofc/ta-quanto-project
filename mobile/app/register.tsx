@@ -10,12 +10,14 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  InputAccessoryView,
   AccessibilityInfo, Animated, Keyboard,
   Alert,
   ActivityIndicator,
   Image,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Save, Camera } from 'lucide-react-native';
 
 import {
@@ -60,6 +62,7 @@ function Reveal({ children, pop = false }: { children: React.ReactNode; pop?: bo
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const fromProduct = params.fromProduct === 'true';
   const shopSupermarket = typeof params.shopSupermarket === 'string' ? params.shopSupermarket : '';
@@ -289,13 +292,13 @@ export default function RegisterScreen() {
 
   const priceFirst = registeringPriceOnly && !isLookingUp;
   const priceField = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const [padOpen, setPadOpen] = useState(priceFirst);
   useEffect(() => {
-    if (priceFirst) {
-      setPadOpen(true);
-      priceField.current?.focus?.();
-    }
+    if (priceFirst) priceField.current?.focus?.();
   }, [priceFirst, params.barcode]);
+  const finishPrice = () => {
+    priceField.current?.blur?.();
+    Keyboard?.dismiss?.();
+  };
 
   const priceFields = (
     <>
@@ -308,36 +311,13 @@ export default function RegisterScreen() {
               placeholder="R$ 0,00" placeholderTextColor="#568375" accessibilityLabel="Preço em reais"
               ref={priceField}
               keyboardType="number-pad"
-              showSoftInputOnFocus={false}
+              returnKeyType="done"
+              returnKeyLabel="Pronto"
+              submitBehavior="blurAndSubmit"
+              inputAccessoryViewID={Platform.OS === 'ios' ? 'price-done' : undefined}
+              onSubmitEditing={finishPrice}
               autoFocus={priceFirst}
-              onFocus={() => setPadOpen(true)}
-              onPressIn={() => setPadOpen(true)}
-              onBlur={() => setPadOpen(false)}
-              caretHidden
             />
-            {padOpen && (
-              <Reveal><View style={styles.pad}>
-                {['123', '456', '789', '⌫0✓'].map(row => (
-                  <View key={row} style={styles.keyRow}>
-                    {Array.from(row).map(key => (
-                      <TouchableOpacity key={key} accessibilityRole="button"
-                        accessibilityLabel={key === '⌫' ? 'Apagar último dígito' : key === '✓' ? 'Concluir preço' : key}
-                        style={[styles.key, key === '✓' && styles.doneKey]}
-                        onPress={() => {
-                          if (key === '✓') {
-                            priceField.current?.blur?.();
-                            setPadOpen(false);
-                          } else {
-                            setPrice(old => maskPrice(key === '⌫' ? old.slice(0, -1) : old + key, old));
-                          }
-                        }}>
-                        <Text style={[styles.keyText, key === '✓' && styles.doneText]}>{key === '✓' ? 'Pronto' : key}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                ))}
-              </View></Reveal>
-            )}
           </View>
 
 
@@ -359,7 +339,7 @@ export default function RegisterScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.container}
     >
       <View style={styles.header}>
@@ -383,9 +363,7 @@ export default function RegisterScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} showsVerticalScrollIndicator={false}>
         <Reveal><View style={styles.formCard}>
           {registeringPriceOnly && !isLookingUp && (
-            <Reveal><View style={[styles.lookupStatus, styles.success]} accessibilityLiveRegion="polite">
-              <Text style={styles.successText}>✓  {productName || 'Produto identificado'}</Text>
-            </View></Reveal>
+            <Text style={styles.knownProductName}>{productName || 'Produto identificado'}</Text>
           )}
           {priceFirst && priceFields}
           {isLookingUp && (
@@ -429,6 +407,7 @@ export default function RegisterScreen() {
             </Text>
           )}
 
+          {(!priceFirst || !productName) && <>
           <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('product_name')} *</Text>
             <TextInput
@@ -455,6 +434,7 @@ export default function RegisterScreen() {
             />
           </View>
 
+          </>}
           {!params.barcode && <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('barcode_label')} *</Text>
             <TextInput
@@ -469,6 +449,9 @@ export default function RegisterScreen() {
 
           {!priceFirst && priceFields}
 
+        </View></Reveal>
+      </ScrollView>
+      <View testID="save-footer" style={[styles.saveFooter, { paddingBottom: Math.max(bottom, 12) }]}>
           <TouchableOpacity
             style={[styles.saveButton, (isLoading || isLookingUp || reading) && styles.saveButtonDisabled]}
             onPress={() => { void handleSave(); }}
@@ -488,9 +471,16 @@ export default function RegisterScreen() {
               </>
             )}
           </TouchableOpacity>
-
-        </View></Reveal>
-      </ScrollView>
+      </View>
+      {Platform.OS === 'ios' && InputAccessoryView && (
+        <InputAccessoryView nativeID="price-done">
+          <View style={styles.keyboardAccessory}>
+            <TouchableOpacity accessibilityRole="button" onPress={finishPrice}>
+              <Text style={styles.keyboardDone}>Pronto</Text>
+            </TouchableOpacity>
+          </View>
+        </InputAccessoryView>
+      )}
       {saved && <View accessibilityViewIsModal style={styles.backdrop}>
           <Reveal pop>
             <View style={styles.savedCard} accessibilityRole="alert" accessibilityLiveRegion="polite">
@@ -517,18 +507,16 @@ const styles = StyleSheet.create({
   tick: { alignSelf: 'center', backgroundColor: '#047857', color: 'white', width: 60, lineHeight: 60, fontSize: 34, borderRadius: 30, overflow: 'hidden', textAlign: 'center' },
   savedText: { color: '#065F46', textAlign: 'center', fontSize: 20, fontWeight: '700' },
   basketLink: { color: '#1D4ED8', fontSize: 16, textAlign: 'center', flex: 1, padding: 12 },
-  pad: { marginTop: 8, gap: 6 },
   keyRow: { flexDirection: 'row', gap: 6 },
-  key: { flex: 1, minHeight: 54, backgroundColor: '#EFF6FF', borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  keyText: { fontSize: 26, fontWeight: '600', color: '#172554' },
-  doneKey: { backgroundColor: '#047857' },
-  doneText: { color: '#FFFFFF', fontSize: 16 },
+  keyboardAccessory: { backgroundColor: '#F3F4F6', alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 8 },
+  keyboardDone: { color: '#1D4ED8', fontSize: 16, fontWeight: '600', padding: 4 },
+  knownProductName: { color: '#374151', fontSize: 16, fontWeight: '600', marginBottom: 16, textAlign: 'center' },
+  saveFooter: { backgroundColor: '#FFFFFF', paddingTop: 12, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: '#E5E7EB' },
   brandQuestion: { fontSize: 29, fontWeight: '800', color: '#1E3A8A', letterSpacing: -0.7, marginBottom: 10, textAlign: 'center' },
   brandAccent: { color: '#047857', fontWeight: '900' },
   priceInput: { backgroundColor: '#ECFDF5', color: '#065F46', borderColor: '#059669', fontSize: 27, fontWeight: '700', minHeight: 62 },
   photoHint: { padding: 12, marginBottom: 12, borderRadius: 12, backgroundColor: '#EFF6FF', color: '#1E40AF', lineHeight: 20 },
   success: { backgroundColor: '#ECFDF5', color: '#065F46' },
-  successText: { color: '#065F46', fontWeight: '700', fontSize: 15 },
   warning: { backgroundColor: '#FFF7ED', color: '#9A3412', padding: 12, borderRadius: 12, marginBottom: 12 },
   lookupStatus: {
     padding: 12, backgroundColor: '#EFF6FF', borderRadius: 12,
@@ -577,7 +565,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 16,
-    marginBottom: 40,
+    marginBottom: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,

@@ -17,6 +17,7 @@ jest.mock('@/src/infrastructure/api/apiClient', () => ({
 // Mock dependencies
 jest.mock('@/utils/storage');
 jest.mock('expo-location');
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 
 
 // Mock expo-router
@@ -118,16 +119,21 @@ describe('RegisterScreen', () => {
     expect(form.getByLabelText('Tá Quanto aí?')).toBeTruthy();
     const input = form.getByPlaceholderText('R$ 0,00');
     expect(input.props.autoFocus).toBe(true);
-    expect(input.props.showSoftInputOnFocus).toBe(false);
-    for (const key of ['4', '9', '8', '⌫', '9']) await fireEvent.press(form.getByText(key));
+    expect(input.props.keyboardType).toBe('number-pad');
+    expect(input.props.returnKeyType).toBe('done');
+    expect(input.props.showSoftInputOnFocus).not.toBe(false);
+    await fireEvent.changeText(input, '499');
     expect(form.getByDisplayValue('R$ 4,99')).toBeTruthy();
-    await fireEvent.press(form.getByText('Pronto'));
-    expect(form.queryByText('Pronto')).toBeNull();
+    await fireEvent(form.getByDisplayValue('R$ 4,99'), 'submitEditing');
+    expect(form.queryByText('1')).toBeNull();
+    expect(form.getByTestId('save-footer')).toBeTruthy();
     expect(form.getByText('Foto do produto (opcional)')).toBeTruthy();
     await fireEvent.press(form.getByText('take_photo'));
     await waitFor(() => expect(form.getByLabelText('Trocar foto do produto')).toBeTruthy());
     expect(jest.requireMock('@/src/infrastructure/api/apiClient').apiClient.post).not.toHaveBeenCalled();
-    expect(form.getByPlaceholderText('Ex.: Café torrado 500 g').props.value).toBe('Café');
+    expect(form.queryByPlaceholderText('Ex.: Café torrado 500 g')).toBeNull();
+    expect(form.queryByPlaceholderText('Ex.: Melitta')).toBeNull();
+    expect(form.getByText('Café')).toBeTruthy();
     expect(mockStorage.getProductByBarcode).not.toHaveBeenCalled();
   });
 
