@@ -512,7 +512,7 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, zIndex: 10, elevation: 12, backgroundColor: 'rgba(15,23,42,0.38)', alignItems: 'center', justifyContent: 'center' },
+  backdrop: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, elevation: 12, backgroundColor: 'rgba(15,23,42,0.38)', alignItems: 'center', justifyContent: 'center' },
   savedCard: { backgroundColor: 'white', padding: 24, borderRadius: 24, gap: 14, minWidth: 248 },
   tick: { alignSelf: 'center', backgroundColor: '#047857', color: 'white', width: 60, lineHeight: 60, fontSize: 34, borderRadius: 30, overflow: 'hidden', textAlign: 'center' },
   savedText: { color: '#065F46', textAlign: 'center', fontSize: 20, fontWeight: '700' },
