@@ -1,3 +1,4 @@
+import { maskPrice, priceNumber } from '@/utils/brasil';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -9,11 +10,14 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  InputAccessoryView,
+  AccessibilityInfo, Animated, Keyboard,
   Alert,
   ActivityIndicator,
   Image,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Save, Camera } from 'lucide-react-native';
 
 import {
@@ -38,8 +42,27 @@ const SOURCE_ATTRIBUTIONS: Record<string, string> = {
 
 let globalLastLoggedBarcode: string | null = null;
 
+function Reveal({ children, pop = false }: { children: React.ReactNode; pop?: boolean }) {
+  const [progress] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve(AccessibilityInfo.isReduceMotionEnabled()).then(reduced => {
+      if (!active || reduced) return;
+      progress.setValue(0);
+      Animated.timing(progress, { toValue: 1, duration: pop ? 260 : 180, useNativeDriver: true }).start();
+    }).catch(() => undefined);
+    return () => { active = false; progress.stopAnimation(); };
+  }, [progress, pop]);
+  return <Animated.View style={{ opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }),
+    transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) },
+      { scale: progress.interpolate({ inputRange: [0, 0.75, 1], outputRange: pop ? [0.86, 1.04, 1] : [1, 1, 1] }) }] }}>
+    {children}
+  </Animated.View>;
+}
+
 export default function RegisterScreen() {
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const fromProduct = params.fromProduct === 'true';
   const shopSupermarket = typeof params.shopSupermarket === 'string' ? params.shopSupermarket : '';
@@ -197,7 +220,15 @@ export default function RegisterScreen() {
     else router.replace('/(tabs)/shop');
   };
 
+  const [saved, setSaved] = useState(false);
+  const basketActions = !shopSupermarket && params.fromBasket === 'true';
+  const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (navigationTimer.current) clearTimeout(navigationTimer.current);
+  }, []);
+
   const handleSave = async () => {
+    if (saved) return;
     if (saving.current || isLookingUp || reading) return;
     const productNameValue = getIdentifiedProductName(productName, barcode);
     const supermarketValue = (shopSupermarket || supermarket).trim();
@@ -209,8 +240,8 @@ export default function RegisterScreen() {
       return;
     }
 
-    const priceValue = Number(priceText.replace(',', '.'));
-    if (!/^\d+(?:[.,]\d{1,2})?$/.test(priceText) || !Number.isFinite(priceValue) || priceValue <= 0) {
+    const priceValue = priceNumber(priceText);
+    if (!Number.isFinite(priceValue) || priceValue <= 0) {
       Alert.alert(t('invalid_price'), t('enter_valid_price'));
       return;
     }
@@ -229,14 +260,7 @@ export default function RegisterScreen() {
         location: undefined,
       });
 
-      if (shopSupermarket) {
-        returnToShopList();
-        return;
-      }
-
-      const isFromBasket = params.fromBasket === 'true';
-
-      if (isFromBasket) {
+      if (basketActions) {
         await addToBasket({
           barcode: barcodeValue,
           productName: productNameValue,
@@ -248,30 +272,15 @@ export default function RegisterScreen() {
         });
       }
 
-      Alert.alert(t('success'), isFromBasket ? t('item_added_to_basket') :
-        t(registeringPriceOnly ? 'price_saved_locally' : 'product_and_price_saved_locally'), [
-        {
-          text: isFromBasket ? t('add_more') : 'OK',
-          onPress: () => {
-            console.log('[Register] User chose:', isFromBasket ? 'Add More' : 'OK');
-            if (isFromBasket) {
-              // Pass fromBasket=true back to scan
-              router.replace('/scan?fromBasket=true');
-            } else if (fromProduct) {
-              router.back();
-            } else {
-              router.replace({ pathname: '/product/[barcode]', params: { barcode: barcodeValue } });
-            }
-          }
-        },
-        ...(isFromBasket ? [{
-          text: t('view_basket'),
-          onPress: () => {
-            console.log('[Register] User chose: View Basket');
-            router.replace('/(tabs)/shop');
-          }
-        }] : [])
-      ]);
+      Keyboard?.dismiss?.();
+      setSaved(true);
+      if (!basketActions) {
+        navigationTimer.current = setTimeout(() => {
+          if (shopSupermarket) returnToShopList();
+          else if (fromProduct) router.back();
+          else router.replace({ pathname: '/product/[barcode]', params: { barcode: barcodeValue } });
+        }, 1200);
+      }
     } catch (error) {
       console.error('Error saving price:', error);
       Alert.alert(t('error'), t('error'));
@@ -281,9 +290,56 @@ export default function RegisterScreen() {
     }
   };
 
+  const priceFirst = registeringPriceOnly && !isLookingUp;
+  const priceField = useRef<React.ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    if (priceFirst) priceField.current?.focus?.();
+  }, [priceFirst, params.barcode]);
+  const finishPrice = () => {
+    priceField.current?.blur?.();
+    Keyboard?.dismiss?.();
+  };
+
+  const priceFields = (
+    <>
+          <View style={styles.inputGroup}>
+            <Text accessibilityRole="header" accessibilityLabel="Tá Quanto aí?" style={styles.brandQuestion}>Tá <Text style={styles.brandAccent}>Quanto</Text> aí?</Text>
+            <TextInput
+              style={[styles.input, styles.priceInput]}
+              value={price}
+              onChangeText={raw => setPrice(old => maskPrice(raw, old))}
+              placeholder="R$ 0,00" placeholderTextColor="#568375" accessibilityLabel="Preço em reais"
+              ref={priceField}
+              keyboardType="number-pad"
+              returnKeyType="done"
+              returnKeyLabel="Pronto"
+              submitBehavior="blurAndSubmit"
+              inputAccessoryViewID={Platform.OS === 'ios' ? 'price-done' : undefined}
+              onSubmitEditing={finishPrice}
+              autoFocus={priceFirst}
+            />
+          </View>
+
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>{t('supermarket')} *</Text>
+            {shopSupermarket ? (
+              <Text style={styles.input}>{shopSupermarket}</Text>
+            ) : (
+              <SupermarketSelector
+                selectedSupermarket={supermarket}
+                onSelect={handleSupermarketChange}
+              />
+            )}
+          </View>
+
+          {!!price && !(priceNumber(price) > 0) && <Text style={styles.warning} accessibilityRole="alert">Informe um preço válido maior que zero.</Text>}
+    </>
+  );
+
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.container}
     >
       <View style={styles.header}>
@@ -304,37 +360,42 @@ export default function RegisterScreen() {
         <View style={styles.placeholder} />
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.formCard}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} showsVerticalScrollIndicator={false}>
+        <Reveal><View style={styles.formCard}>
+          {registeringPriceOnly && !isLookingUp && (
+            <Text style={styles.knownProductName}>{productName || 'Produto identificado'}</Text>
+          )}
+          {priceFirst && priceFields}
           {isLookingUp && (
             <View style={styles.lookupStatus} accessibilityLiveRegion="polite" accessibilityRole="progressbar">
-              <ActivityIndicator size="small" color="#3A7DE8" />
+              <ActivityIndicator size="small" color="#1D4ED8" />
               <Text style={styles.lookupStatusText}>{t('searching_product_sources')}</Text>
             </View>
           )}
           {lookupFailed && (
-            <Text style={styles.lookupStatusText}>{t('product_lookup_manual_hint')}</Text>
+            <Text style={styles.warning}>{t('product_lookup_manual_hint')}</Text>
           )}
           {!fromProduct && !!params.barcode && !isLookingUp && !lookupFailed && !registeringPriceOnly && (
             <Text style={styles.lookupStatusText}>{t('unknown_product_registration_hint')}</Text>
           )}
 
           {(canRead || reading || !!photoMessage) && (
-            <Text accessibilityLiveRegion="polite" style={styles.lookupStatusText}>
+            <Reveal key={reading ? "reading" : photoMessage}><Text accessibilityLiveRegion="polite" style={[styles.photoHint, photoMessage === 'photo_manual' && styles.warning, photoMessage === 'photo_review' && styles.success]}>
               {t(reading ? 'photo_reading' : photoMessage || 'photo_hint')}
-            </Text>
+            </Text></Reveal>
           )}
+          <Text style={styles.label}>Foto do produto (opcional)</Text>
           <View style={styles.imageContainer}>
             {imageUrl ? (
-              <TouchableOpacity onPress={handleTakePhoto}>
-                <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" />
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Trocar foto do produto" disabled={reading || isLookingUp || isLoading} onPress={handleTakePhoto}>
+                <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" onError={() => setImageUrl(current => current === imageUrl ? '' : current)} />
                 <View style={styles.editImageBadge}>
                   <Camera size={16} color="#FFFFFF" />
                 </View>
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity style={styles.placeholderImage} onPress={handleTakePhoto}>
-                <Camera size={40} color="#9CA3AF" />
+              <TouchableOpacity accessibilityRole="button" disabled={reading || isLookingUp || isLoading} style={styles.placeholderImage} onPress={handleTakePhoto}>
+                <Camera size={40} color="#1D4ED8" />
                 <Text style={styles.placeholderText}>{t('take_photo')}</Text>
               </TouchableOpacity>
             )}
@@ -346,6 +407,7 @@ export default function RegisterScreen() {
             </Text>
           )}
 
+          {(!priceFirst || !productName) && <>
           <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('product_name')} *</Text>
             <TextInput
@@ -355,45 +417,8 @@ export default function RegisterScreen() {
                 productNameEdited.current = true;
                 setProductName(value);
               }}
-              placeholder="e.g., Coca-Cola 2L"
+              placeholder="Ex.: Café torrado 500 g"
             />
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>{t('barcode_label')} *</Text>
-            <TextInput
-              style={styles.input}
-              value={barcode}
-              editable={!params.barcode}
-              onChangeText={setBarcode}
-              placeholder="789..."
-              autoCapitalize="characters"
-              autoCorrect={false}
-            />
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>{t('how_much_is_it')} *</Text>
-            <TextInput
-              style={styles.input}
-              value={price}
-              onChangeText={setPrice}
-              placeholder="0.00"
-              keyboardType="decimal-pad"
-            />
-          </View>
-
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>{t('supermarket')} *</Text>
-            {shopSupermarket ? (
-              <Text style={styles.input}>{shopSupermarket}</Text>
-            ) : (
-              <SupermarketSelector
-                selectedSupermarket={supermarket}
-                onSelect={handleSupermarketChange}
-              />
-            )}
           </View>
 
           <View style={styles.inputGroup}>
@@ -405,14 +430,28 @@ export default function RegisterScreen() {
                 brandEdited.current = true;
                 setBrand(value);
               }}
-              placeholder="e.g., Coca-Cola"
+              placeholder="Ex.: Melitta"
             />
           </View>
 
-          {/* Quantity Section Removed as per request */}
+          </>}
+          {!params.barcode && <View style={styles.inputGroup}>
+            <Text style={styles.label}>{t('barcode_label')} *</Text>
+            <TextInput
+              style={styles.input}
+              value={barcode}
+              onChangeText={setBarcode}
+              placeholder="789..."
+              autoCapitalize="characters"
+              autoCorrect={false}
+            />
+          </View>}
 
+          {!priceFirst && priceFields}
 
-
+        </View></Reveal>
+      </ScrollView>
+      <View testID="save-footer" style={[styles.saveFooter, { paddingBottom: Math.max(bottom, 12) }]}>
           <TouchableOpacity
             style={[styles.saveButton, (isLoading || isLookingUp || reading) && styles.saveButtonDisabled]}
             onPress={() => { void handleSave(); }}
@@ -432,15 +471,55 @@ export default function RegisterScreen() {
               </>
             )}
           </TouchableOpacity>
-
-        </View>
-      </ScrollView>
+      </View>
+      {Platform.OS === 'ios' && InputAccessoryView && (
+        <InputAccessoryView nativeID="price-done">
+          <View style={styles.keyboardAccessory}>
+            <TouchableOpacity accessibilityRole="button" onPress={finishPrice}>
+              <Text style={styles.keyboardDone}>Pronto</Text>
+            </TouchableOpacity>
+          </View>
+        </InputAccessoryView>
+      )}
+      {saved && <View accessibilityViewIsModal style={styles.backdrop}>
+          <Reveal pop>
+            <View style={styles.savedCard} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text style={styles.tick}>✓</Text>
+              <Text style={styles.savedText}>Salvo com sucesso.</Text>
+              {basketActions && <>
+                <TouchableOpacity accessibilityRole="button" style={styles.saveButton} onPress={() => router.replace('/scan?fromBasket=true')}>
+                  <Text style={styles.saveButtonText}>{t('add_more')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" style={styles.keyRow} onPress={() => router.replace('/(tabs)/shop')}>
+                  <Text style={styles.basketLink}>{t('view_basket')}</Text>
+                </TouchableOpacity>
+              </>}
+            </View>
+          </Reveal>
+        </View>}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  backdrop: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, elevation: 12, backgroundColor: 'rgba(15,23,42,0.38)', alignItems: 'center', justifyContent: 'center' },
+  savedCard: { backgroundColor: 'white', padding: 24, borderRadius: 24, gap: 14, minWidth: 248 },
+  tick: { alignSelf: 'center', backgroundColor: '#047857', color: 'white', width: 60, lineHeight: 60, fontSize: 34, borderRadius: 30, overflow: 'hidden', textAlign: 'center' },
+  savedText: { color: '#065F46', textAlign: 'center', fontSize: 20, fontWeight: '700' },
+  basketLink: { color: '#1D4ED8', fontSize: 16, textAlign: 'center', flex: 1, padding: 12 },
+  keyRow: { flexDirection: 'row', gap: 6 },
+  keyboardAccessory: { backgroundColor: '#F3F4F6', alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 8 },
+  keyboardDone: { color: '#1D4ED8', fontSize: 16, fontWeight: '600', padding: 4 },
+  knownProductName: { color: '#374151', fontSize: 16, fontWeight: '600', marginBottom: 16, textAlign: 'center' },
+  saveFooter: { backgroundColor: '#FFFFFF', paddingTop: 12, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: '#E5E7EB' },
+  brandQuestion: { fontSize: 29, fontWeight: '800', color: '#1E3A8A', letterSpacing: -0.7, marginBottom: 10, textAlign: 'center' },
+  brandAccent: { color: '#047857', fontWeight: '900' },
+  priceInput: { backgroundColor: '#ECFDF5', color: '#065F46', borderColor: '#059669', fontSize: 27, fontWeight: '700', minHeight: 62 },
+  photoHint: { padding: 12, marginBottom: 12, borderRadius: 12, backgroundColor: '#EFF6FF', color: '#1E40AF', lineHeight: 20 },
+  success: { backgroundColor: '#ECFDF5', color: '#065F46' },
+  warning: { backgroundColor: '#FFF7ED', color: '#9A3412', padding: 12, borderRadius: 12, marginBottom: 12 },
   lookupStatus: {
+    padding: 12, backgroundColor: '#EFF6FF', borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -463,7 +542,7 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingHorizontal: 20,
     paddingBottom: 20,
-    backgroundColor: '#3A7DE8',
+    backgroundColor: '#1D4ED8',
   },
   backButton: {
     padding: 8,
@@ -485,8 +564,8 @@ const styles = StyleSheet.create({
   formCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 24,
-    marginBottom: 40,
+    padding: 16,
+    marginBottom: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -498,8 +577,8 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   productImage: {
-    width: 150,
-    height: 150,
+    width: 100,
+    height: 90,
     borderRadius: 12,
     backgroundColor: '#F3F4F6',
   },
@@ -507,15 +586,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -8,
     right: -8,
-    backgroundColor: '#3A7DE8',
+    backgroundColor: '#1D4ED8',
     padding: 8,
     borderRadius: 20,
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },
   placeholderImage: {
-    width: 150,
-    height: 150,
+    width: '100%',
+    height: 90,
     borderRadius: 12,
     backgroundColor: '#F3F4F6',
     alignItems: 'center',
@@ -527,7 +606,7 @@ const styles = StyleSheet.create({
   placeholderText: {
     marginTop: 8,
     fontSize: 14,
-    color: '#9CA3AF',
+    color: '#1D4ED8',
     fontWeight: '500',
   },
   inputGroup: {
@@ -611,18 +690,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#3A7DE8',
+    backgroundColor: '#047857',
     borderRadius: 12,
     paddingVertical: 16,
     gap: 8,
-    shadowColor: '#3A7DE8',
+    shadowColor: '#1D4ED8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 4,
   },
   saveButtonDisabled: {
-    backgroundColor: '#93C5FD',
+    backgroundColor: '#475569',
     shadowOpacity: 0,
   },
   saveButtonText: {

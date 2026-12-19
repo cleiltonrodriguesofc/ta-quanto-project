@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +16,7 @@ export default function LoginScreen() {
 
     const handleEmailSignIn = async () => {
         if (!email || !password) {
-            Alert.alert('Error', 'Please enter your email and password');
+            Alert.alert('Atenção', 'Informe o e-mail e a senha.');
             return;
         }
 
@@ -29,8 +29,8 @@ export default function LoginScreen() {
             hydrateLocalCache().catch(err => console.warn('[Login] Sync error:', err));
 
             router.replace('/(tabs)');
-        } catch (error: any) {
-            Alert.alert('Login Error', error.message);
+        } catch {
+            Alert.alert('Não foi possível entrar', 'Confira o e-mail, a senha e a conexão e tente novamente.');
         } finally {
             setLoading(false);
         }
@@ -43,8 +43,8 @@ export default function LoginScreen() {
             </TouchableOpacity>
 
             <View style={styles.header}>
-                <Text style={styles.title}>Welcome Back!</Text>
-                <Text style={styles.subtitle}>Sign in to continue</Text>
+                <Text style={styles.title}>Que bom te ver de novo!</Text>
+                <Text style={styles.subtitle}>Entre para continuar</Text>
             </View>
 
             <View style={styles.form}>
@@ -52,7 +52,7 @@ export default function LoginScreen() {
                     <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
                     <TextInput
                         style={styles.input}
-                        placeholder="Email"
+                        placeholder="E-mail"
                         value={email}
                         onChangeText={setEmail}
                         autoCapitalize="none"
@@ -64,7 +64,7 @@ export default function LoginScreen() {
                     <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
                     <TextInput
                         style={styles.input}
-                        placeholder="Password"
+                        placeholder="Senha"
                         value={password}
                         onChangeText={setPassword}
                         secureTextEntry
@@ -77,16 +77,16 @@ export default function LoginScreen() {
                     disabled={loading}
                 >
                     {loading ? (
-                        <ActivityIndicator color="#fff" />
+                        <Text style={styles.loginButtonText}>Entrando…</Text>
                     ) : (
-                        <Text style={styles.loginButtonText}>Log In</Text>
+                        <Text style={styles.loginButtonText}>Entrar</Text>
                     )}
                 </TouchableOpacity>
 
                 <View style={styles.registerLink}>
-                    <Text style={styles.registerText}>Don&apos;t have an account? </Text>
+                    <Text style={styles.registerText}>Ainda não tem conta? </Text>
                     <TouchableOpacity onPress={() => router.push('/auth/register')}>
-                        <Text style={styles.registerLinkText}>Sign Up</Text>
+                        <Text style={styles.registerLinkText}>Criar conta</Text>
                     </TouchableOpacity>
                 </View>
             </View>

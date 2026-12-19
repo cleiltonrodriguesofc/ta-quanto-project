@@ -1,3 +1,4 @@
+import { brl } from '@/utils/brasil';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
@@ -303,7 +304,7 @@ export default function ShopScreen() {
     };
 
     const handleLookupQuantityEdit = (barcode: string, text: string) => {
-        setLookupEditValue(text);
+        setLookupEditValue(text.replace(/\D/g, ''));
     };
 
     const submitLookupEdit = (barcode: string) => {
@@ -404,7 +405,7 @@ export default function ShopScreen() {
                 )}
                 <View style={styles.itemDetails}>
                     <Text style={styles.itemName} numberOfLines={1}>{item.productName}</Text>
-                    <Text style={styles.itemPrice}>R${item.price.toFixed(2)}</Text>
+                    <Text style={styles.itemPrice}>{brl(item.price)}</Text>
                 </View>
             </View>
 
@@ -424,7 +425,7 @@ export default function ShopScreen() {
                         <TextInput
                             style={styles.qtyInput}
                             value={editValue}
-                            onChangeText={setEditValue}
+                            onChangeText={value => setEditValue(value.replace(/\D/g, ''))}
                             keyboardType="number-pad"
                             autoFocus
                             onBlur={submitEdit}
@@ -432,7 +433,7 @@ export default function ShopScreen() {
                         />
                     ) : (
                         <TouchableOpacity onPress={() => startEditing(item)}>
-                            <Text style={styles.qtyText}>{item.quantity}</Text>
+                            <Text style={styles.qtyText}>{item.quantity.toLocaleString('pt-BR')}</Text>
                         </TouchableOpacity>
                     )}
 
@@ -553,7 +554,7 @@ export default function ShopScreen() {
                                         )}
                                         <View style={styles.itemDetails}>
                                             <Text style={styles.itemName} numberOfLines={1}>{item.productName}</Text>
-                                            <Text style={styles.itemPrice}>R${item.price.toFixed(2)}</Text>
+                                            <Text style={styles.itemPrice}>{brl(item.price)}</Text>
                                         </View>
                                     </View>
 
@@ -662,8 +663,8 @@ export default function ShopScreen() {
                                     </View>
                                     <View style={styles.itemDetails}>
                                         <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
-                                        <Text style={styles.itemPrice}>{item.item_count} {t('items')} • R${Number(item.total_amount).toFixed(2)}</Text>
-                                        <Text style={[styles.itemPrice, { fontSize: 12 }]}>{new Date(item.created_at).toLocaleDateString()}</Text>
+                                        <Text style={styles.itemPrice}>{item.item_count} {t('items')} • {brl(Number(item.total_amount))}</Text>
+                                        <Text style={[styles.itemPrice, { fontSize: 12 }]}>{new Date(item.created_at).toLocaleDateString('pt-BR')}</Text>
                                     </View>
                                 </TouchableOpacity>
 
@@ -812,7 +813,7 @@ export default function ShopScreen() {
                             <Text style={styles.totalLabel}>{t('total')}</Text>
                             <Text style={styles.itemCount}>{basket.length} {t('items')}</Text>
                         </View>
-                        <Text style={styles.totalAmount}>R${basketTotal.toFixed(2)}</Text>
+                        <Text style={styles.totalAmount}>{brl(basketTotal)}</Text>
                     </View>
                     <TouchableOpacity
                         style={styles.finishButton}

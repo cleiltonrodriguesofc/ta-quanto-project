@@ -1,3 +1,4 @@
+import { maskPrice } from '@/utils/brasil';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -88,7 +89,7 @@ export default function CreatePostScreen() {
                             placeholder={`${t('price')} (R$)`}
                             keyboardType="numeric"
                             value={price}
-                            onChangeText={setPrice}
+                            onChangeText={value => setPrice(old => maskPrice(value, old))}
                         />
                     </View>
                 )}

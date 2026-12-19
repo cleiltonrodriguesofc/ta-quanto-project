@@ -27,7 +27,7 @@ export default function LandingScreen() {
                 <View style={styles.iconContainer}>
                     <Ionicons name="cart" size={64} color="#FFFFFF" />
                 </View>
-                <Text style={styles.appName}>TaQuanto?</Text>
+                <Text style={styles.appName}>TáQuanto?</Text>
                 <Text style={styles.tagline}>
                     Compare preços e acompanhe as melhores ofertas para economizar.
                 </Text>
@@ -39,7 +39,7 @@ export default function LandingScreen() {
                     onPress={() => router.push('/auth/login')}
                 >
                     <Ionicons name="mail" size={24} color="#FFFFFF" style={styles.buttonIcon} />
-                    <Text style={styles.emailButtonText}>Entrar com Email</Text>
+                    <Text style={styles.emailButtonText}>Entrar com e-mail</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
