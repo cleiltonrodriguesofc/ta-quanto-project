@@ -2,18 +2,23 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
+import { VerificationRequiredError } from '@/src/infrastructure/api/ApiAuthService';
+import { hydrateLocalCache } from '@/utils/syncService';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function RegisterScreen() {
     const router = useRouter();
     const { signUpWithEmail } = useAuth();
+    const [name, setName] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [accepted, setAccepted] = useState(false);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [loading, setLoading] = useState(false);
 
     const handleEmailSignUp = async () => {
-        if (!email || !password || !confirmPassword) {
+        if (!name.trim() || !email.trim() || !password || !confirmPassword) {
             Alert.alert('Atenção', 'Preencha todos os campos.');
             return;
         }
@@ -23,19 +28,27 @@ export default function RegisterScreen() {
             return;
         }
 
-        if (password.length < 6) {
-            Alert.alert('Atenção', 'A senha precisa ter pelo menos 6 caracteres.');
+        if (password.length < 8 || Array.from(password).reduce((bytes, char) => { const cp = char.codePointAt(0)!; return bytes + (cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4); }, 0) > 72) {
+            Alert.alert('Atenção', 'A senha precisa ter pelo menos 8 caracteres e no máximo 72 bytes.');
             return;
         }
 
+        if (!accepted) {
+            Alert.alert('Atenção', 'Aceite os termos de uso e leia o aviso de privacidade.');
+            return;
+        }
+        if (loading) return;
         try {
             setLoading(true);
-            await signUpWithEmail(email, password);
-            Alert.alert('Tudo certo', 'Conta criada! Entre com seu e-mail e senha.', [
-                { text: 'OK', onPress: () => router.replace('/auth/login') }
-            ]);
-        } catch {
-            Alert.alert('Não foi possível criar a conta', 'Confira os dados e a conexão e tente novamente.');
+            await signUpWithEmail(email.trim().toLowerCase(), password, name.trim(), true);
+            void hydrateLocalCache().catch(() => undefined);
+            router.replace('/(tabs)');
+        } catch (error) {
+            if (error instanceof VerificationRequiredError) {
+                router.replace({ pathname: '/auth/recovery', params: { mode: 'verify', email: email.trim().toLowerCase() } });
+            } else {
+                Alert.alert('Não foi possível criar a conta', error instanceof Error ? error.message : 'Confira os dados e tente novamente.');
+            }
         } finally {
             setLoading(false);
         }
@@ -58,6 +71,10 @@ export default function RegisterScreen() {
 
                 <View style={styles.form}>
                     <View style={styles.inputContainer}>
+                        <Ionicons name="person-outline" size={20} color="#666" style={styles.inputIcon} />
+                        <TextInput style={styles.input} placeholder="Nome" accessibilityLabel="Nome" value={name} onChangeText={setName} maxLength={255} autoCapitalize="words" />
+                    </View>
+                    <View style={styles.inputContainer}>
                         <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
                         <TextInput
                             style={styles.input}
@@ -73,10 +90,10 @@ export default function RegisterScreen() {
                         <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
                         <TextInput
                             style={styles.input}
-                            placeholder="Senha"
+                            placeholder="Senha (mínimo 8 caracteres)" accessibilityLabel="Senha"
                             value={password}
                             onChangeText={setPassword}
-                            secureTextEntry
+                            secureTextEntry={!showPassword}
                         />
                     </View>
 
@@ -84,13 +101,23 @@ export default function RegisterScreen() {
                         <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
                         <TextInput
                             style={styles.input}
-                            placeholder="Confirme a senha"
+                            placeholder="Confirme a senha" accessibilityLabel="Confirme a senha"
                             value={confirmPassword}
                             onChangeText={setConfirmPassword}
-                            secureTextEntry
+                            secureTextEntry={!showPassword}
                         />
                     </View>
 
+                    <TouchableOpacity accessibilityRole="button" onPress={() => setShowPassword(current => !current)}>
+                        <Text style={styles.registerLinkText}>{showPassword ? 'Ocultar senhas' : 'Mostrar senhas'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: accepted }} onPress={() => setAccepted(value => !value)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                        <Ionicons name={accepted ? 'checkbox' : 'square-outline'} size={24} color="#3A7DE8" />
+                        <Text style={{ flex: 1 }}>Aceito os termos de uso e li o aviso de privacidade.</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => router.push('/auth/policy')} accessibilityRole="link">
+                        <Text style={styles.registerLinkText}>Ler termos e aviso de privacidade</Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.loginButton, loading && styles.disabledButton]}
                         onPress={handleEmailSignUp}

@@ -143,3 +143,26 @@ class SavedBasketItemModel(Base):
     brand: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     basket: Mapped["SavedBasketModel"] = relationship(back_populates="items")
+
+
+class AuthAccountState(Base):
+    """Additive table: existing accounts remain usable without altering users."""
+    __tablename__ = "auth_account_state"
+
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    pending_verification: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    policy_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    policy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AuthEmailChallenge(Base):
+    __tablename__ = "auth_email_challenges"
+
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(16), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

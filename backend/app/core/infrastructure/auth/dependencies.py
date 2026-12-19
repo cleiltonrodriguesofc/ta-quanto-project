@@ -2,12 +2,13 @@
 FastAPI dependency: extrai e valida o Bearer token da requisição.
 Injetada nos routers com `Depends(get_current_user)`.
 """
+from datetime import timezone
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.database.models import UserModel
+from app.core.infrastructure.database.models import UserModel, AuthAccountState
 from app.core.infrastructure.auth.jwt_service import decode_token
 
 bearer_scheme = HTTPBearer()
@@ -37,4 +38,9 @@ async def get_current_user(
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuário não encontrado")
 
+    state = await db.get(AuthAccountState, user.id)
+    if state and state.password_changed_at:
+        cutoff = state.password_changed_at.replace(tzinfo=timezone.utc).timestamp()
+        if not isinstance(payload.get("iat"), (int, float)) or payload["iat"] < cutoff:
+            raise HTTPException(status_code=401, detail="Sessão encerrada. Entre novamente.")
     return user
