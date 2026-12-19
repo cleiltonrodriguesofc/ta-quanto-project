@@ -66,7 +66,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="products"
         options={{
-          title: t('products') || 'Products',
+          title: t('products'),
           tabBarIcon: ({ size, color }) => (
             <Package size={size} color={color} />
           ),

@@ -42,8 +42,8 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
         try {
             const newSupermarket = await addSupermarket(searchText.trim());
             handleSelect(newSupermarket.name);
-        } catch (error: any) {
-            Alert.alert(t('error'), error.message || t('add_supermarket_error'));
+        } catch {
+            Alert.alert(t('error'), t('add_supermarket_error'));
         }
     };
 
@@ -70,7 +70,7 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
                             {item.name}
                         </Text>
                         <Text style={styles.itemDetails}>
-                            {item.type} • {item.address || 'No address'}
+                            {t('supermarket')} • {item.address || t('no_address')}
                         </Text>
                     </View>
                     {isNearest && (

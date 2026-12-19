@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, waitFor } from '@testing-library/react-native';
+import { render, waitFor, fireEvent, act } from '@testing-library/react-native';
 import HomeScreen from '../index';
 import * as storage from '@/utils/storage';
 import { PriceEntry } from '@/types/price';
@@ -7,10 +7,13 @@ import { SupermarketProvider } from '@/context/SupermarketContext';
 
 // Mock dependencies
 jest.mock('@/utils/storage');
+jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ session: { userId: 'test-user' } }) }));
 jest.mock('expo-router', () => ({
-  useRouter: () => ({
-    push: jest.fn(),
-  }),
+  useRouter: () => ({ push: jest.fn() }),
+  useFocusEffect: (callback: () => void | (() => void)) => {
+    const React = jest.requireActual('react');
+    React.useEffect(callback, [callback]);
+  },
 }));
 jest.mock('react-native', () => ({
   ...jest.requireActual('react-native'),
@@ -65,12 +68,30 @@ describe('HomeScreen', () => {
 
     const { getByText } = await renderHomeScreen();
 
-    expect(getByText('TáQuanto?')).toBeTruthy();
-    expect(getByText('welcome')).toBeTruthy();
+    expect(getByText('Tá Quanto aí?')).toBeTruthy();
+    expect(getByText('home_welcome')).toBeTruthy();
 
     await waitFor(() => {
       expect(getByText('recent_prices')).toBeTruthy();
     });
+  });
+
+  it('opens the existing scanner from the prominent button', async () => {
+    mockStorage.getStoredPrices.mockResolvedValue([]);
+    const screen = await renderHomeScreen();
+    await fireEvent.press(screen.getByText('scan_product'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/scan');
+  });
+
+  it('shows loading feedback instead of an empty state before prices arrive', async () => {
+    let complete!: (prices: PriceEntry[]) => void;
+    mockStorage.getStoredPrices.mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+    const screen = await renderHomeScreen();
+    expect(screen.getByText('loading')).toBeTruthy();
+    expect(screen.queryByText('no_products_found')).toBeNull();
+    await act(async () => complete(mockPrices));
+    expect(screen.queryByText('loading')).toBeNull();
+    expect(screen.getByText('Milk 1L')).toBeTruthy();
   });
 
   it('should display correct statistics', async () => {
@@ -105,14 +126,12 @@ describe('HomeScreen', () => {
 
     mockStorage.getStoredPrices.mockRejectedValue(new Error('Storage error'));
 
-    const { getByText, getAllByText } = await renderHomeScreen();
+    const screen = await renderHomeScreen();
 
     await waitFor(() => {
-      // Should show default values when storage fails
-      expect(getByText('R$ 0,00')).toBeTruthy();
-      // '0' appears for prices shared
-      const zeros = getAllByText('0');
-      expect(zeros.length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText('home_prices_unavailable')).toBeTruthy();
+      expect(screen.getAllByText('—')).toHaveLength(2);
+      expect(screen.queryByText('no_products_found')).toBeNull();
     });
 
     spy.mockRestore();

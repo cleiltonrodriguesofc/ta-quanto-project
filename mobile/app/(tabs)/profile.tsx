@@ -237,9 +237,9 @@ export default function ProfileScreen() {
           <Text style={styles.member}>{t('member_since')} {dateLabel(current.joinedDate)}</Text>
         </View>
         <View style={styles.levelCard}>
-          <View style={styles.spaceRow}><Text style={styles.levelTitle}>{t('level')} {progress.level}</Text><Text style={styles.levelTitle}>{current.points || 0} XP</Text></View>
+          <View style={styles.spaceRow}><Text style={styles.levelTitle}>{t('level')} {progress.level}</Text><Text style={styles.levelTitle}>{(current.points || 0).toLocaleString('pt-BR')} XP</Text></View>
           <View style={styles.track}><View style={[styles.fill, { width: `${Math.max(0, Math.min(progress.percent, 1)) * 100}%` }]} /></View>
-          <Text style={styles.member}>{t('profile_xp_to_next', { xp: progress.totalNeeded - progress.progress })}</Text>
+          <Text style={styles.member}>{t('profile_xp_to_next', { xp: (progress.totalNeeded - progress.progress).toLocaleString('pt-BR') })}</Text>
         </View>
       </LinearGradient>
       <View style={styles.body}>
@@ -249,7 +249,7 @@ export default function ProfileScreen() {
         <View style={styles.metrics}>
           {metrics.map(({ label, value, icon: Icon, color, bg }) => <View key={label} style={styles.metric}>
             <View style={[styles.metricIcon, { backgroundColor: bg }]}><Icon size={21} color={color} /></View>
-            <Text style={styles.metricValue}>{value ?? '—'}</Text><Text style={styles.metricLabel}>{t(label)}</Text>
+            <Text style={styles.metricValue}>{value == null ? '—' : value.toLocaleString('pt-BR')}</Text><Text style={styles.metricLabel}>{t(label)}</Text>
           </View>)}
         </View>
         {pending !== null && pending > 0 && <View style={styles.card}>

@@ -253,5 +253,20 @@
     "profile_syncing": "Syncing prices...",
     "profile_sync_complete": "Sync complete.",
     "profile_sync_failed": "Some prices could not sync. They remain on this device.",
-    "profile_legacy_pending": "Older records without an account owner exist on this device. They are preserved but will not be sent automatically."
+    "profile_legacy_pending": "Older records without an account owner exist on this device. They are preserved but will not be sent automatically.",
+    "products": "Products",
+    "supermarkets": "Supermarkets",
+    "list_renamed": "List renamed successfully.",
+    "error_renaming_list": "Couldn't rename the list.",
+    "delete_list": "Delete list",
+    "delete_list_confirm": "Delete this list? This cannot be undone.",
+    "delete": "Delete",
+    "error_deleting_list": "Couldn't delete the list.",
+    "login_required": "Sign in to continue.",
+    "rename_list": "Rename list",
+    "enter_test_name": "Enter the new name",
+    "no_address": "Address not provided",
+    "unknown_supermarket": "Supermarket not provided",
+    "home_welcome": "Welcome!",
+    "home_prices_unavailable": "Couldn't load prices."
 }

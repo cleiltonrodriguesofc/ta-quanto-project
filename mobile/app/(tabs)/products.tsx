@@ -76,7 +76,7 @@ export default function ProductsScreen() {
                             <View style={styles.priceContainer}>
                                 <View style={styles.bestPriceBadge}>
                                     <TrendingDown size={12} color="#16A34A" />
-                                    <Text style={styles.bestPriceLabel}>{t('best_price') || 'Best'}</Text>
+                                    <Text style={styles.bestPriceLabel}>{t('best_price')}</Text>
                                 </View>
                                 <Text style={styles.price}>{brl(item.bestPrice)}</Text>
                             </View>
@@ -105,7 +105,7 @@ export default function ProductsScreen() {
     return (
         <View style={styles.container}>
             <View style={styles.header}>
-                <Text style={styles.title}>{t('products') || 'Products'}</Text>
+                <Text style={styles.title}>{t('products')}</Text>
             </View>
 
             <View style={styles.searchContainer}>
@@ -113,7 +113,7 @@ export default function ProductsScreen() {
                     <Search size={20} color="#9CA3AF" style={styles.searchIcon} />
                     <TextInput
                         style={styles.searchInput}
-                        placeholder={t('search_placeholder') || 'Search...'}
+                        placeholder={t('search_placeholder')}
                         value={searchQuery}
                         onChangeText={setSearchQuery}
                         placeholderTextColor="#9CA3AF"
@@ -134,7 +134,7 @@ export default function ProductsScreen() {
                     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
-                            <Text style={styles.emptyText}>{t('no_products_found') || 'No products found'}</Text>
+                            <Text style={styles.emptyText}>{t('no_products_found')}</Text>
                         </View>
                     }
                 />

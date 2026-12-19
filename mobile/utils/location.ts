@@ -41,7 +41,7 @@ export const getCurrentLocation = async (): Promise<LocationData | null> => {
           address.region
         ].filter(Boolean).join(', ');
         
-        locationData.address = formattedAddress || 'Unknown location';
+        locationData.address = formattedAddress || 'Localização desconhecida';
       }
     } catch (geocodeError) {
       console.log('Reverse geocoding failed:', geocodeError);
@@ -56,7 +56,7 @@ export const getCurrentLocation = async (): Promise<LocationData | null> => {
 
 export const formatLocationDisplay = (location: LocationData): string => {
   if (location.address) {
-    return location.address;
+    return location.address === 'Unknown location' ? 'Localização desconhecida' : location.address;
   }
   return `${location.latitude.toFixed(4).replace(".", ",")} / ${location.longitude.toFixed(4).replace(".", ",")}`;
 };
