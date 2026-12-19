@@ -279,3 +279,29 @@ async def test_new_refresh_token_is_stored_only_as_digest(client, engine):
         ))).scalar_one()
         assert not stored.revoked
     assert (await client.post("/api/v1/auth/refresh", json={"refresh_token": token})).status_code == 200
+
+@pytest.mark.asyncio
+async def test_logout_revokes_access_and_rotated_refresh_but_not_other_device(client):
+    payload = {"name": "Device", "email": "session-pilot@example.com", "password": "Senha@123"}
+    first = (await client.post("/api/v1/auth/register", json=payload)).json()
+    other = (await client.post("/api/v1/auth/login", json={"email": payload["email"], "password": payload["password"]})).json()
+    rotated = (await client.post("/api/v1/auth/refresh", json={"refresh_token": first["refresh_token"]})).json()
+    async def me(tokens):
+        return await client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {tokens['access_token']}"})
+    assert (await me(rotated)).status_code == 200
+    assert (await client.post("/api/v1/auth/logout", json={"refresh_token": rotated["refresh_token"]})).status_code == 204
+    assert (await me(first)).status_code == 401
+    assert (await me(rotated)).status_code == 401
+    assert (await me(other)).status_code == 200
+    assert (await client.post("/api/v1/auth/refresh", json={"refresh_token": rotated["refresh_token"]})).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_default_api_docs_and_untrusted_cors_are_closed(client):
+    for endpoint in ("/docs", "/redoc", "/openapi.json"):
+        assert (await client.get(endpoint)).status_code == 404
+    response = await client.options("/api/v1/auth/login", headers={
+        "Origin": "https://untrusted.example", "Access-Control-Request-Method": "POST"
+    })
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers

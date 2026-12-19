@@ -35,6 +35,16 @@ class UserModel(Base):
     prices: Mapped[list["PriceModel"]] = relationship(back_populates="user")
 
 
+class AuthSessionModel(Base):
+    """A separately revocable device session shared by rotating JWTs."""
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
 class RefreshTokenModel(Base):
     __tablename__ = "refresh_tokens"
 
