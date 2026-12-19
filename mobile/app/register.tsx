@@ -1,3 +1,4 @@
+import { apiClient } from '@/src/infrastructure/api/apiClient';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -170,7 +171,6 @@ export default function RegisterScreen() {
           return;
         }
         setReading(true);
-        const { apiClient } = await import('@/src/infrastructure/api/apiClient');
         const { data } = await apiClient.post<{name?: string; brand?: string}>(
           '/api/v1/products/recognize', { image: asset.base64 }, { timeout: 18000 }
         );
