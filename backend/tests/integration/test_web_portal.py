@@ -20,6 +20,11 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     assert "Compare preços" in site.text
     assert "frame-ancestors 'none'" in site.headers["Content-Security-Policy"]
     assert (await client.get("/site/privacidade")).status_code == 200
+    for path in ("/web-assets/icon.png", "/web-assets/logo.png"):
+        asset = await client.get(path)
+        assert asset.status_code == 200
+        assert asset.headers["content-type"] == "image/png"
+        assert asset.content[:8] == bytes.fromhex("89504e470d0a1a0a")
     assert (await client.get("/admin")).status_code == 404
 
 

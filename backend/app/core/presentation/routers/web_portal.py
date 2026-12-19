@@ -118,6 +118,11 @@ async def stylesheet():
     return FileResponse(ROOT / "portal.css", media_type="text/css", headers={"X-Content-Type-Options": "nosniff"})
 
 
+@router.get("/web-assets/logo.png")
+async def brand_logo():
+    return FileResponse(ROOT / "logo.png", media_type="image/png", headers={"X-Content-Type-Options": "nosniff"})
+
+
 @router.get("/web-assets/icon.png")
 async def icon():
     return FileResponse(ROOT / "icon.png", media_type="image/png", headers={"X-Content-Type-Options": "nosniff"})
