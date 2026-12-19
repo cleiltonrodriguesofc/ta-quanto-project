@@ -6,7 +6,7 @@ TáQuanto? helps people make more informed grocery-shopping decisions by turning
 
 **The central idea is collaborative price freshness:** prices change frequently, so other shoppers should be able to confirm or update a previously reported price. The long-term goal is a living, community-maintained price network—not just a product catalog.
 
-> **Project status — prototype / active development.** TáQuanto? is not yet a publicly validated or production-ready price-verification service. The current React Native + FastAPI implementation is being developed on the [`development` branch](https://github.com/cleiltonrodriguesofc/ta-quanto-project/tree/development). The `main` branch still contains an earlier application snapshot. This README describes the direction and implementation on `development`, distinguishing working code from planned capabilities.
+> **Project status — MVP preparing for a controlled Android field pilot.** The active implementation lives on [`development`](https://github.com/cleiltonrodriguesofc/ta-quanto-project/tree/development). The backend is hosted on Render; field usability, real-world latency and APK installation still need validation. The separate [pilot stabilization PR #20](https://github.com/cleiltonrodriguesofc/ta-quanto-project/pull/20) has passed its automated checks but is not merged. This document distinguishes deployed development functionality from pending work.
 
 ## Why TáQuanto?
 
@@ -28,44 +28,56 @@ The app does **not** assume that crowdsourced prices are always correct or curre
 2. Scan a product barcode or browse/search the product catalog.
 3. Retrieve product details and any available community-reported supermarket prices.
 4. Compare the available observations, including the store and the time of the report.
-5. If a price is missing or has changed, submit a new price or use the confirm/update flow.
+5. After lookup finishes, register a missing price for a known product, confirm or correct an existing price, or register both the product and its price when no source identifies it. The barcode is carried into the form automatically. An optional packaging photo can help suggest the name and brand using OCR.
 6. Optionally add items to a shopping basket, adjust quantities and save lists for later use.
 
 **Important distinction:** public product databases supply **product metadata** (such as names, brands and images). They do not automatically establish the price currently charged by a particular supermarket. Store-specific prices come from app records and user contributions.
 
 ## Features and implementation status
 
-| Area | What is available in the codebase | Status / limitations |
+| Area | What is available on development | Status / limitations |
 | --- | --- | --- |
-| Barcode scanning | Camera-based scanning and a product-details flow | Implemented in the mobile prototype |
-| Product lookup | Local lookup, backend product endpoint and integrations with external product-data providers | Implemented; coverage depends on provider responses |
-| Price comparison | Price observations by barcode and supermarket, with minimum/average calculations on the product screen | Implemented in the prototype; depends on available contributions |
-| Price registration | Manual entry of product/store prices; authenticated API for new contributions | Implemented; some legacy UI flows still use local adapters |
-| Price confirmation and correction | Product-detail actions to confirm a reported price or navigate to an updated registration | UI flow present; end-to-end persistence and freshness rules are still being refined |
-| Community price browsing | Search, sorting, contribution filters and timestamps | Implemented, with screens at different stages of backend integration |
-| Shopping mode | Supermarket selection, basket management, quantities and totals | Implemented in the mobile prototype |
-| Saved shopping lists | Backend endpoints for creating, retrieving, editing, renaming and deleting saved baskets | Implemented in the FastAPI layer; integration is being refined |
-| User accounts | Registration, login, refresh tokens and logout through the FastAPI API | JWT authentication implemented; legacy Supabase code remains during migration |
-| User profiles | Profile information and contribution/XP-related fields | Partially integrated |
-| Location | Optional GPS-related information and supermarket location fields | Present in selected flows |
-| Local/offline data | AsyncStorage repositories and remote/local fallback paths | Partial offline support; reliable deferred sync needs further validation |
-| Social feed | Social UI and post components | Prototype uses mock posts; not a live social network |
-| Localization | Portuguese (Brazil) and English (US) translation files | Present in the mobile app |
-| Shopping routes, alerts and advanced social interactions | Planned concepts | Not production features |
+| Barcode scanning | Camera-based scanning, product details and automatic barcode transfer to registration | Implemented |
+| Product lookup | Device cache, shared PostgreSQL catalog and external metadata providers | Implemented; coverage and response times vary |
+| Assisted registration | Optional packaging photo and server-side Portuguese OCR to suggest product name and brand | Implemented using Tesseract; suggestions need user review |
+| Price registration | Authenticated user contributions, Brazilian currency input, optional photo and local-first saving | Implemented; pending writes synchronize when connectivity permits |
+| Confirmation and correction | One report per account, barcode and supermarket per day (UTC−03:00); identical retries are idempotent, changed prices update the existing report | Implemented; prevents repeated contribution rewards for the same daily report |
+| Price comparison | Latest available reports by supermarket; minimum and average on product details | Implemented; observations may be stale |
+| Home indicators | Count of all stored price records and potential savings based on each product's latest price per supermarket | Implemented by the backend |
+| Recent activity | Recent locally available price reports, with duplicate products suppressed | Implemented; global recent-product retrieval is pending in PR #20 |
+| Community browsing | Search, sorting, contribution filters and timestamps | Implemented; backend integration is evolving |
+| Shopping mode | Supermarket selection, products, basket management, quantities and totals | Implemented |
+| Saved shopping lists | Backend CRUD for saved baskets | Implemented; field validation pending |
+| User accounts and profiles | FastAPI registration, login, refresh, logout, profile and contribution statistics | Implemented; Google and WhatsApp login are planned |
+| Local/offline data | AsyncStorage repositories, pending price queue and remote/local fallback paths | Implemented; connectivity recovery needs real-device validation |
+| Product images | External image URLs and optional local photos | No shared upload of user photos on development yet; pending in PR #20 |
+| Localization | Brazilian Portuguese interface and BRL price/number formatting; translation resources | Implemented; field review for remaining text is planned |
+| Social feed | Prototype UI with mock posts | Not a live social network |
 
-The repository contains both newer Clean Architecture components and older adapters/screens. The presence of an endpoint or screen does not, by itself, guarantee that every interaction has been tested end to end.
+### Price and savings rules
+
+- A product is identified by its barcode when available. Store names are normalized for comparison.
+- A user's repeated submission for the same barcode, supermarket and day does not create another identical price report. A correction updates the day's existing report.
+- The home price count represents **all stored price records**, not just the signed-in user's contributions.
+- Potential savings are the sum, across products, of the difference between the highest and lowest **latest reported** store prices. Historical highs and lows are not used. This is a theoretical comparison, not a guaranteed shopping saving or a calculation of travel costs.
+
+### Catalog growth and hosting constraints
+
+The FastAPI background catalog importer is deliberately bounded for free-tier infrastructure: the example configuration uses a six-hour interval, 25 items per page, a monthly limit of 3,000 rows and a database size threshold of 300 MB. These are application-side safeguards, not guarantees about hosting quotas. The scheduled task runs while the backend process is active.
 
 ## Technology stack
 
 | Layer | Technologies |
 | --- | --- |
-| Mobile | React Native, Expo SDK 57, TypeScript, Expo Router |
-| UI and device APIs | Expo Camera, Expo Location, Lucide React Native |
+| Mobile | React Native 0.88, Expo SDK 58, TypeScript, Expo Router |
+| UI and device APIs | Expo Camera, Expo Image Picker, Expo Image Manipulator, Expo Location, Lucide React Native |
 | Local persistence | AsyncStorage |
 | API | Python, FastAPI, Pydantic, Uvicorn |
 | Data access | SQLAlchemy (async), asyncpg, Alembic |
-| Database | PostgreSQL (compatible with hosted providers such as Supabase) |
-| Authentication | Application-managed JWT access and refresh tokens |
+| Database | PostgreSQL hosted on Supabase |
+| Authentication | Application-managed JWT access and refresh tokens; native secure token storage pending in PR #20 |
+| Hosting / packaging | Render (FastAPI), Docker, Expo EAS (Android preview / production profiles) |
+| Packaging OCR | Tesseract with Portuguese language data, Pillow |
 | API communication | Axios and HTTPX |
 | Tests and tooling | Jest, React Native Testing Library, pytest, ESLint, TypeScript, Docker |
 
@@ -73,7 +85,7 @@ The repository contains both newer Clean Architecture components and older adapt
 
 ### Product-information integrations
 
-The mobile code includes connectors for **Open Food Facts**, **Open Beauty Facts**, **Cosmos**, **UPCitemdb** and **Go-UPC**. The backend also exposes a barcode lookup route with local-record and external-provider fallbacks. Availability, usage limits and API-key requirements vary by source.
+The backend looks up its own catalog first, then queries configured external sources, including the Open Food Facts family (food, beauty, pet and other products), ProdBR, OSCBR and SI5. Optional Cosmos and Go-UPC credentials are supported by the configuration but are not required for the pilot. The mobile lookup also has keyless Open Beauty Facts and UPCitemdb fallbacks. Provider availability, rate limits, licensing and account requirements vary; do not rely on paid providers for the pilot. A provider failure is not proof that a product does not exist.
 
 External catalog data enriches product identification; user-generated observations remain the basis of supermarket-specific price comparisons.
 
@@ -114,7 +126,10 @@ The FastAPI service currently exposes routes under `/api/v1`, including:
 
 - `/auth` — registration, login, token refresh and logout
 - `/products/{barcode}` — product lookup
+- `/products/catalog` — shared catalog
+- `/products/recognize` — authenticated packaging OCR
 - `/prices` and `/prices/barcode/{barcode}` — price registration and lookup
+- `/prices/stats` — database-wide price count and potential savings
 - `/supermarkets` — supermarket listing and registration
 - `/saved-baskets` — saved shopping-list operations
 - `/users/me` — authenticated user profile
@@ -127,10 +142,11 @@ These instructions apply to the **`development` branch**. A PostgreSQL database 
 
 ### Requirements
 
-- Node.js compatible with the installed Expo SDK (Node.js 20 or newer is a practical starting point; check Expo's current requirements)
+- Node.js 22 (the version used by CI)
 - npm
-- Python 3.12 (or a compatible Python version supported by the backend dependencies)
+- Python 3.12 (the version used by CI)
 - PostgreSQL connection string
+- Tesseract OCR with Portuguese language data for local packaging recognition (included in the backend Docker image)
 - Expo Go or an Android/iOS development environment
 - Optional: Docker and Docker Compose
 
@@ -158,7 +174,7 @@ Edit `backend/.env` with a valid `DATABASE_URL` using the `postgresql+asyncpg://
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-API documentation: [http://localhost:8000/docs](http://localhost:8000/docs)
+API documentation: [http://localhost:8000/docs](http://localhost:8000/docs). Hosted endpoints: [API docs](https://taquanto-jv0e.onrender.com/docs) and [health](https://taquanto-jv0e.onrender.com/health).
 
 ### 3. Configure and start the mobile app
 
@@ -175,7 +191,13 @@ Create `mobile/.env` and set the API base URL:
 EXPO_PUBLIC_API_URL=http://YOUR_COMPUTER_LAN_IP:8000
 ```
 
-For Expo Go on a physical phone, use the computer's reachable LAN IP—not `localhost`. Configure any optional external-product-provider credentials required by the integrations you want to test.
+For Expo Go on a physical phone, use the computer's reachable LAN IP—not `localhost`. All privileged provider credentials belong in the backend environment, not in `EXPO_PUBLIC_*` variables. To test against the hosted development API instead, set:
+
+```dotenv
+EXPO_PUBLIC_API_URL=https://taquanto-jv0e.onrender.com
+```
+
+The Render free instance may take longer to respond following inactivity. The app displays backend connection feedback; cold-start latency should be measured during the pilot.
 
 ```bash
 npm run dev
@@ -211,7 +233,56 @@ cd backend
 pytest
 ```
 
-The repository includes a GitHub Actions workflow. Because the project has moved into `mobile/` and `backend/`, CI configuration and integration coverage should be checked as part of ongoing maintenance. The commands above describe how to run the available checks; they are not a claim that every test currently passes.
+The [GitHub Actions CI](https://github.com/cleiltonrodriguesofc/ta-quanto-project/actions) installs dependencies, runs mobile lint, TypeScript checking and Jest, runs backend pytest, and checks OCR/API imports in the deployment image.
+
+Verified on December 19, 2026:
+
+| Scope | Mobile tests | Backend tests | CI |
+| --- | ---: | ---: | --- |
+| Development code at `d5f0d53` | 120 passed | 67 passed | [Passed](https://github.com/cleiltonrodriguesofc/ta-quanto-project/actions/runs/50442972650) |
+| Pilot stabilization PR #20 at `315a81f` | 122 passed | 70 passed | [Passed](https://github.com/cleiltonrodriguesofc/ta-quanto-project/actions/runs/50445401464) |
+
+Passing automated tests does not replace APK installation, live storage integration and real-supermarket testing. Some lint and backend warnings remain.
+
+## Android pilot stabilization (pending merge)
+
+[PR #20](https://github.com/cleiltonrodriguesofc/ta-quanto-project/pull/20), branch `fix/preparacao-piloto-apk`, contains tested changes that are **not yet available on development**:
+
+- Expo SecureStore for native authentication tokens, with legacy token migration and coalesced refresh requests.
+- User photo upload through FastAPI to Supabase Storage; an independent durable photo queue keeps price synchronization responsive.
+- JPEG compression preserving aspect ratio, up to 1,600 pixels on the longest side and 1 MB per stored image; metadata is stripped and identical encoded images use content-based object keys.
+- Product image fallbacks, global recent products, paginated current-price listing (40 items per page) and grouped parallel free-provider lookup.
+- Android EAS preview configuration targeting the Render API.
+
+After the PR is integrated, configure the Render backend with:
+
+```dotenv
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_SECRET_KEY=YOUR_SERVER_ONLY_SECRET
+SUPABASE_PRODUCT_PHOTO_BUCKET=product-photos
+```
+
+Create a public-read `product-photos` Storage bucket restricted to JPEG and a maximum file size of 1 MB, with no direct client write policy. Keep the secret on the backend; never embed it in the APK. The upload integration must be validated against the real bucket before release.
+
+Once the API changes are deployed, the internal Android APK can be built from `mobile/` using the preview profile:
+
+```bash
+npx eas-cli build --platform android --profile preview
+```
+
+An Expo/EAS account and project configuration are required. The APK has not yet been built or validated on a physical device.
+
+### Field-pilot performance targets (not measured results)
+
+| Interaction | Target |
+| --- | --- |
+| Barcode recognition | Within 1 second |
+| Local product lookup | Within 500 ms |
+| Warm backend lookup | Within 2 seconds |
+| Local price save | Within 500 ms |
+| Photo upload | Non-blocking |
+
+Validate these targets on an Android device in a real supermarket, with mobile connectivity, cold starts, offline registration and later synchronization. Monitor storage, database and bandwidth usage on the free-tier services.
 
 ## Research and product validation
 
@@ -222,18 +293,20 @@ TáQuanto? is also an applied research project. Its motivating hypotheses should
 - Would accessible, recently reported prices help with a real shopping decision?
 - Would consumers contribute, confirm or correct prices for the benefit of others? Under what conditions or incentives?
 
-An initial field study and prototype evaluation are planned to investigate these questions. Research outcomes can inform data freshness, moderation, incentives, usability and the decision to expand the service.
+An initial controlled supermarket field study and prototype evaluation are planned to investigate these questions. Research outcomes can inform data freshness, moderation, incentives, usability and the decision to expand the service.
 
 ## Roadmap
 
 Priorities being investigated or developed include:
 
 - **Price freshness and trust:** timestamps, confirmation/correction history, duplicate handling and mechanisms to flag stale or inconsistent reports.
-- **Reliable synchronization:** clearer local/remote consistency, offline submission queues and recovery after connectivity loss.
+- **Reliable synchronization:** validate local/remote consistency, the existing offline submission queue and recovery after connectivity loss.
 - **Community network:** real contributions, social connections and user interaction around shared prices; the current social feed is mock-based.
 - **Product coverage:** enrichment from multiple metadata sources and a practical approach for products without barcodes.
 - **Shopping decisions:** better basket comparisons, savings estimates and potentially price alerts.
-- **Quality and release readiness:** integration tests, security hardening, data privacy review and user research.
+- **Quality and release readiness:** validate PR #20, real-device APK testing, security and data privacy review, and user research.
+- **Future login methods:** Google and phone/WhatsApp via the project's own backend.
+- **Receipt import:** investigate NFC-e QR-code ingestion; not implemented.
 
 These items are goals, not promises of current availability.
 
