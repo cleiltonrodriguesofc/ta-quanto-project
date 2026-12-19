@@ -1,7 +1,7 @@
 """
 Prices router — GET /api/v1/prices, POST /api/v1/prices
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
@@ -126,7 +126,7 @@ async def register_price(
         )
 
     now = datetime.utcnow()
-    start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    start_of_day = (now - timedelta(hours=3)).replace(hour=3, minute=0, second=0, microsecond=0)
     store = body.supermarket.strip().lower()
     same_pair = (PriceModel.barcode == body.barcode, func.lower(func.trim(PriceModel.supermarket)) == store)
     previous = (await db.execute(select(PriceModel).where(*same_pair)
@@ -134,6 +134,9 @@ async def register_price(
     own_today = (await db.execute(select(PriceModel).where(
         *same_pair, PriceModel.user_id == current_user.id, PriceModel.created_at >= start_of_day
     ).order_by(desc(PriceModel.created_at)).limit(1))).scalar_one_or_none()
+    if own_today is not None and round(own_today.price, 2) == round(body.price, 2):
+        # Idempotent replay, including retries after an interrupted sync.
+        return _to_out(own_today)
     product = (await db.execute(select(ProductModel).where(ProductModel.barcode == body.barcode))).scalar_one_or_none()
     new_product = product is None or not is_identified_product_name(product.name, body.barcode)
 
@@ -188,5 +191,5 @@ def _to_out(p: PriceModel) -> PriceOut:
         brand=p.brand,
         image_url=p.image_url,
         user_id=str(p.user_id) if p.user_id else None,
-        created_at=p.created_at.isoformat(),
+        created_at=p.created_at.isoformat() + "Z",
     )

@@ -42,6 +42,26 @@ describe('ProductDetailsScreen registration and feedback', () => {
         mockStorage.getProductByBarcode.mockResolvedValue(null);
     });
 
+    it('allows another account to confirm today', async () => {
+        mockStorage.refreshPricesByBarcode.mockResolvedValue([{ ...existingPrice, userId: 'other', timestamp: new Date().toISOString() }]);
+        const screen = await render(<ProductDetailsScreen />);
+        await waitFor(() => expect(screen.getByText('confirm_and_add')).toBeTruthy());
+    });
+
+    it('keeps basket and corrections available after reporting today', async () => {
+        const today = new Date().toISOString();
+        mockStorage.refreshPricesByBarcode.mockResolvedValue([
+            { ...existingPrice, userId: 'other', timestamp: today },
+            { ...existingPrice, id: 'mine', userId: 'test-user-id', timestamp: today },
+        ]);
+        const screen = await render(<ProductDetailsScreen />);
+        await waitFor(() => expect(screen.getByText('own_price_today')).toBeTruthy());
+        expect(screen.queryByText('confirm_and_add')).toBeNull();
+        expect(screen.getByText('edit_store_price')).toBeTruthy();
+        await fireEvent.press(screen.getByText('add_to_basket'));
+        expect(mockStorage.savePriceEntry).not.toHaveBeenCalled();
+    });
+
     it('waits for every lookup before requesting product and price registration', async () => {
         let finishLookup!: (product: Product | null) => void;
         let finishPrices!: (prices: typeof existingPrice[]) => void;

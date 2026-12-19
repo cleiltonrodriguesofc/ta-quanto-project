@@ -56,7 +56,7 @@ export class ApiPriceRepository implements IPriceRepository {
         price: price.price,
         supermarket: price.supermarket,
         brand: price.brand,
-        image_url: price.imageUrl,
+        image_url: /^https?:\/\//i.test(price.imageUrl || '') ? price.imageUrl : undefined,
         latitude: price.location?.latitude,
         longitude: price.location?.longitude,
       });

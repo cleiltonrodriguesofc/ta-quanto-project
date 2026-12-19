@@ -93,7 +93,8 @@ async def update_my_profile(
 async def _to_out(u: UserModel, db: AsyncSession) -> UserProfileOut:
     # Count distinct product/store/day contributions rather than duplicate reports.
     normalized_store = func.lower(func.trim(PriceModel.supermarket))
-    day = func.date(PriceModel.created_at)
+    day = (func.date(PriceModel.created_at, "-3 hours") if db.get_bind().dialect.name == "sqlite"
+           else func.date(PriceModel.created_at - timedelta(hours=3)))
     unique = (
         select(PriceModel.barcode.label("barcode"), normalized_store.label("store"), day.label("day"))
         .where(PriceModel.user_id == u.id)
@@ -104,10 +105,10 @@ async def _to_out(u: UserModel, db: AsyncSession) -> UserProfileOut:
         func.count(), func.count(func.distinct(unique.c.barcode)), func.count(func.distinct(unique.c.store))
     ).select_from(unique))).one()
     contributions, products, supermarkets = map(int, totals)
-    # Distinct calendar days only, no full history download. Use UTC consistently with price timestamps.
+    # Distinct calendar days only, no full history download. Business day follows Brasília (UTC-03).
     days = (await db.execute(select(day).where(PriceModel.user_id == u.id).distinct().order_by(day.desc()))).scalars().all()
     streak = 0
-    cursor = datetime.utcnow().date()
+    cursor = (datetime.utcnow() - timedelta(hours=3)).date()
     day_strings = {str(value) for value in days}
     if cursor.isoformat() not in day_strings:
         cursor -= timedelta(days=1)

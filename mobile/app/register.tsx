@@ -82,6 +82,7 @@ export default function RegisterScreen() {
     //  2. User is taken back to this screen for the same product after the
     //     component stayed mounted in the Navigator cache.
     if (incomingBarcode && initializedForBarcode.current !== incomingBarcode) {
+      setPhotoMessage('');
       setBarcode(incomingBarcode);
       setProductName(getIdentifiedProductName(typeof params.productName === 'string' ? params.productName : undefined, incomingBarcode) || '');
       setImageUrl(typeof params.imageUrl === 'string' ? params.imageUrl : '');
@@ -137,7 +138,14 @@ export default function RegisterScreen() {
   }, [params.barcode, params.lookupComplete]);
 
 
+  const [reading, setReading] = useState(false);
+  const [photoMessage, setPhotoMessage] = useState('');
+  const canRead = !!barcode && !registeringPriceOnly && !isLookingUp && !lookupFailed;
   const handleTakePhoto = async () => {
+    if (reading || isLookingUp || saving.current) return;
+    const target = initializedForBarcode.current;
+    setPhotoMessage('');
+    try {
     const { status } = await requestCameraPermissionsAsync();
     if (status !== 'granted') {
       Alert.alert(t('permission_denied'), t('camera_denied_msg'));
@@ -146,13 +154,36 @@ export default function RegisterScreen() {
 
     const result = await launchCameraAsync({
       mediaTypes: 'images',
-      allowsEditing: false,
+      allowsEditing: canRead,
+      base64: canRead,
       aspect: [1, 1],
-      quality: 0.3, // Optimized for KB size
+      quality: canRead ? 0.65 : 0.3,
     });
 
     if (!result.canceled) {
-      setImageUrl(result.assets[0].uri);
+      const asset = result.assets[0];
+      if (initializedForBarcode.current !== target) return;
+      setImageUrl(asset.uri);
+      if (!canRead) return;
+      if (!asset.base64 || asset.base64.length > 5600000) {
+        setPhotoMessage('photo_manual');
+        return;
+      }
+      setReading(true);
+      const { apiClient } = await import('@/src/infrastructure/api/apiClient');
+      const { data } = await apiClient.post<{name?: string; brand?: string}>(
+        '/api/v1/products/recognize', { image: asset.base64 }, { timeout: 18000 }
+      );
+      if (initializedForBarcode.current !== target) return;
+      const name = getIdentifiedProductName(data.name, barcode);
+      if (name && !productNameEdited.current) setProductName(name);
+      if (data.brand && !brandEdited.current) setBrand(data.brand);
+      setPhotoMessage(name ? 'photo_review' : 'photo_manual');
+    }
+    } catch {
+      if (initializedForBarcode.current === target) setPhotoMessage('photo_manual');
+    } finally {
+      setReading(false);
     }
   };
 
@@ -167,7 +198,7 @@ export default function RegisterScreen() {
   };
 
   const handleSave = async () => {
-    if (saving.current || isLookingUp) return;
+    if (saving.current || isLookingUp || reading) return;
     const productNameValue = getIdentifiedProductName(productName, barcode);
     const supermarketValue = (shopSupermarket || supermarket).trim();
     const barcodeValue = barcode.trim();
@@ -288,6 +319,11 @@ export default function RegisterScreen() {
             <Text style={styles.lookupStatusText}>{t('unknown_product_registration_hint')}</Text>
           )}
 
+          {(canRead || reading || !!photoMessage) && (
+            <Text accessibilityLiveRegion="polite" style={styles.lookupStatusText}>
+              {t(reading ? 'photo_reading' : photoMessage || 'photo_hint')}
+            </Text>
+          )}
           <View style={styles.imageContainer}>
             {imageUrl ? (
               <TouchableOpacity onPress={handleTakePhoto}>
@@ -378,11 +414,11 @@ export default function RegisterScreen() {
 
 
           <TouchableOpacity
-            style={[styles.saveButton, (isLoading || isLookingUp) && styles.saveButtonDisabled]}
+            style={[styles.saveButton, (isLoading || isLookingUp || reading) && styles.saveButtonDisabled]}
             onPress={() => { void handleSave(); }}
-            disabled={isLoading || isLookingUp}
+            disabled={isLoading || isLookingUp || reading}
             accessibilityRole="button"
-            accessibilityState={{ disabled: isLoading || isLookingUp, busy: isLoading }}
+            accessibilityState={{ disabled: isLoading || isLookingUp || reading, busy: isLoading }}
           >
             {isLoading ? (
               <>

@@ -170,6 +170,7 @@ async def test_profile_rewards_and_duplicate_reports(client: AsyncClient):
     assert first.status_code == 201
     duplicate = await client.post("/api/v1/prices/", json={**payload, "supermarket": " mercado a "}, headers=ha)
     assert duplicate.json()["id"] == first.json()["id"]
+    assert duplicate.json()["created_at"] == first.json()["created_at"]
     changed = await client.post("/api/v1/prices/", json={**payload, "price": 9.0}, headers=ha)
     assert changed.json()["id"] == first.json()["id"]
     me = (await client.get("/api/v1/users/me", headers=ha)).json()

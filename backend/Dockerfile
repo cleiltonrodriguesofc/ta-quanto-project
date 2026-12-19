@@ -1,5 +1,8 @@
 FROM public.ecr.aws/docker/library/python:3.11-slim
 
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+ENV OMP_THREAD_LIMIT=1
+
 WORKDIR /app
 
 COPY requirements.txt .
