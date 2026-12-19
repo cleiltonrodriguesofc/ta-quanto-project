@@ -139,7 +139,7 @@ export default function ProductsScreen() {
                     data={products}
                     onEndReached={() => { void loadData(searchQuery, true); }}
                     onEndReachedThreshold={0.4}
-                    ListFooterComponent={fetching ? <ActivityIndicator color="#3A7DE8" accessibilityLabel={t('loading')} /> : null}
+                    ListFooterComponent={fetching ? <ActivityIndicator color="#3A7DE8" accessibilityLabel={t('loading')} /> : undefined}
                     renderItem={renderItem}
                     keyExtractor={(item) => item.barcode}
                     contentContainerStyle={styles.list}
