@@ -373,7 +373,7 @@ export default function ShopScreen() {
                 );
                 Alert.alert(t('success'), t('list_saved'));
             } else {
-                const currSupermarket = selectedSupermarket || t('unknown_supermarket');
+                const currSupermarket = selectedSupermarket || 'Unknown';
                 const newBasket = await createSavedBasket(
                     session!.userId,
                     listName,
@@ -499,7 +499,7 @@ export default function ShopScreen() {
                     <View>
                         <Text style={styles.title}>{t('add_to_basket')}</Text>
                         <TouchableOpacity accessibilityRole="button" onPress={() => setCurrentStep('SELECT')}>
-                            <Text style={styles.supermarketText}>{selectedSupermarket} · {t('change_supermarket')}</Text>
+                            <Text style={styles.supermarketText}>{selectedSupermarket === 'Unknown' ? t('unknown_supermarket') : selectedSupermarket} · {t('change_supermarket')}</Text>
                         </TouchableOpacity>
                     </View>
                     <View style={{ width: 24 }} />
@@ -582,7 +582,7 @@ export default function ShopScreen() {
                                                     setEditingLookupBarcode(item.barcode || '');
                                                     setLookupEditValue(getLookupQuantity(item.barcode || '').toString());
                                                 }}>
-                                                    <Text style={styles.qtyTextSmall}>{getLookupQuantity(item.barcode || '').toLocaleString('pt-BR')}</Text>
+                                                    <Text style={styles.qtyTextSmall}>{getLookupQuantity(item.barcode || '')}</Text>
                                                 </TouchableOpacity>
                                             )}
 
@@ -663,7 +663,7 @@ export default function ShopScreen() {
                                     </View>
                                     <View style={styles.itemDetails}>
                                         <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
-                                        <Text style={styles.itemPrice}>{item.item_count.toLocaleString('pt-BR')} {t('items')} • {brl(Number(item.total_amount))}</Text>
+                                        <Text style={styles.itemPrice}>{item.item_count} {t('items')} • {brl(Number(item.total_amount))}</Text>
                                         <Text style={[styles.itemPrice, { fontSize: 12 }]}>{new Date(item.created_at).toLocaleDateString('pt-BR')}</Text>
                                     </View>
                                 </TouchableOpacity>
@@ -759,7 +759,7 @@ export default function ShopScreen() {
                     {selectedSupermarket && (
                         <TouchableOpacity onPress={() => setCurrentStep('SELECT')} style={styles.supermarketHeader}>
                             <Store size={14} color="#E0E7FF" />
-                            <Text style={styles.supermarketText}>{selectedSupermarket} · {t('change_supermarket')}</Text>
+                            <Text style={styles.supermarketText}>{selectedSupermarket === 'Unknown' ? t('unknown_supermarket') : selectedSupermarket} · {t('change_supermarket')}</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -811,7 +811,7 @@ export default function ShopScreen() {
                     <View style={styles.totalSection}>
                         <View>
                             <Text style={styles.totalLabel}>{t('total')}</Text>
-                            <Text style={styles.itemCount}>{basket.length.toLocaleString('pt-BR')} {t('items')}</Text>
+                            <Text style={styles.itemCount}>{basket.length} {t('items')}</Text>
                         </View>
                         <Text style={styles.totalAmount}>{brl(basketTotal)}</Text>
                     </View>

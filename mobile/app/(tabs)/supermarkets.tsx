@@ -94,7 +94,7 @@ export default function SupermarketsScreen() {
                         </Text>
                     </View>
                 )}
-                <Text style={styles.type}>{t('supermarket')}</Text>
+                <Text style={styles.type}>{!item.type || item.type.toLowerCase() === 'supermarket' ? t('supermarket') : item.type}</Text>
             </View>
         </TouchableOpacity>
     );
