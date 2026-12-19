@@ -330,21 +330,22 @@ export default function RegisterScreen() {
               {t(reading ? 'photo_reading' : photoMessage || 'photo_hint')}
             </Text>
           )}
-          {(!registeringPriceOnly || !!imageUrl) && <View style={styles.imageContainer}>
+          <Text style={styles.label}>Foto do produto (opcional)</Text>
+          <View style={styles.imageContainer}>
             {imageUrl ? (
-              <TouchableOpacity onPress={handleTakePhoto}>
-                <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" />
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Trocar foto do produto" disabled={reading || isLookingUp || isLoading} onPress={handleTakePhoto}>
+                <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" onError={() => setImageUrl(current => current === imageUrl ? '' : current)} />
                 <View style={styles.editImageBadge}>
                   <Camera size={16} color="#FFFFFF" />
                 </View>
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity style={styles.placeholderImage} onPress={handleTakePhoto}>
+              <TouchableOpacity accessibilityRole="button" disabled={reading || isLookingUp || isLoading} style={styles.placeholderImage} onPress={handleTakePhoto}>
                 <Camera size={40} color="#1D4ED8" />
                 <Text style={styles.placeholderText}>{t('take_photo')}</Text>
               </TouchableOpacity>
             )}
-          </View>}
+          </View>
 
           {SOURCE_ATTRIBUTIONS[productSource] && (
             <Text style={styles.sourceAttribution}>

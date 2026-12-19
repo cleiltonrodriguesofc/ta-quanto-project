@@ -117,6 +117,10 @@ describe('RegisterScreen', () => {
     });
     const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
     expect(form.getByText('register_price')).toBeTruthy();
+    expect(form.getByText('Foto do produto (opcional)')).toBeTruthy();
+    await fireEvent.press(form.getByText('take_photo'));
+    await waitFor(() => expect(form.getByLabelText('Trocar foto do produto')).toBeTruthy());
+    expect(jest.requireMock('@/src/infrastructure/api/apiClient').apiClient.post).not.toHaveBeenCalled();
     expect(form.getByPlaceholderText('Ex.: Café torrado 500 g').props.value).toBe('Café');
     expect(mockStorage.getProductByBarcode).not.toHaveBeenCalled();
   });
