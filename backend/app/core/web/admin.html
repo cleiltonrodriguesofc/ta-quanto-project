@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Visão geral — Administração TáQuanto?{% endblock %}
+{% block body_class %}dashboard{% endblock %}
+{% block body %}
+<div class="dashboard-shell">
+<aside class="sidebar">
+<a class="brand" href="/admin"><img src="/web-assets/icon.png" width="38" height="38" alt="">TáQuanto?</a><p class="sidebar-label">Administração</p>
+<nav aria-label="Painel"><a class="active" href="/admin">Visão geral</a><a href="#usuarios">Usuários</a><a href="#atividade">Atividade</a><a href="/site">Site público ↗</a></nav>
+<div class="sidebar-bottom"><span class="muted">Acesso restrito · somente leitura</span><form action="/admin/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="logout" type="submit">Sair</button></form></div>
+</aside>
+<main class="dashboard-content">
+<header class="dashboard-header"><div><p class="eyebrow">Monitoramento do piloto</p><h1>Visão geral</h1><p class="muted">Acompanhe a adesão e a atividade do TáQuanto?.</p></div><a class="secondary-button" href="/admin">Atualizar</a></header>
+<section class="metrics" aria-label="Indicadores">
+{% for key, label, detail in [('users','Usuários cadastrados','Total de contas'),('active','Ativos nas últimas 24h','Contas com atividade registrada'),('recent','Presença recente','Sinal nos últimos 10 minutos'),('prices','Registros de preços','Total no banco'),('products','Produtos no catálogo','Total no catálogo'),('baskets','Listas salvas','Total atual')] %}
+<article class="metric"><span>{{ label }}</span><strong>{{ metrics[key] }}</strong><small>{{ detail }}</small></article>
+{% endfor %}
+</section>
+<p class="note">Presença recente é uma aproximação, não uma contagem de pessoas simultaneamente conectadas. Exige APK com envio de sinal; visitantes não autenticados não são contados.</p>
+<div class="dashboard-grid">
+<section class="panel chart"><div class="panel-header"><h2>Novos cadastros</h2><span class="muted">Últimos 7 dias · UTC</span></div>
+<div class="chart-bars">{% for day in chart %}<div class="chart-line"><span>{{ day.date }}</span><meter min="0" max="{{ max_count }}" value="{{ day.count }}">{{ day.count }}</meter><strong>{{ day.count }}</strong></div>{% endfor %}</div></section>
+<section class="panel" id="atividade"><div class="panel-header"><h2>Atividade recente</h2><span class="muted">Últimos 40 registros</span></div>
+<div class="feed">{% for event in events %}<div class="feed-row"><span class="feed-dot"></span><div><strong>{{ event.name }}</strong><p>{{ event.action }}</p></div><time>{{ fmt_date(event.at) }}</time></div>{% else %}<p class="empty">Ainda não há atividade registrada.</p>{% endfor %}</div></section>
+</div>
+<section class="panel" id="usuarios"><div class="panel-header"><h2>Usuários</h2><span class="muted">Até 50, por atividade recente</span></div><div class="table-scroll"><table><thead><tr><th>Nome</th><th>Conta</th><th>Cadastro</th><th>Última atividade</th><th>Preços</th><th>Listas</th></tr></thead><tbody>{% for user in users %}<tr><td>{{ user.name }}</td><td>{% if user.is_active %}<span class="pill">Ativa</span>{% else %}<span class="pill neutral">Inativa</span>{% endif %}</td><td>{{ fmt_date(user.created_at) }}</td><td>{{ fmt_date(user.last_activity) }}</td><td>{{ user.prices }}</td><td>{{ user.baskets }}</td></tr>{% else %}<tr><td colspan="6">Nenhum usuário cadastrado.</td></tr>{% endfor %}</tbody></table></div></section>
+<footer class="dashboard-footer">Atualizado em {{ updated }} (horário de Brasília). Atividades derivadas dos registros atuais; não é uma trilha de auditoria imutável.</footer>
+</main></div>
+{% endblock %}

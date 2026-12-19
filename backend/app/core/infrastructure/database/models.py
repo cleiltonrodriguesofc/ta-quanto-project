@@ -199,3 +199,19 @@ class GoogleIdentity(Base):
     subject: Mapped[str] = mapped_column(String(255), primary_key=True)
     user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"),
                                         unique=True, nullable=False)
+
+
+class UserPresenceModel(Base):
+    """One recent foreground heartbeat per authenticated account; no device or location data."""
+    __tablename__ = "user_presence"
+
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+
+
+class AdminWebSession(Base):
+    """Independent, opaque administrator browser sessions. Only the token digest is stored."""
+    __tablename__ = "admin_web_sessions"
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)

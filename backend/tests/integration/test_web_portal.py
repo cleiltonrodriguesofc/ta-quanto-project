@@ -1,0 +1,72 @@
+import bcrypt
+import pytest
+from httpx import AsyncClient, ASGITransport
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker
+from app.config import settings
+from app.main import app
+from app.core.infrastructure.database.models import AdminWebSession, UserPresenceModel
+from app.core.presentation.routers.web_portal import CSRF, SESSION, digest
+from tests.conftest import _register_user
+
+
+@pytest.mark.asyncio
+async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
+    monkeypatch.setattr(settings, "admin_web_username", "")
+    monkeypatch.setattr(settings, "admin_web_password_hash", "")
+    site = await client.get("/site")
+    assert site.status_code == 200
+    assert "Cleilton Rodrigues dos Santos" in site.text
+    assert "Compare preços" in site.text
+    assert "frame-ancestors 'none'" in site.headers["Content-Security-Policy"]
+    assert (await client.get("/site/privacidade")).status_code == 200
+    assert (await client.get("/admin")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_presence_is_authenticated_and_one_record_per_user(client, engine):
+    assert (await client.post("/api/v1/activity/heartbeat")).status_code == 401
+    tokens = await _register_user(client, "presence-pilot@example.com")
+    headers = {"Authorization": "Bearer " + tokens["access_token"]}
+    assert (await client.post("/api/v1/activity/heartbeat", headers=headers)).status_code == 204
+    assert (await client.post("/api/v1/activity/heartbeat", headers=headers)).status_code == 204
+    async with async_sessionmaker(engine)() as db:
+        assert await db.scalar(select(func.count()).select_from(UserPresenceModel)) == 1
+
+
+@pytest.mark.asyncio
+async def test_admin_session_privacy_csrf_and_logout(client, engine, monkeypatch):
+    monkeypatch.setattr(settings, "admin_web_username", "test-operator")
+    monkeypatch.setattr(settings, "admin_web_password_hash", bcrypt.hashpw(b"test-password-only", bcrypt.gensalt()).decode())
+    monkeypatch.setattr(settings, "admin_web_origin", "https://test")
+    await _register_user(client, "web-private@example.com", name="<script>alert(1)</script>")
+    # A mobile JWT is never an administrator credential.
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as browser:
+        denied = await browser.get("/admin")
+        assert denied.status_code == 303
+        assert denied.headers["location"] == "/admin/login"
+        page = await browser.get("/admin/login")
+        assert page.status_code == 200
+        assert page.headers["cache-control"] == "no-store"
+        csrf = browser.cookies.get(CSRF)
+        form = {"username": "test-operator", "password": "test-password-only", "csrf": csrf}
+        assert (await browser.post("/admin/login", data={**form, "csrf": "invalid"})).status_code == 403
+        assert (await browser.post("/admin/login", data=form, headers={"Origin": "https://other.test"})).status_code == 403
+        signed = await browser.post("/admin/login", data=form, headers={"Origin": "https://test"})
+        assert signed.status_code == 303
+        assert any("HttpOnly" in cookie and "Secure" in cookie and "SameSite=strict" in cookie for cookie in signed.headers.get_list("set-cookie"))
+        token = browser.cookies.get(SESSION)
+        assert token
+        async with async_sessionmaker(engine)() as db:
+            assert await db.get(AdminWebSession, token) is None
+            assert await db.get(AdminWebSession, digest(token)) is not None
+        dashboard = await browser.get("/admin")
+        assert dashboard.status_code == 200
+        assert dashboard.headers["cache-control"] == "no-store"
+        assert "Usuários cadastrados" in dashboard.text
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in dashboard.text
+        assert "web-private@example.com" not in dashboard.text
+        assert (await browser.post("/admin/logout", data={"csrf": "wrong"})).status_code == 403
+        assert (await browser.post("/admin/logout", data={"csrf": browser.cookies.get(CSRF)})).status_code == 303
+        browser.cookies.set(SESSION, token, domain="test.local", path="/")
+        assert (await browser.get("/admin", headers={"Cookie": f"{SESSION}={token}"})).status_code == 303

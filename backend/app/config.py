@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     port: int = 8000
     environment: str = "development"
     api_docs_enabled: bool = False
+    admin_web_username: str = ""
+    admin_web_password_hash: str = ""
+    admin_web_origin: str = "https://taquanto-jv0e.onrender.com"
     cors_allowed_origins: str = ""
     product_image_allowed_hosts: str = "images.openfoodfacts.org,cdn-cosmos.bluesoft.com.br"
 

@@ -12,6 +12,7 @@ export default function PolicyScreen() {
     <Text style={styles.heading}>Aviso de privacidade — piloto</Text>
     <Text style={styles.body}>Usamos seu nome, e-mail, credenciais protegidas, informações de sessão, contribuições, listas e dados de perfil para permitir o acesso à conta e manter as funcionalidades do aplicativo. A consulta de preços não exige criação de conta.</Text>
     <Text style={styles.body}>Dados compartilhados de produtos, imagens e preços podem ser consultados pela comunidade. Evite incluir dados pessoais em suas contribuições. O aplicativo pode solicitar acesso à câmera e à localização para funções específicas. O backend e o banco de dados utilizam Render e Supabase; o envio de códigos utiliza a Gmail API quando habilitado.</Text>
+    <Text style={styles.body}>Durante o piloto, registramos o horário da última atividade do aplicativo quando estás conectado à conta, além dos registros necessários de sessões, preços e listas. Esses dados permitem avaliar a adesão e a utilização das funções. O sinal de presença não coleta localização, conteúdo das listas nem identificadores do aparelho.</Text>
     <Text style={styles.body}>Versão do piloto: 19/12/2026. Este aviso é preliminar e deve ser revisado e complementado com os dados do responsável, canais de atendimento, retenção e direitos antes da distribuição pública.</Text>
   </ScrollView>;
 }

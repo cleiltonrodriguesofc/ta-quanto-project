@@ -5,9 +5,10 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.config import settings
+from app.core.presentation.routers import web_portal, activity
 from scripts.sync_product_catalog import sync_product_catalog_once
 
 from app.core.presentation.routers import packaging_ocr, auth, google_auth, prices, products, users, supermarkets, basket
@@ -117,6 +118,8 @@ app.include_router(products.router)
 app.include_router(users.router)
 app.include_router(supermarkets.router)
 app.include_router(basket.router)
+app.include_router(activity.router)
+app.include_router(web_portal.router)
 
 
 @app.on_event("startup")
@@ -127,6 +130,9 @@ async def on_startup() -> None:
     # Garante que o schema existe
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if conn.dialect.name == "postgresql":
+            await conn.execute(text("ALTER TABLE user_presence ENABLE ROW LEVEL SECURITY"))
+            await conn.execute(text("ALTER TABLE admin_web_sessions ENABLE ROW LEVEL SECURITY"))
 
     # Upgrade historical plaintext refresh tokens without invalidating accounts.
     # Future writes already store digests; process small batches and never log tokens.
