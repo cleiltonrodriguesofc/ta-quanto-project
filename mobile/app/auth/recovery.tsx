@@ -65,12 +65,12 @@ export default function RecoveryScreen() {
       <TouchableOpacity accessibilityRole="button" onPress={() => router.replace('/auth/login')}><Text style={styles.link}>Voltar ao login</Text></TouchableOpacity>
       <Text style={styles.title}>{verifying ? 'Confirme seu e-mail' : 'Recuperar senha'}</Text>
       <Text style={styles.subtitle}>{verifying ? 'Informe o código recebido e a senha que escolheste no cadastro.' : 'Enviaremos um código para o e-mail cadastrado.'}</Text>
-      <TextInput accessibilityLabel="E-mail" style={styles.input} placeholder="E-mail" value={email} onChangeText={value => { setEmail(value); setSent(verifying); setCode(''); }} autoCapitalize="none" keyboardType="email-address" editable={!busy} />
+      <TextInput accessibilityLabel="E-mail" style={styles.input} placeholderTextColor="#666666" cursorColor="#000000" placeholder="E-mail" value={email} onChangeText={value => { setEmail(value); setSent(verifying); setCode(''); }} autoCapitalize="none" keyboardType="email-address" editable={!busy} />
       <TouchableOpacity accessibilityRole="button" disabled={busy || !normalized} style={styles.secondary} onPress={send}><Text style={styles.link}>{busy ? 'Aguarde…' : sent ? 'Reenviar código' : 'Enviar código'}</Text></TouchableOpacity>
       {sent && <>
-        <TextInput accessibilityLabel="Código de 8 dígitos" style={styles.input} placeholder="Código de 8 dígitos" keyboardType="number-pad" maxLength={8} value={code} onChangeText={setCode} editable={!busy} />
-        <TextInput accessibilityLabel={verifying ? 'Senha do cadastro' : 'Nova senha'} style={styles.input} placeholder={verifying ? 'Senha do cadastro' : 'Nova senha'} secureTextEntry={!show} value={password} onChangeText={setPassword} editable={!busy} />
-        {!verifying && <TextInput accessibilityLabel="Confirme a nova senha" style={styles.input} placeholder="Confirme a nova senha" secureTextEntry={!show} value={confirm} onChangeText={setConfirm} editable={!busy} />}
+        <TextInput accessibilityLabel="Código de 8 dígitos" style={styles.input} placeholderTextColor="#666666" cursorColor="#000000" placeholder="Código de 8 dígitos" keyboardType="number-pad" maxLength={8} value={code} onChangeText={setCode} editable={!busy} />
+        <TextInput accessibilityLabel={verifying ? 'Senha do cadastro' : 'Nova senha'} style={styles.input} placeholderTextColor="#666666" cursorColor="#000000" placeholder={verifying ? 'Senha do cadastro' : 'Nova senha'} secureTextEntry={!show} value={password} onChangeText={setPassword} editable={!busy} />
+        {!verifying && <TextInput accessibilityLabel="Confirme a nova senha" style={styles.input} placeholderTextColor="#666666" cursorColor="#000000" placeholder="Confirme a nova senha" secureTextEntry={!show} value={confirm} onChangeText={setConfirm} editable={!busy} />}
         <TouchableOpacity accessibilityRole="button" onPress={() => setShow(value => !value)}><Text style={styles.link}>{show ? 'Ocultar senha' : 'Mostrar senha'}</Text></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={submit} style={[styles.primary, busy && { opacity: 0.5 }]}><Text style={styles.primaryText}>{busy ? 'Aguarde…' : verifying ? 'Confirmar e entrar' : 'Salvar nova senha'}</Text></TouchableOpacity>
       </>}
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   content: { padding: 24, paddingTop: 60, gap: 16 },
   title: { fontSize: 30, fontWeight: 'bold', color: '#333' },
   subtitle: { color: '#666', fontSize: 16 },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, minHeight: 56, paddingHorizontal: 16, color: '#222' },
+  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, minHeight: 56, paddingHorizontal: 16, color: '#000000', backgroundColor: '#fff' },
   link: { color: '#3A7DE8', fontWeight: '600', fontSize: 16 },
   secondary: { paddingVertical: 10 },
   primary: { borderRadius: 12, backgroundColor: '#3A7DE8', padding: 16, alignItems: 'center' },

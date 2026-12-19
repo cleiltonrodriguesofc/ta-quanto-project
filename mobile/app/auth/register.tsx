@@ -72,12 +72,12 @@ export default function RegisterScreen() {
                 <View style={styles.form}>
                     <View style={styles.inputContainer}>
                         <Ionicons name="person-outline" size={20} color="#666" style={styles.inputIcon} />
-                        <TextInput style={styles.input} placeholder="Nome" accessibilityLabel="Nome" value={name} onChangeText={setName} maxLength={255} autoCapitalize="words" />
+                        <TextInput style={styles.input} placeholderTextColor="#666666" cursorColor="#000000" placeholder="Nome" accessibilityLabel="Nome" value={name} onChangeText={setName} maxLength={255} autoCapitalize="words" />
                     </View>
                     <View style={styles.inputContainer}>
                         <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
                         <TextInput
-                            style={styles.input}
+                            style={styles.input} placeholderTextColor="#666666" cursorColor="#000000"
                             placeholder="E-mail"
                             value={email}
                             onChangeText={setEmail}
@@ -89,7 +89,7 @@ export default function RegisterScreen() {
                     <View style={styles.inputContainer}>
                         <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
                         <TextInput
-                            style={styles.input}
+                            style={styles.input} placeholderTextColor="#666666" cursorColor="#000000"
                             placeholder="Senha (mínimo 8 caracteres)" accessibilityLabel="Senha"
                             value={password}
                             onChangeText={setPassword}
@@ -100,7 +100,7 @@ export default function RegisterScreen() {
                     <View style={styles.inputContainer}>
                         <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
                         <TextInput
-                            style={styles.input}
+                            style={styles.input} placeholderTextColor="#666666" cursorColor="#000000"
                             placeholder="Confirme a senha" accessibilityLabel="Confirme a senha"
                             value={confirmPassword}
                             onChangeText={setConfirmPassword}
@@ -113,7 +113,7 @@ export default function RegisterScreen() {
                     </TouchableOpacity>
                     <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: accepted }} onPress={() => setAccepted(value => !value)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
                         <Ionicons name={accepted ? 'checkbox' : 'square-outline'} size={24} color="#3A7DE8" />
-                        <Text style={{ flex: 1 }}>Aceito os termos de uso e li o aviso de privacidade.</Text>
+                        <Text style={{ flex: 1, color: '#000000' }}>Aceito os termos de uso e li o aviso de privacidade.</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => router.push('/auth/policy')} accessibilityRole="link">
                         <Text style={styles.registerLinkText}>Ler termos e aviso de privacidade</Text>
@@ -190,6 +190,7 @@ const styles = StyleSheet.create({
         flex: 1,
         height: '100%',
         fontSize: 16,
+        color: '#000000',
     },
     loginButton: {
         backgroundColor: '#3A7DE8',
