@@ -55,12 +55,13 @@ function WarmupBanner({ status }: { status: string }) {
 
 function GlobalAddPriceButton() {
   const { session } = useAuth();
-  const [section, tab] = useSegments();
+  const segments: readonly string[] = useSegments();
+  const [section, tab] = segments;
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const inTabs = section === '(tabs)';
 
-  const inHome = inTabs && (!tab || String(tab) === 'index');
+  const inHome = inTabs && (!tab || tab === 'index');
   if (!session || inHome || (!inTabs && section !== 'supermarket')) return null;
 
   return <AddPriceButton bottom={inTabs ? 96 : bottom + 16} onPress={() => router.push('/scan')} />;
