@@ -41,7 +41,7 @@ const SOURCE_ATTRIBUTIONS: Record<string, string> = {
 let globalLastLoggedBarcode: string | null = null;
 
 function Reveal({ children, pop = false }: { children: React.ReactNode; pop?: boolean }) {
-  const progress = useRef(new Animated.Value(1)).current;
+  const [progress] = useState(() => new Animated.Value(1));
   useEffect(() => {
     let active = true;
     void Promise.resolve(AccessibilityInfo.isReduceMotionEnabled()).then(reduced => {
@@ -293,7 +293,7 @@ export default function RegisterScreen() {
   useEffect(() => {
     if (priceFirst) {
       setPadOpen(true);
-      priceField.current?.focus();
+      priceField.current?.focus?.();
     }
   }, [priceFirst, params.barcode]);
 
@@ -325,7 +325,7 @@ export default function RegisterScreen() {
                         style={[styles.key, key === '✓' && styles.doneKey]}
                         onPress={() => {
                           if (key === '✓') {
-                            priceField.current?.blur();
+                            priceField.current?.blur?.();
                             setPadOpen(false);
                           } else {
                             setPrice(old => maskPrice(key === '⌫' ? old.slice(0, -1) : old + key, old));
