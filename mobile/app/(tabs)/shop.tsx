@@ -120,6 +120,7 @@ export default function ShopScreen() {
     };
 
     const registerProductInStore = () => {
+        if (!session) { router.push('/auth/login'); return; }
         if (!selectedSupermarket) return;
         setSearchQuery('');
         router.push({ pathname: '/scan', params: { shopSupermarket: selectedSupermarket } });
@@ -133,7 +134,7 @@ export default function ShopScreen() {
     const loadSavedLists = useCallback(async () => {
         if (!session) return;
         setIsLoadingSaved(true);
-        console.log('[Shop] Fetching saved lists for user:', session.userId);
+        console.log('[Shop] Fetching saved lists');
         try {
             const lists = await fetchUserBaskets(session.userId);
             console.log('[Shop] Saved lists fetch success:', lists ? lists.length : 0, 'lists found');

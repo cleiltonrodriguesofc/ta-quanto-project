@@ -98,7 +98,7 @@ export default function RootLayout() {
           console.log('[Sync] Synced', result.syncedCount, 'offline prices to server');
         }
       } catch (error) {
-        console.error('[Sync] Failed to upload offline prices:', error);
+        console.error('[Sync] Failed to upload offline prices:');
       }
 
       try {
@@ -106,7 +106,7 @@ export default function RootLayout() {
         const count = await syncProductCatalogToDevice();
         console.log('[Catalog] Cached', count, 'products on device');
       } catch (error) {
-        console.warn('[Catalog] Background product sync unavailable:', error);
+        console.warn('[Catalog] Background product sync unavailable:');
       }
     };
     performSync();

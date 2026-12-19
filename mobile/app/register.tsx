@@ -28,6 +28,7 @@ import {
 import { getProductByBarcode, savePriceEntry } from '@/utils/storage';
 import { getIdentifiedProductName } from '@/utils/productName';
 import { SupermarketSelector } from '@/components/SupermarketSelector';
+import { useAuth } from '@/context/AuthContext';
 import { useSupermarketSession } from '@/context/SupermarketContext';
 import { useTranslation } from 'react-i18next';
 
@@ -63,6 +64,7 @@ function Reveal({ children, pop = false }: { children: React.ReactNode; pop?: bo
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { session } = useAuth();
   const { bottom } = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const fromProduct = params.fromProduct === 'true';
@@ -233,6 +235,7 @@ export default function RegisterScreen() {
 
   const handleSave = async () => {
     if (saved) return;
+    if (!session) { router.push('/auth/login'); return; }
     if (saving.current || isLookingUp || reading) return;
     const productNameValue = getIdentifiedProductName(productName, barcode);
     const supermarketValue = (shopSupermarket || supermarket).trim();
@@ -285,8 +288,8 @@ export default function RegisterScreen() {
           else router.replace({ pathname: '/product/[barcode]', params: { barcode: barcodeValue } });
         }, 1200);
       }
-    } catch (error) {
-      console.error('Error saving price:', error);
+    } catch {
+      console.warn('Error saving price');
       Alert.alert(t('error'), t('error'));
     } finally {
       saving.current = false;

@@ -17,7 +17,7 @@ export class ApiSavedBasketRepository implements ISavedBasketRepository {
         itemCount: b.items_count,
       }));
     } catch (error) {
-      console.error('Erro ao buscar cestas salvas na API', error);
+      console.error('Erro ao buscar cestas salvas na API');
       return [];
     }
   }
@@ -36,7 +36,7 @@ export class ApiSavedBasketRepository implements ISavedBasketRepository {
         brand: i.brand
       }));
     } catch (error) {
-      console.error('Erro ao buscar itens da cesta na API', error);
+      console.error('Erro ao buscar itens da cesta na API');
       return [];
     }
   }
@@ -73,7 +73,7 @@ export class ApiSavedBasketRepository implements ISavedBasketRepository {
         itemCount: b.items_count,
       };
     } catch (error) {
-      console.error('Erro ao criar cesta na API', error);
+      console.error('Erro ao criar cesta na API');
       throw error;
     }
   }
@@ -96,7 +96,7 @@ export class ApiSavedBasketRepository implements ISavedBasketRepository {
         }))
       });
     } catch (error) {
-      console.error('Erro ao atualizar cesta na API', error);
+      console.error('Erro ao atualizar cesta na API');
       throw error;
     }
   }
@@ -107,7 +107,7 @@ export class ApiSavedBasketRepository implements ISavedBasketRepository {
         name: newName
       });
     } catch (error) {
-      console.error('Erro ao renomear cesta na API', error);
+      console.error('Erro ao renomear cesta na API');
       throw error;
     }
   }
@@ -116,7 +116,7 @@ export class ApiSavedBasketRepository implements ISavedBasketRepository {
     try {
       await apiClient.delete(`/api/v1/saved-baskets/${basketId}`);
     } catch (error) {
-      console.error('Erro ao deletar cesta salva na API', error);
+      console.error('Erro ao deletar cesta salva na API');
       throw error;
     }
   }

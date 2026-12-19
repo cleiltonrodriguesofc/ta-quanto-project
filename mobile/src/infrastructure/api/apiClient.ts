@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { jwtDecode } from 'jwt-decode';
 import { sessionStorage } from './sessionStorage';
 
 // URL do FastAPI (pode ser o IP local durante o desenvolvimento, ex: http://192.168.1.100:8000)
@@ -16,16 +17,23 @@ export const apiClient = axios.create({
   },
 });
 
+export function accessTokenOwner(token: string | null | undefined): string | undefined {
+  try { return token ? jwtDecode<{sub?: string}>(token).sub : undefined; }
+  catch { return undefined; }
+}
+
 // Interceptor para injetar o token de acesso
 apiClient.interceptors.request.use(
   async (config) => {
-    try {
-      const token = await sessionStorage.getItem('@auth_access_token');
-      if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    } catch {
-      console.warn('Erro ao ler o token');
+    const request = config as typeof config & { _authOwner?: string };
+    const token = await sessionStorage.getItem('@auth_access_token').catch(() => null);
+    const owner = accessTokenOwner(token);
+    if (request._authOwner && request._authOwner !== owner) {
+      throw new Error('A conta mudou. Tente novamente.');
+    }
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`;
+      request._authOwner = owner;
     }
     return config;
   },
@@ -71,8 +79,12 @@ apiClient.interceptors.response.use(
         // Another request may already have refreshed the token.
         const current = await sessionStorage.getItem('@auth_access_token');
         const sent = request.headers?.Authorization;
+        const sentOwner = accessTokenOwner(typeof sent === 'string' ? sent.replace(/^Bearer /, '') : undefined);
+        // A request made by one account must never be retried using another account's token.
+        if (!sentOwner || accessTokenOwner(current) !== sentOwner) return Promise.reject(error);
         const token = current && sent !== `Bearer ${current}` ? current : await refreshAccessToken();
-        if (token) {
+        if (token && accessTokenOwner(token) === sentOwner) {
+          request._authOwner = sentOwner;
           request.headers.Authorization = `Bearer ${token}`;
           return apiClient(request);
         }

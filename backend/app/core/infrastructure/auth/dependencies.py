@@ -12,6 +12,7 @@ from app.core.infrastructure.database.models import UserModel, AuthAccountState
 from app.core.infrastructure.auth.jwt_service import decode_token
 
 bearer_scheme = HTTPBearer()
+optional_bearer_scheme = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(
@@ -44,3 +45,17 @@ async def get_current_user(
         if not isinstance(payload.get("iat"), (int, float)) or payload["iat"] < cutoff:
             raise HTTPException(status_code=401, detail="Sessão encerrada. Entre novamente.")
     return user
+
+
+async def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> UserModel | None:
+    if credentials is None:
+        return None
+    try:
+        return await get_current_user(credentials, db)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            return None
+        raise

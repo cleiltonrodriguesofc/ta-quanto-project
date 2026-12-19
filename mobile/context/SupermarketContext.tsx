@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { manageBasketUseCase } from '@/src/application';
@@ -33,6 +33,11 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [basket, setBasket] = useState<BasketItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { session } = useAuth();
+  const owner = session?.userId;
+  const ownerRef = useRef(owner);
+  ownerRef.current = owner;
+  const [basketOwner, setBasketOwner] = useState<string | undefined>(owner);
+  const visibleBasket = basketOwner === owner ? basket : [];
 
   useEffect(() => {
     loadSession();
@@ -48,8 +53,7 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (storedSupermarket) setSelectedSupermarketState(storedSupermarket);
       if (storedShopMode) setIsShopMode(storedShopMode === 'true');
 
-      const items = await manageBasketUseCase.getItems(session?.userId);
-      setBasket(items);
+
     } catch (error) {
       console.error('Failed to load session:', error);
     } finally {
@@ -58,12 +62,14 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   useEffect(() => {
-    if (session?.userId) {
-      manageBasketUseCase.getItems(session.userId).then(items => {
-        if (items.length > 0) setBasket(items);
-      });
-    }
-  }, [session?.userId]);
+    let active = true;
+    setBasket([]);
+    setBasketOwner(owner);
+    manageBasketUseCase.getItems(owner).then(items => {
+      if (active && ownerRef.current === owner) setBasket(items);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [owner]);
 
   const setSelectedSupermarket = async (name: string) => {
     try {
@@ -85,28 +91,28 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const addToBasket = async (item: Omit<BasketItem, 'id'>) => {
     const newItem = await manageBasketUseCase.addItem(session?.userId, item);
-    setBasket(prev => [...prev, newItem]);
+    if (ownerRef.current === owner) setBasket(prev => [...prev, newItem]);
   };
 
   const removeFromBasket = async (id: string) => {
     await manageBasketUseCase.removeItem(session?.userId, id);
-    setBasket(prev => prev.filter(item => item.id !== id));
+    if (ownerRef.current === owner) setBasket(prev => prev.filter(item => item.id !== id));
   };
 
   const updateBasketQuantity = async (id: string, delta: number) => {
-    const existing = basket.find(i => i.id === id);
+    const existing = visibleBasket.find(i => i.id === id);
     if (!existing) return;
 
     const updated = await manageBasketUseCase.updateQuantity(session?.userId, existing, existing.quantity + delta);
-    setBasket(prev => prev.map(item => (item.id === id ? updated : item)));
+    if (ownerRef.current === owner) setBasket(prev => prev.map(item => (item.id === id ? updated : item)));
   };
 
   const setBasketQuantity = async (id: string, quantity: number) => {
-    const existing = basket.find(i => i.id === id);
+    const existing = visibleBasket.find(i => i.id === id);
     if (!existing) return;
 
     const updated = await manageBasketUseCase.updateQuantity(session?.userId, existing, quantity);
-    setBasket(prev => prev.map(item => (item.id === id ? updated : item)));
+    if (ownerRef.current === owner) setBasket(prev => prev.map(item => (item.id === id ? updated : item)));
   };
 
   const replaceBasket = async (items: BasketItem[]) => {
@@ -115,12 +121,12 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const clearBasket = async () => {
     await manageBasketUseCase.clear(session?.userId);
-    setBasket([]);
+    if (ownerRef.current === owner) setBasket([]);
   };
 
   const basketTotal = useMemo(() => {
-    return basket.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  }, [basket]);
+    return visibleBasket.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  }, [visibleBasket]);
 
   return (
     <SupermarketContext.Provider
@@ -129,7 +135,7 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setSelectedSupermarket,
         isShopMode,
         setShopMode,
-        basket,
+        basket: visibleBasket,
         addToBasket,
         removeFromBasket,
         updateBasketQuantity,

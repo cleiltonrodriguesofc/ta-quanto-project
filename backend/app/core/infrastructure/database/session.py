@@ -4,7 +4,8 @@ from app.config import settings
 
 engine = create_async_engine(
     settings.database_url,
-    echo=settings.environment == "development",
+    echo=False,
+    hide_parameters=True,  # Never log SQL parameters such as emails, password hashes or session tokens.
     pool_pre_ping=True,
     connect_args={
         "ssl": "require",

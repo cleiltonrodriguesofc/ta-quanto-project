@@ -301,3 +301,27 @@ async def test_current_product_price_ignores_historical_low(client, engine):
     assert recent.status_code == 200
     barcodes = [item["barcode"] for item in recent.json()]
     assert len(barcodes) == len(set(barcodes))
+
+
+@pytest.mark.asyncio
+async def test_contribution_history_is_private_but_price_comparison_remains_public(client):
+    from tests.conftest import _register_user
+    owner = await _register_user(client, "private-price-owner@example.com")
+    other = await _register_user(client, "private-price-other@example.com")
+    headers = {"Authorization": f"Bearer {owner['access_token']}"}
+    other_headers = {"Authorization": f"Bearer {other['access_token']}"}
+    report = await client.post("/api/v1/prices/", headers=headers, json={
+        "product_name": "Privacy test rice", "barcode": "7899999111222",
+        "price": 12.50, "supermarket": "Mercado Piloto",
+    })
+    assert report.status_code == 201
+    owner_id = report.json()["user_id"]
+    assert owner_id
+    path = "/api/v1/prices/barcode/7899999111222"
+    assert (await client.get(path)).json()[0]["user_id"] is None
+    assert (await client.get(path, headers=other_headers)).json()[0]["user_id"] is None
+    assert (await client.get(path, headers=headers)).json()[0]["user_id"] == owner_id
+    history = f"/api/v1/prices/user/{owner_id}"
+    assert (await client.get(history)).status_code in (401, 403)
+    assert (await client.get(history, headers=other_headers)).status_code == 404
+    assert (await client.get(history, headers=headers)).status_code == 200
