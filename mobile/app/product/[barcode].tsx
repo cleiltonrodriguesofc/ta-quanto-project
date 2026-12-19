@@ -23,6 +23,11 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
 
 
+function businessDay(timestamp: string) {
+    const ms = Date.parse(timestamp);
+    return Number.isFinite(ms) ? new Date(ms - 3 * 3600000).toISOString().slice(0, 10) : '';
+}
+
 export default function ProductDetailsScreen() {
     useKeepAwake();
     const { barcode, fromBasket } = useLocalSearchParams<{ barcode: string, fromBasket?: string }>();
@@ -131,7 +136,17 @@ export default function ProductDetailsScreen() {
         setLookupAttempt(attempt => attempt + 1);
     };
 
-    const isUpdatedToday = currentSupermarketPrice && new Date(currentSupermarketPrice.timestamp).toDateString() === new Date().toDateString();
+    const alreadyReported = !!session?.userId && !!currentSupermarketPrice && prices.some(entry =>
+        entry.userId === session.userId &&
+        entry.supermarket.trim().toLowerCase() === currentSupermarketPrice.supermarket.trim().toLowerCase() &&
+        businessDay(entry.timestamp) === businessDay(new Date().toISOString())
+    );
+    const samePriceToday = alreadyReported && prices.some(entry =>
+        entry.userId === session?.userId &&
+        entry.supermarket.trim().toLowerCase() === currentSupermarketPrice?.supermarket.trim().toLowerCase() &&
+        entry.price === currentSupermarketPrice?.price &&
+        businessDay(entry.timestamp) === businessDay(new Date().toISOString())
+    );
 
     const handleConfirmPrice = async () => {
         if (!session) {
@@ -143,6 +158,7 @@ export default function ProductDetailsScreen() {
         savingPrice.current = true;
         setIsSavingPrice(true);
         try {
+            if (!alreadyReported) {
             const confirmed = await savePriceEntry({
                 ...currentSupermarketPrice,
                 productName: productInfo.productName,
@@ -150,6 +166,7 @@ export default function ProductDetailsScreen() {
             });
 
             setPrices(current => [confirmed, ...current]);
+            }
 
             if (isFromBasket) {
                 await addToBasket({
@@ -385,18 +402,28 @@ export default function ProductDetailsScreen() {
                         {!isSearching && productInfo.productName && currentSupermarketPrice && (
                             <View style={[
                                 styles.verificationCard,
-                                isUpdatedToday ? styles.cardUpdated : styles.cardVerify
+                                alreadyReported ? styles.cardUpdated : styles.cardVerify
                             ]}>
                                 <Text style={styles.verificationTitle}>
-                                    {isUpdatedToday ? t('price_updated_today') : t('verify_price')}
+                                    {alreadyReported ? t('price_updated_today') : t('verify_price')}
                                 </Text>
                                 <Text style={styles.verificationText}>
-                                    {isUpdatedToday
-                                        ? t('price_confirmed_today')
+                                    {alreadyReported
+                                        ? t(samePriceToday ? 'own_price_today' : 'already_reported_today')
                                         : t('is_price_still', { price: currentSupermarketPrice.price.toFixed(2) })
                                     }
                                 </Text>
-                                {!isUpdatedToday && !isSavingPrice && (
+                                {alreadyReported && !isSavingPrice && (
+                                    <View style={styles.verificationButtons}>
+                                        <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonNo]} onPress={handleUpdatePrice}>
+                                            <Text style={styles.verifyButtonText}>{t('edit_store_price')}</Text>
+                                        </TouchableOpacity>
+                                        {isFromBasket && <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonYes]} onPress={handleConfirmPrice}>
+                                            <Text style={styles.verifyButtonText}>{t('add_to_basket')}</Text>
+                                        </TouchableOpacity>}
+                                    </View>
+                                )}
+                                {!alreadyReported && !isSavingPrice && (
                                     <View style={styles.verificationButtons}>
                                         <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonNo]} onPress={handleUpdatePrice}>
                                             <X size={20} color="#EF4444" />

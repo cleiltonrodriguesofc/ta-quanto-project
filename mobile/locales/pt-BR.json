@@ -1,4 +1,11 @@
 {
+    "own_price_today": "Você já informou este preço hoje.",
+    "already_reported_today": "Você já contribuiu hoje. O preço mudou desde então.",
+    "edit_store_price": "Atualizar preço",
+    "photo_reading": "Lendo a embalagem…",
+    "photo_hint": "Fotografe a frente da embalagem para sugerir o nome. A foto será enviada ao TáQuanto? para leitura, sem armazenamento no servidor.",
+    "photo_review": "Confira o nome, a marca e o tamanho antes de salvar.",
+    "photo_manual": "Não foi possível ler a embalagem. Tente outra foto ou preencha o nome.",
     "welcome": "Bem-vindo ao TaQuanto?",
     "recent_prices": "Preços Recentes",
     "scan_barcode": "Escanear Código de Barras",

@@ -6,6 +6,14 @@ import { SupermarketProvider } from '@/context/SupermarketContext';
 import * as storage from '@/utils/storage';
 
 
+jest.mock('expo-image-picker', () => ({
+  requestCameraPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  launchCameraAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///photo.jpg', base64: 'abcd' }] })),
+}));
+jest.mock('@/src/infrastructure/api/apiClient', () => ({
+  apiClient: { post: jest.fn(async () => ({ data: { name: 'Extrato de tomate 300 g' } })) },
+}));
+
 // Mock dependencies
 jest.mock('@/utils/storage');
 jest.mock('expo-location');
@@ -59,6 +67,14 @@ describe('RegisterScreen', () => {
     if (mockStorage.getProductByBarcode) {
       mockStorage.getProductByBarcode.mockResolvedValue(null);
     }
+  });
+
+  it('suggests a name after a catalog miss and waits for user review', async () => {
+    mockUseLocalSearchParams.mockReturnValue({barcode: '123456', lookupComplete: 'true', registrationKind: 'product_and_price'});
+    const screen = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
+    await fireEvent.press(screen.getByText('take_photo'));
+    await waitFor(() => expect(screen.getByDisplayValue('Extrato de tomate 300 g')).toBeTruthy());
+    expect(mockStorage.savePriceEntry).not.toHaveBeenCalled();
   });
 
   it('should render register form correctly', async () => {

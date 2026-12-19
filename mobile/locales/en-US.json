@@ -1,4 +1,11 @@
 {
+    "own_price_today": "You already reported this price today.",
+    "already_reported_today": "You already contributed today. The price has changed since then.",
+    "edit_store_price": "Update price",
+    "photo_reading": "Reading the label…",
+    "photo_hint": "Photograph the front label for a name suggestion. The server reads the photo without storing it.",
+    "photo_review": "Check the name, brand and size before saving.",
+    "photo_manual": "Could not read the label. Try another photo or enter the name.",
     "welcome": "Welcome to TaQuanto?",
     "recent_prices": "Recent Prices",
     "scan_barcode": "Scan Barcode",

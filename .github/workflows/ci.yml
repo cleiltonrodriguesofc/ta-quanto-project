@@ -64,3 +64,5 @@ jobs:
         run: |
           docker build -t taquanto-backend .
           docker run --rm -e DATABASE_URL -e JWT_SECRET_KEY taquanto-backend python -c "from app.main import app; assert app"
+          docker run --rm -e DATABASE_URL -e JWT_SECRET_KEY taquanto-backend python -m scripts.check_ocr
+
