@@ -309,7 +309,6 @@ export default function ProductDetailsScreen() {
                                 {productInfo.brand && (
                                     <Text style={styles.productBrand}>{productInfo.brand}</Text>
                                 )}
-                                <Text style={styles.barcode}>{barcode}</Text>
                             </View>
                         </View>
 

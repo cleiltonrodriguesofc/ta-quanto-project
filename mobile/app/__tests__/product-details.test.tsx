@@ -80,7 +80,7 @@ describe('ProductDetailsScreen registration and feedback', () => {
         await waitFor(() => expect(screen.getByText('register_product_and_price')).toBeTruthy());
         expect(screen.getByText('unknown_product')).toBeTruthy();
         expect(screen.getByText('unknown_product_registration_hint')).toBeTruthy();
-        expect(screen.getByText(mockBarcode)).toBeTruthy();
+        expect(screen.queryByText(mockBarcode)).toBeNull();
 
         await fireEvent.press(screen.getByText('register_product_and_price'));
         expect(mockPush).toHaveBeenCalledWith({

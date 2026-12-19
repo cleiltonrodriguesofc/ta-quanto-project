@@ -96,7 +96,6 @@ export default function ProductsScreen() {
                     </View>
 
                     <View style={styles.footer}>
-                        <Text style={styles.barcode}>{item.barcode}</Text>
                     </View>
                 </View>
             </View>

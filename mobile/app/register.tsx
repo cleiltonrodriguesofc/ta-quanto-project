@@ -10,7 +10,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  AccessibilityInfo, Animated, Keyboard, Modal,
+  AccessibilityInfo, Animated, Keyboard,
   Alert,
   ActivityIndicator,
   Image,
@@ -269,7 +269,7 @@ export default function RegisterScreen() {
         });
       }
 
-      Keyboard.dismiss();
+      Keyboard?.dismiss?.();
       setSaved(true);
       if (!basketActions) {
         navigationTimer.current = setTimeout(() => {
@@ -455,18 +455,17 @@ export default function RegisterScreen() {
             />
           </View>
 
-          <View style={styles.inputGroup}>
+          {!params.barcode && <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('barcode_label')} *</Text>
             <TextInput
-              style={[styles.input, !!params.barcode && styles.locked]}
+              style={styles.input}
               value={barcode}
-              editable={!params.barcode}
               onChangeText={setBarcode}
               placeholder="789..."
               autoCapitalize="characters"
               autoCorrect={false}
             />
-          </View>
+          </View>}
 
           {!priceFirst && priceFields}
 
@@ -492,10 +491,7 @@ export default function RegisterScreen() {
 
         </View></Reveal>
       </ScrollView>
-      {saved && <Modal transparent visible animationType="none" onRequestClose={() => {
-        if (basketActions) router.replace('/(tabs)/shop');
-      }}>
-        <View style={styles.backdrop}>
+      {saved && <View accessibilityViewIsModal style={styles.backdrop}>
           <Reveal pop>
             <View style={styles.savedCard} accessibilityRole="alert" accessibilityLiveRegion="polite">
               <Text style={styles.tick}>✓</Text>
@@ -510,14 +506,13 @@ export default function RegisterScreen() {
               </>}
             </View>
           </Reveal>
-        </View>
-      </Modal>}
+        </View>}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.38)', alignItems: 'center', justifyContent: 'center' },
+  backdrop: { ...StyleSheet.absoluteFillObject, zIndex: 10, elevation: 12, backgroundColor: 'rgba(15,23,42,0.38)', alignItems: 'center', justifyContent: 'center' },
   savedCard: { backgroundColor: 'white', padding: 24, borderRadius: 24, gap: 14, minWidth: 248 },
   tick: { alignSelf: 'center', backgroundColor: '#047857', color: 'white', width: 60, lineHeight: 60, fontSize: 34, borderRadius: 30, overflow: 'hidden', textAlign: 'center' },
   savedText: { color: '#065F46', textAlign: 'center', fontSize: 20, fontWeight: '700' },
@@ -531,7 +526,6 @@ const styles = StyleSheet.create({
   brandQuestion: { fontSize: 29, fontWeight: '800', color: '#1E3A8A', letterSpacing: -0.7, marginBottom: 10, textAlign: 'center' },
   brandAccent: { color: '#047857', fontWeight: '900' },
   priceInput: { backgroundColor: '#ECFDF5', color: '#065F46', borderColor: '#059669', fontSize: 27, fontWeight: '700', minHeight: 62 },
-  locked: { backgroundColor: '#F1F5F9', color: '#475569', letterSpacing: 1 },
   photoHint: { padding: 12, marginBottom: 12, borderRadius: 12, backgroundColor: '#EFF6FF', color: '#1E40AF', lineHeight: 20 },
   success: { backgroundColor: '#ECFDF5', color: '#065F46' },
   successText: { color: '#065F46', fontWeight: '700', fontSize: 15 },

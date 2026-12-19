@@ -87,13 +87,12 @@ describe('RegisterScreen', () => {
     expect(getByText('register_product_and_price')).toBeTruthy();
     expect(getByText('product_name *')).toBeTruthy();
     expect(getByPlaceholderText('Ex.: Café torrado 500 g')).toBeTruthy();
-    expect(getByPlaceholderText('789...')).toBeTruthy();
     expect(getByPlaceholderText('R$ 0,00')).toBeTruthy();
     expect(getByPlaceholderText('e.g., LocalMart, SuperSave')).toBeTruthy();
     expect(getByText('save')).toBeTruthy();
   });
 
-  it('prefills and locks the scanned barcode without filling a placeholder product name', async () => {
+  it('hides the scanned barcode without filling a placeholder product name', async () => {
     mockUseLocalSearchParams.mockReturnValue({
       barcode: '7891032014621', fromProduct: 'true', productName: 'Produto Desconhecido',
     });
@@ -105,8 +104,7 @@ describe('RegisterScreen', () => {
         <RegisterScreen />
       </SupermarketProvider>
     );
-    expect(form.getByPlaceholderText('789...').props.value).toBe('7891032014621');
-    expect(form.getByPlaceholderText('789...').props.editable).toBe(false);
+    expect(form.queryByPlaceholderText('789...')).toBeNull();
     expect(form.getByPlaceholderText('Ex.: Café torrado 500 g').props.value).toBe('');
   });
 
