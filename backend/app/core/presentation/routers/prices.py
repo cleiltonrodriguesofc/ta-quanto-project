@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, func, case, literal
+from app.config import settings
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel
 from app.core.infrastructure.auth.dependencies import get_current_user
@@ -301,7 +302,9 @@ async def register_price(
     else:
         product.name = product_name
         product.brand = brand or product.brand
-        product.image_url = image_url or product.image_url
+        photo_base = settings.supabase_url.rstrip('/') + '/storage/v1/object/public/'
+        if not (settings.supabase_url and (product.image_url or '').startswith(photo_base)):
+            product.image_url = image_url or product.image_url
 
     await db.commit()
     _invalidate_stats()

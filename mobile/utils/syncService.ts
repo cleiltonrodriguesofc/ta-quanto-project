@@ -5,15 +5,19 @@ import { getSupermarketsUseCase } from '@/src/application';
 import { asyncStoragePriceRepository } from '@/src/infrastructure/storage';
 import { apiPriceRepository } from '@/src/infrastructure/api';
 
+let syncAgain = false;
+let activePhotoSync: Promise<void> | null = null;
+let photoSyncAgain = false;
 let activePriceSync: Promise<{ syncedCount: number; errors: string[] }> | null = null;
 
 export const syncOfflineData = async (): Promise<{ syncedCount: number; errors: string[] }> => {
-  if (activePriceSync) return activePriceSync;
+  if (activePriceSync) { syncAgain = true; return activePriceSync; }
   activePriceSync = runPriceSync();
   try {
     return await activePriceSync;
   } finally {
     activePriceSync = null;
+    if (syncAgain) { syncAgain = false; void syncOfflineData(); }
   }
 };
 
@@ -54,17 +58,8 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
         }
       }
     }
-    // Independent, durable queue: photo failures never re-register an already saved price.
-    const photos = (await asyncStoragePriceRepository.getPendingPhotos()).filter(photo => photo.owner === owner);
-    for (const photo of photos) {
-      if (await getAuthenticatedUserId() !== owner) break;
-      try {
-        const shared = await apiPriceRepository.attachPhoto(photo.id, photo.uri);
-        if (shared.imageUrl) await asyncStoragePriceRepository.markPhotoSynced(photo, shared.imageUrl);
-      } catch {
-        errors.push('Foto pendente de sincronização');
-      }
-    }
+    // The photo worker never blocks later price reports.
+    startPhotoSync(owner);
   } catch (error: any) {
     console.error('[syncService] Error syncing offline data:', error);
     errors.push(error.message || 'Unknown sync error');
@@ -72,6 +67,36 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
 
   return { syncedCount, errors };
 };
+
+function startPhotoSync(owner: string) {
+  if (activePhotoSync) { photoSyncAgain = true; return; }
+  activePhotoSync = syncPhotos(owner).finally(() => {
+    activePhotoSync = null;
+    if (photoSyncAgain) {
+      photoSyncAgain = false;
+      void getAuthenticatedUserId().then(current => {
+        if (current) startPhotoSync(current);
+      }).catch(() => {});
+    }
+  });
+}
+
+async function syncPhotos(owner: string): Promise<void> {
+  try {
+    const photos = (await asyncStoragePriceRepository.getPendingPhotos()).filter(photo => photo.owner === owner);
+    for (const photo of photos) {
+      if (await getAuthenticatedUserId() !== owner) break;
+      try {
+        const shared = await apiPriceRepository.attachPhoto(photo.id, photo.uri);
+        if (shared.imageUrl) await asyncStoragePriceRepository.markPhotoSynced(photo, shared.imageUrl);
+      } catch {
+        // Retry the durable photo queue on a later sync.
+      }
+    }
+  } catch {
+    // Photos must never interrupt the price queue.
+  }
+}
 
 /**
  * Baixa dados do servidor (supermercados) e salva localmente

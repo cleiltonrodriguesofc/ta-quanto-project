@@ -87,7 +87,9 @@ async def _save_product(
         if name.strip():
             row.name = name.strip()
         row.brand = brand or row.brand
-        row.image_url = image_url or row.image_url
+        photo_base = settings.supabase_url.rstrip('/') + '/storage/v1/object/public/'
+        if not (settings.supabase_url and (row.image_url or '').startswith(photo_base)):
+            row.image_url = image_url or row.image_url
         row.categories = encoded_categories if categories else row.categories
         row.source = source if source != "community" else row.source
         row.source_license = source_license or row.source_license

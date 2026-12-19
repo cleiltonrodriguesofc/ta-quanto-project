@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import '@/utils/i18n';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, Text, StyleSheet, Animated, AppState } from 'react-native';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { useBackendWarmup } from '@/hooks/useBackendWarmup';
 import { SupermarketProvider } from '@/context/SupermarketContext';
@@ -110,6 +110,12 @@ export default function RootLayout() {
       }
     };
     performSync();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        void import('@/utils/syncService').then(({ syncOfflineData }) => syncOfflineData()).catch(() => {});
+      }
+    });
+    return () => subscription.remove();
   }, []);
 
   return (

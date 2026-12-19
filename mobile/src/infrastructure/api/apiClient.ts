@@ -32,44 +32,54 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Interceptor para lidar com token expirado (refresh)
+let refreshInFlight: Promise<string | null> | null = null;
+
+/** A rotating refresh token must be used only once, even when several requests return 401. */
+export function refreshAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+  const refresh = async (): Promise<string | null> => {
+    const token = await sessionStorage.getItem('@auth_refresh_token');
+    if (!token) return null;
+    try {
+      const { data } = await axios.post(`${API_URL}/api/v1/auth/refresh`, { refresh_token: token }, { timeout: 65000 });
+      if (!data.access_token || !data.refresh_token) return null;
+      if (await sessionStorage.getItem('@auth_refresh_token') !== token) return null;
+      await sessionStorage.setItem('@auth_refresh_token', data.refresh_token);
+      await sessionStorage.setItem('@auth_access_token', data.access_token);
+      return data.access_token;
+    } catch (error) {
+      if (axios.isAxiosError(error) && [400, 401, 403].includes(error.response?.status ?? 0) &&
+          await sessionStorage.getItem('@auth_refresh_token') === token) {
+        await sessionStorage.removeItem('@auth_access_token');
+        await sessionStorage.removeItem('@auth_refresh_token');
+      }
+      return null;
+    }
+  };
+  refreshInFlight = refresh().finally(() => { refreshInFlight = null; });
+  return refreshInFlight;
+}
+
 apiClient.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-    
-    // Se recebermos 401 e a requisição ainda não foi tentada novamente
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retry &&
-        !/\/auth\/(login|register|refresh|logout)\/?$/.test(originalRequest.url || '')) {
-      originalRequest._retry = true;
-      
+  response => response,
+  async error => {
+    const request = error.config;
+    if (error.response?.status === 401 && request && !request._retry &&
+        !/\/auth\/(login|register|refresh|logout)\/?$/.test(request.url || '')) {
+      request._retry = true;
       try {
-        const refreshToken = await sessionStorage.getItem('@auth_refresh_token');
-        if (refreshToken) {
-          // Tenta atualizar o token
-          const { data } = await axios.post(`${API_URL}/api/v1/auth/refresh`, {
-            refresh_token: refreshToken
-          }, { timeout: 65000 });
-          
-          if (data.access_token) {
-            await sessionStorage.setItem('@auth_access_token', data.access_token);
-            await sessionStorage.setItem('@auth_refresh_token', data.refresh_token);
-            
-            // Refaz a requisição original com o novo token
-            originalRequest.headers.Authorization = `Bearer ${data.access_token}`;
-            return apiClient(originalRequest);
-          }
+        // Another request may already have refreshed the token.
+        const current = await sessionStorage.getItem('@auth_access_token');
+        const sent = request.headers?.Authorization;
+        const token = current && sent !== `Bearer ${current}` ? current : await refreshAccessToken();
+        if (token) {
+          request.headers.Authorization = `Bearer ${token}`;
+          return apiClient(request);
         }
-      } catch (refreshError) {
-        // Apenas rejeição explícita do token encerra a sessão; falhas de rede não.
-        if (axios.isAxiosError(refreshError) && [400, 401, 403].includes(refreshError.response?.status ?? 0)) {
-          await sessionStorage.removeItem('@auth_access_token');
-          await sessionStorage.removeItem('@auth_refresh_token');
-        }
-        // Redirecionamento pode ser feito em um provider superior ou evento
+      } catch {
+        // The original request error remains the source of feedback.
       }
     }
-    
     return Promise.reject(error);
-  }
+  },
 );

@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     model_config = ConfigDict(env_file=".env", extra="ignore")
 
     supabase_url: str = ""
+    supabase_secret_key: str = ""
     supabase_service_role_key: str = ""
     supabase_product_photo_bucket: str = "product-photos"
     database_url: str
