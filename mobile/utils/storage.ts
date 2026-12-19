@@ -10,6 +10,7 @@ import { getPricesByBarcodeUseCase, lookupProductUseCase } from '@/src/applicati
 import { Supermarket, Product } from '@/src/domain/entities';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getAuthenticatedUserId } from '@/utils/authenticatedUser';
 import { getIdentifiedProductName } from '@/utils/productName';
 
 const PRODUCT_CACHE_KEY = 'taquanto_products';
@@ -37,7 +38,7 @@ export async function storePrice(price: Partial<PriceEntry>): Promise<PriceEntry
     supermarket: price.supermarket || '',
     brand: price.brand,
     imageUrl: price.imageUrl,
-    userId: price.userId,
+    userId: await getAuthenticatedUserId(),
     timestamp: price.timestamp || new Date().toISOString(),
   });
   // Return as soon as the device has durably stored the report. Network sync
@@ -53,23 +54,14 @@ export const saveLocalPrices = async (prices: PriceEntry[]) => {
 };
 
 export async function getStoredProfile(userId?: string): Promise<UserProfile | null> {
-  const user = await asyncStorageUserRepository.getById(userId || '');
-  if (!user) return null;
-  return {
-    id: user.id, displayName: user.displayName, avatarId: user.avatarId,
-    joinedDate: user.joinedDate, stats: user.stats, level: user.level,
-    points: user.points, settings: user.settings,
-  } as unknown as UserProfile;
+  const owner = userId || await getAuthenticatedUserId();
+  return owner ? asyncStorageUserRepository.getById(owner) : null;
 }
 export const getLocalProfile = getStoredProfile;
 export const getUserProfile = getStoredProfile;
 
 export async function storeProfile(profile: UserProfile): Promise<void> {
-  await asyncStorageUserRepository.save({
-    id: profile.id, displayName: profile.displayName, avatarId: profile.avatarId,
-    joinedDate: profile.joinedDate, stats: profile.stats, level: profile.level,
-    points: profile.points, settings: profile.settings,
-  });
+  await asyncStorageUserRepository.save(profile);
 }
 export const saveLocalProfile = storeProfile;
 export const saveUserProfile = storeProfile;

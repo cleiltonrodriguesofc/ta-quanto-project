@@ -25,13 +25,13 @@ export class ApiAuthService implements IAuthService {
     }
   }
 
-  async signUpWithEmail(email: string, password: string): Promise<AuthSession> {
+  async signUpWithEmail(email: string, password: string, name?: string): Promise<AuthSession> {
     try {
       // name is required in our backend RegisterRequest
       const response = await apiClient.post('/api/v1/auth/register', { 
         email, 
         password,
-        name: email.split('@')[0] // Default name
+        name: name?.trim() || email.split('@')[0]
       });
       const { access_token, refresh_token } = response.data;
       

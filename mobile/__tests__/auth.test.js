@@ -1,64 +1,29 @@
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
-import React from 'react';
-import { AuthProvider } from '../context/AuthContext';
-import LoginScreen from '../app/auth/login';
-import { supabase } from '../utils/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ApiAuthService } from '../src/infrastructure/api/ApiAuthService';
+import { apiClient } from '../src/infrastructure/api/apiClient';
 
-// Mock Expo modules
-jest.mock('expo-router', () => ({
-    useRouter: () => ({
-        push: jest.fn(),
-        back: jest.fn(),
-    }),
-}));
+jest.mock('../src/infrastructure/api/apiClient', () => ({ apiClient: { post: jest.fn() } }));
+jest.mock('jwt-decode', () => ({ jwtDecode: () => ({ sub: 'account-id', exp: 4102444800 }) }));
+jest.mock('@react-native-async-storage/async-storage');
 
-jest.mock('expo-web-browser', () => ({
-    openAuthSessionAsync: jest.fn(() => Promise.resolve({ type: 'success', url: 'exp://localhost/auth/callback?access_token=123&refresh_token=456' })),
-    maybeCompleteAuthSession: jest.fn(),
-}));
+describe('FastAPI authentication', () => {
+  beforeEach(() => jest.clearAllMocks());
 
-jest.mock('expo-auth-session', () => ({
-    makeRedirectUri: jest.fn(() => 'exp://localhost/auth/callback'),
-}));
+  it('authenticates against our backend and saves its tokens', async () => {
+    apiClient.post.mockResolvedValue({ data: { access_token: 'access', refresh_token: 'refresh' } });
+    const session = await new ApiAuthService().signInWithEmail('user@example.com', 'secret');
+    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/auth/login', { email: 'user@example.com', password: 'secret' });
+    expect(session.userId).toBe('account-id');
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('@auth_access_token', 'access');
+  });
 
-jest.mock('expo-auth-session/build/QueryParams', () => ({
-    getQueryParams: jest.fn(() => ({ access_token: '123', refresh_token: '456' })),
-}), { virtual: true });
-
-// Mock Supabase
-jest.mock('../utils/supabase', () => ({
-    supabase: {
-        auth: {
-            signInWithOAuth: jest.fn(() => Promise.resolve({ data: { url: 'https://google.com/auth' }, error: null })),
-            setSession: jest.fn(() => Promise.resolve({ error: null })),
-            getSession: jest.fn(() => Promise.resolve({ data: { session: null } })),
-            onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
-            signOut: jest.fn(),
-        },
-    },
-}));
-
-describe('Google Authentication', () => {
-    it.skip('triggers signInWithGoogle when button is pressed', async () => {
-        const { getByText } = render(
-            <AuthProvider>
-                <LoginScreen />
-            </AuthProvider>
-        );
-
-        const googleButton = getByText('Continue with Google');
-        expect(googleButton).toBeTruthy();
-
-        fireEvent.press(googleButton);
-
-        await waitFor(() => {
-            expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith({
-                provider: 'google',
-                options: {
-                    redirectTo: 'exp://localhost/auth/callback',
-                    skipBrowserRedirect: true,
-                },
-            });
-        });
-    });
+  it('clears only session credentials on logout', async () => {
+    AsyncStorage.getItem.mockResolvedValue('refresh');
+    apiClient.post.mockResolvedValue({});
+    await new ApiAuthService().signOut();
+    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/auth/logout', { refresh_token: 'refresh' });
+    expect(AsyncStorage.removeItem).toHaveBeenCalledWith('@auth_access_token');
+    expect(AsyncStorage.removeItem).toHaveBeenCalledWith('@auth_refresh_token');
+    expect(AsyncStorage.clear).not.toHaveBeenCalled();
+  });
 });

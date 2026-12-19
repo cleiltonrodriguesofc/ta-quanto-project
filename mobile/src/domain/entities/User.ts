@@ -1,8 +1,12 @@
+import { Price } from './Price';
+
 export interface UserStats {
   pricesShared: number;
   totalSavings: number;
   streakDays: number;
   rank: number;
+  productsContributed?: number;
+  supermarketsContributed?: number;
 }
 
 export interface UserSettings {
@@ -24,6 +28,8 @@ export type AvatarPreset = typeof AVATAR_PRESETS[number];
 export interface User {
   id: string;
   displayName: string;
+  email?: string;
+  recentActivity?: Price[];
   /** Either an AvatarPreset string, a remote URL, or a local file URI */
   avatarId: string;
   joinedDate: string;

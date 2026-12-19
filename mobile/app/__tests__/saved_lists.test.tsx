@@ -175,7 +175,7 @@ describe('ShopScreen - Saved Lists Management', () => {
 
     it('Scenario 2: Rename a List', async () => {
         mockBasketService.fetchUserBaskets.mockResolvedValue(savedListsMock);
-        mockBasketService.renameBasketInSupabase.mockResolvedValue({ success: true });
+        mockBasketService.renameSavedBasket.mockResolvedValue({ success: true });
 
         const { getByTestId, findByText, findByTestId } = await render(<ShopScreen />);
 
@@ -196,7 +196,7 @@ describe('ShopScreen - Saved Lists Management', () => {
         await fireEvent.press(await findByTestId('btn-confirm-rename-list'));
 
         await waitFor(() => {
-            expect(mockBasketService.renameBasketInSupabase).toHaveBeenCalledWith(
+            expect(mockBasketService.renameSavedBasket).toHaveBeenCalledWith(
                 'test-user-id',
                 'list-1',
                 'Monthly Shopping Updated'
@@ -208,7 +208,7 @@ describe('ShopScreen - Saved Lists Management', () => {
 
     it('Scenario 3: Delete a List', async () => {
         mockBasketService.fetchUserBaskets.mockResolvedValue(savedListsMock);
-        mockBasketService.deleteBasketFromSupabase.mockResolvedValue({ success: true });
+        mockBasketService.deleteSavedBasket.mockResolvedValue({ success: true });
 
         // Mock Alert to auto-confirm
         (Alert.alert as jest.Mock).mockImplementation((title, message, buttons) => {
@@ -228,7 +228,7 @@ describe('ShopScreen - Saved Lists Management', () => {
         await fireEvent.press(deleteBtn);
 
         await waitFor(() => {
-            expect(mockBasketService.deleteBasketFromSupabase).toHaveBeenCalledWith('test-user-id', 'list-1');
+            expect(mockBasketService.deleteSavedBasket).toHaveBeenCalledWith('test-user-id', 'list-1');
             expect(console.log).toHaveBeenCalledWith('[Shop] List deleted:', 'list-1');
             expect(mockBasketService.fetchUserBaskets).toHaveBeenCalledTimes(2);
         });

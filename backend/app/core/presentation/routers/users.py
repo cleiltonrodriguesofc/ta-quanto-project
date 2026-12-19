@@ -1,15 +1,27 @@
-"""
-Users router — perfil do usuário autenticado.
-"""
+"""Authenticated user profile and lightweight community contribution summary."""
+from datetime import datetime, timedelta
 from typing import Optional
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.database.models import UserModel
+from app.core.infrastructure.database.models import PriceModel, UserModel
 from app.core.infrastructure.auth.dependencies import get_current_user
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
+AVATAR_PRESETS = {f"avatar{i}" for i in range(1, 7)}
+
+
+class ContributionOut(BaseModel):
+    id: str
+    product_name: str
+    barcode: Optional[str]
+    price: float
+    supermarket: str
+    created_at: datetime
 
 
 class UserProfileOut(BaseModel):
@@ -17,22 +29,48 @@ class UserProfileOut(BaseModel):
     name: str
     email: str
     avatar_url: Optional[str]
+    joined_date: datetime
     level: int
     xp: int
     contributions: int
+    products_contributed: int = 0
+    supermarkets_contributed: int = 0
     saved_amount: float
     streak_days: int
     badge: str
+    badges: list[str] = Field(default_factory=list)
+    recent_contributions: list[ContributionOut] = Field(default_factory=list)
 
 
 class UpdateProfileRequest(BaseModel):
-    name: Optional[str] = None
-    avatar_url: Optional[str] = None
+    name: Optional[str] = Field(default=None, max_length=80)
+    avatar_url: Optional[str] = Field(default=None, max_length=2048)
+    expected_user_id: Optional[str] = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("Name cannot be blank")
+        return value
+
+    @field_validator("avatar_url")
+    @classmethod
+    def validate_avatar(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value not in AVATAR_PRESETS and not value.startswith(("https://", "http://")):
+            raise ValueError("Use a preset or an HTTP(S) avatar URL")
+        return value
 
 
 @router.get("/me", response_model=UserProfileOut)
-async def get_my_profile(current_user: UserModel = Depends(get_current_user)):
-    return _to_out(current_user)
+async def get_my_profile(
+    db: AsyncSession = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
+    return await _to_out(current_user, db)
 
 
 @router.put("/me", response_model=UserProfileOut)
@@ -41,25 +79,59 @@ async def update_my_profile(
     db: AsyncSession = Depends(get_db),
     current_user: UserModel = Depends(get_current_user),
 ):
+    if body.expected_user_id is not None and body.expected_user_id != str(current_user.id):
+        raise HTTPException(status_code=409, detail="Account changed")
     if body.name is not None:
         current_user.name = body.name
     if body.avatar_url is not None:
         current_user.avatar_url = body.avatar_url
     await db.commit()
     await db.refresh(current_user)
-    return _to_out(current_user)
+    return await _to_out(current_user, db)
 
 
-def _to_out(u: UserModel) -> UserProfileOut:
+async def _to_out(u: UserModel, db: AsyncSession) -> UserProfileOut:
+    # Count distinct product/store/day contributions rather than duplicate reports.
+    normalized_store = func.lower(func.trim(PriceModel.supermarket))
+    day = func.date(PriceModel.created_at)
+    unique = (
+        select(PriceModel.barcode.label("barcode"), normalized_store.label("store"), day.label("day"))
+        .where(PriceModel.user_id == u.id)
+        .group_by(PriceModel.barcode, normalized_store, day)
+        .subquery()
+    )
+    totals = (await db.execute(select(
+        func.count(), func.count(func.distinct(unique.c.barcode)), func.count(func.distinct(unique.c.store))
+    ).select_from(unique))).one()
+    contributions, products, supermarkets = map(int, totals)
+    # Distinct calendar days only, no full history download. Use UTC consistently with price timestamps.
+    days = (await db.execute(select(day).where(PriceModel.user_id == u.id).distinct().order_by(day.desc()))).scalars().all()
+    streak = 0
+    cursor = datetime.utcnow().date()
+    day_strings = {str(value) for value in days}
+    if cursor.isoformat() not in day_strings:
+        cursor -= timedelta(days=1)
+    while cursor.isoformat() in day_strings:
+        streak += 1
+        cursor -= timedelta(days=1)
+    recent = (await db.execute(select(PriceModel).where(PriceModel.user_id == u.id)
+        .order_by(desc(PriceModel.created_at), desc(PriceModel.id)).limit(10))).scalars().all()
+    badges = []
+    if contributions >= 1:
+        badges.append("first_share")
+    if contributions >= 10:
+        badges.append("contributor")
+    if supermarkets >= 3:
+        badges.append("explorer")
+    if streak >= 7:
+        badges.append("consistent")
     return UserProfileOut(
-        id=str(u.id),
-        name=u.name,
-        email=u.email,
-        avatar_url=u.avatar_url,
-        level=u.level,
-        xp=u.xp,
-        contributions=u.contributions,
-        saved_amount=u.saved_amount,
-        streak_days=u.streak_days,
-        badge=u.badge,
+        id=str(u.id), name=u.name, email=u.email, avatar_url=u.avatar_url, joined_date=u.created_at,
+        level=u.xp // 50 + 1, xp=u.xp, contributions=contributions,
+        products_contributed=products, supermarkets_contributed=supermarkets,
+        saved_amount=u.saved_amount, streak_days=streak, badge=u.badge, badges=badges,
+        recent_contributions=[ContributionOut(
+            id=str(row.id), product_name=row.product_name, barcode=row.barcode,
+            price=row.price, supermarket=row.supermarket, created_at=row.created_at,
+        ) for row in recent],
     )

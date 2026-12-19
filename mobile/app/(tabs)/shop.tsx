@@ -36,7 +36,7 @@ import { getProductsBySupermarketName } from '@/utils/supermarketService';
 import { SupermarketSelector } from '@/components/SupermarketSelector';
 import { PriceEntry } from '@/types/price';
 import { useAuth } from '@/context/AuthContext';
-import { createBasketInSupabase, fetchUserBaskets, fetchBasketItems, updateBasketInSupabase, deleteBasketFromSupabase, renameBasketInSupabase } from '@/utils/basketService';
+import { createSavedBasket, fetchUserBaskets, fetchBasketItems, updateSavedBasket, deleteSavedBasket, renameSavedBasket } from '@/utils/basketService';
 
 export default function ShopScreen() {
     const router = useRouter();
@@ -154,7 +154,7 @@ export default function ShopScreen() {
         if (!session || !renamingListId || !renamingListName.trim()) return;
 
         try {
-            await renameBasketInSupabase(session.userId, renamingListId, renamingListName);
+            await renameSavedBasket(session.userId, renamingListId, renamingListName);
             setEditListModalVisible(false);
             setRenamingListId(null);
             setRenamingListName('');
@@ -185,7 +185,7 @@ export default function ShopScreen() {
                     onPress: async () => {
                         if (!session) return;
                         try {
-                            await deleteBasketFromSupabase(session.userId, listId);
+                            await deleteSavedBasket(session.userId, listId);
                             console.log('[Shop] List deleted:', listId);
 
                             // If deleting the currently active list, clear the basket
@@ -364,7 +364,7 @@ export default function ShopScreen() {
         setIsSaving(true);
         try {
             if (activeSavedListId) {
-                await updateBasketInSupabase(
+                await updateSavedBasket(
                     session!.userId,
                     activeSavedListId,
                     basket,
@@ -373,7 +373,7 @@ export default function ShopScreen() {
                 Alert.alert(t('success'), t('list_saved'));
             } else {
                 const currSupermarket = selectedSupermarket || 'Unknown';
-                const newBasket = await createBasketInSupabase(
+                const newBasket = await createSavedBasket(
                     session!.userId,
                     listName,
                     currSupermarket,

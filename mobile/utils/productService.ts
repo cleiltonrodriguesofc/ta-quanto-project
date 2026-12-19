@@ -37,7 +37,7 @@ export const addProductToLocalCache = async (product: Product): Promise<void> =>
 };
 
 /**
- * Busca produtos do Supabase (via getCommunityPricesUseCase com fallback local).
+ * Busca produtos do FastAPI (via getCommunityPricesUseCase com fallback local).
  * Agrupa por barcode e expõe o melhor preço e supermercado para cada produto.
  */
 export const getProducts = async (): Promise<Product[]> => {

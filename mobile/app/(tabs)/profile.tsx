@@ -1,704 +1,366 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, TextInput, Image, ActivityIndicator } from 'react-native';
-import { User, Settings, Award, TrendingUp, DollarSign, Share2, LogOut, ChevronRight, Edit2, Shield, Bell, Moon } from 'lucide-react-native';
-import { UserProfile, AVATAR_PRESETS } from '@/types/user';
-import { getUserProfile, saveUserProfile, clearAllData } from '@/utils/storage';
-import { api } from '@/utils/api';
-import { calculateNextLevelProgress } from '@/utils/gamification';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, TextInput,
+  Image, ActivityIndicator, RefreshControl,
+} from 'react-native';
+import { ArrowLeft, Award, Check, ChevronRight, Edit2, Flame, History, List, LogOut, Package, RefreshCw, Shield, Store, Tag, UserRound } from 'lucide-react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as ImagePicker from 'expo-image-picker';
-import { supabase } from '@/utils/supabase';
-import { useRouter } from 'expo-router';
+import { UserProfile, AVATAR_PRESETS } from '@/types/user';
+import { getUserProfileUseCase, saveUserProfileUseCase } from '@/src/application';
+import { asyncStoragePriceRepository } from '@/src/infrastructure/storage';
 import { useAuth } from '@/context/AuthContext';
+import { calculateNextLevelProgress } from '@/utils/gamification';
+import { syncOfflineData } from '@/utils/syncService';
 
-export default function ProfileScreen() {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const { session, isLoading: authLoading } = useAuth();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [displayName, setDisplayName] = useState('');
-  const [selectedAvatar, setSelectedAvatar] = useState<string>(AVATAR_PRESETS[0]);
-  const [levelInfo, setLevelInfo] = useState({ level: 1, progress: 0, totalNeeded: 50, percent: 0 });
-  const [recentActivity, setRecentActivity] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+const COLORS: Record<string, string> = {
+  avatar1: '#3A7DE8', avatar2: '#10B981', avatar3: '#8B5CF6',
+  avatar4: '#F59E0B', avatar5: '#EC4899', avatar6: '#6B7280',
+};
+const isRemoteAvatar = (id: string) => /^https?:\/\//i.test(id);
+const availableAvatar = (id?: string) => id && (COLORS[id] || isRemoteAvatar(id)) ? id : 'avatar1';
+const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('');
 
-
-
-  const loadProfile = useCallback(async () => {
-    const userProfile = await getUserProfile(session?.userId);
-    setProfile(userProfile);
-    if (userProfile) {
-      setDisplayName(userProfile.displayName || '');
-      setSelectedAvatar((userProfile.avatarId as string) || 'avatar1');
-      const points = (userProfile.stats?.pricesShared || 0) * 10;
-      setLevelInfo(calculateNextLevelProgress(points));
-
-      try {
-        const activity = await api.getPricesByUser(userProfile.id);
-        setRecentActivity(activity);
-      } catch (e) {
-        console.log('Failed to load activity', e);
-      }
-    } else {
-      setIsEditing(true);
-    }
-  }, [session?.userId]);
-
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.replace('/auth/login');
-    } else if (session) {
-      loadProfile();
-    }
-  }, [session, authLoading, router, loadProfile]);
-
-  const pickImage = async () => {
-    // No permissions request is necessary for launching the image library
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images',
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.3, // Lower quality for smaller file size (kb instead of mb)
-    });
-
-    if (!result.canceled) {
-      setSelectedAvatar(result.assets[0].uri as string);
-    }
-  };
-
-  const handleSaveProfile = async () => {
-    if (!displayName.trim()) {
-      Alert.alert(t('error'), t('enter_name_placeholder'));
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      let finalAvatarId = selectedAvatar;
-
-      // 1. If avatar is local, upload it
-      if (isCustomAvatar(selectedAvatar) && selectedAvatar.startsWith('file://')) {
-        try {
-          if (profile?.id) {
-            finalAvatarId = await api.uploadAvatar(profile.id, selectedAvatar);
-          }
-        } catch (e) {
-          console.error('Avatar upload failed, using local fallback', e);
-        }
-      }
-
-      const newProfile: UserProfile = {
-        id: session?.userId || profile?.id || Date.now().toString(),
-        displayName: displayName.trim(),
-        avatarId: finalAvatarId as string,
-        joinedDate: profile?.joinedDate || new Date().toISOString(),
-        stats: profile?.stats || { pricesShared: 0, totalSavings: 0, streakDays: 0, rank: 0 },
-        // Initialize settings/gamification if missing
-        level: levelInfo.level,
-        points: (profile?.stats?.pricesShared || 0) * 10,
-        settings: profile?.settings || { notifications: true, darkMode: false },
-      };
-
-      await saveUserProfile(newProfile);
-      setProfile(newProfile);
-      setIsEditing(false);
-
-      // update level info
-      const points = (newProfile.stats?.pricesShared || 0) * 10;
-      setLevelInfo(calculateNextLevelProgress(points));
-
-      Alert.alert(t('success'), t('success'));
-    } catch (error) {
-      console.error('Save profile failed', error);
-      Alert.alert(t('error'), t('error'));
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    Alert.alert(
-      t('logout'),
-      t('logout_confirm'),
-      [
-        { text: t('cancel'), style: 'cancel' },
-        {
-          text: t('logout'),
-          style: 'destructive',
-          onPress: async () => {
-            // 1. Supabase Sign Out
-            try {
-              await supabase.auth.signOut();
-            } catch (e) {
-              console.log('Supabase sign out error', e);
-            }
-
-            // 2. Clear Local Session
-            await clearAllData();
-
-            // 3. Reset local state
-            setProfile(null);
-            setDisplayName('');
-            setRecentActivity([]);
-            setIsEditing(true);
-
-            // 4. Redirect to login
-            router.replace('/auth/login');
-          },
-        },
-      ]
-    );
-  };
-
-  const getAvatarColor = (avatarId: string) => {
-    // If it looks like a URI, return transparent or default
-    if (avatarId.startsWith('file://') || avatarId.startsWith('http')) {
-      return '#E5E7EB';
-    }
-    switch (avatarId) {
-      case 'avatar1': return '#3A7DE8';
-      case 'avatar2': return '#10B981';
-      case 'avatar3': return '#8B5CF6';
-      case 'avatar4': return '#F59E0B';
-      case 'avatar5': return '#EC4899';
-      case 'avatar6': return '#6B7280';
-      default: return '#3A7DE8';
-    }
-  };
-
-  const isCustomAvatar = (avatarId: string) => {
-    return avatarId.startsWith('file://') || avatarId.startsWith('http') || avatarId.startsWith('data:');
-  };
-
-  if (authLoading || !session) {
-    return null;
-  }
-
-  if (isEditing) {
-    return (
-      <View style={styles.container}>
-        <LinearGradient colors={['#3A7DE8', '#2563EB']} style={styles.headerBackground} />
-        <View style={styles.headerContentEdit}>
-          <Text style={styles.headerTitle}>{profile ? t('edit_profile') : t('create_profile')}</Text>
-        </View>
-
-        <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 40 }}>
-          <View style={styles.formCard}>
-            <View style={styles.avatarSelectionContainer}>
-              <TouchableOpacity onPress={pickImage} style={[styles.avatarPreview, { backgroundColor: getAvatarColor(selectedAvatar), overflow: 'hidden' }]}>
-                {isCustomAvatar(selectedAvatar) ? (
-                  <Image source={{ uri: selectedAvatar }} style={{ width: '100%', height: '100%' }} />
-                ) : (
-                  <User size={48} color="#FFFFFF" />
-                )}
-                <View style={{ position: 'absolute', bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', width: '100%', alignItems: 'center', paddingVertical: 2 }}>
-                  <Edit2 size={12} color="white" />
-                </View>
-              </TouchableOpacity>
-              <Text style={styles.label}>{t('choose_avatar')}</Text>
-              <View style={styles.avatarGrid}>
-                {AVATAR_PRESETS.map((avatar) => (
-                  <TouchableOpacity
-                    key={avatar}
-                    style={[
-                      styles.avatarOption,
-                      { backgroundColor: getAvatarColor(avatar) },
-                      selectedAvatar === avatar && styles.avatarSelected
-                    ]}
-                    onPress={() => setSelectedAvatar(avatar as string)}
-                  >
-                    {selectedAvatar === avatar && !isCustomAvatar(selectedAvatar) && <View style={styles.selectedDot} />}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>{t('display_name')}</Text>
-              <TextInput
-                style={styles.input}
-                value={displayName}
-                onChangeText={setDisplayName}
-                placeholder={t('enter_name_placeholder')}
-                placeholderTextColor="#9CA3AF"
-              />
-            </View>
-
-            <TouchableOpacity
-              style={[styles.saveButton, isLoading && styles.saveButtonDisabled]}
-              onPress={handleSaveProfile}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.saveButtonText}>{t('save_profile')}</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </View>
-    );
-  }
-
-
-
+function Avatar({ id, name, size = 88 }: { id: string; name: string; size?: number }) {
   return (
-    <View style={styles.container}>
-      <ScrollView style={styles.scrollView} bounces={false}>
-        {/* Header Section */}
-        <View style={styles.profileHeader}>
-          <LinearGradient colors={['#3A7DE8', '#1E40AF']} style={styles.headerGradient}>
-            <View style={styles.headerTopRow}>
-              <TouchableOpacity style={styles.iconButton} onPress={handleLogout}>
-                <Settings size={22} color="rgba(255,255,255,0.8)" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.profileMainInfo}>
-              <View style={styles.avatarWrapper}>
-                <View style={[styles.avatarLarge, { backgroundColor: getAvatarColor(profile?.avatarId || 'avatar1'), overflow: 'hidden' }]}>
-                  {profile?.avatarId && isCustomAvatar(profile.avatarId) ? (
-                    <Image source={{ uri: profile.avatarId }} style={{ width: '100%', height: '100%' }} />
-                  ) : (
-                    <User size={64} color="#FFFFFF" />
-                  )}
-                </View>
-                <TouchableOpacity style={styles.editBadge} onPress={() => setIsEditing(true)}>
-                  <Edit2 size={14} color="#3A7DE8" />
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.userName}>{profile?.displayName}</Text>
-              <Text style={styles.userJoined}>{t('member_since')} {new Date(profile?.joinedDate || '').getFullYear()}</Text>
-
-              {/* Level Progress */}
-              <View style={styles.levelContainer}>
-                <View style={styles.levelBadge}>
-                  <Text style={styles.levelText}>{t('level')} {levelInfo.level}</Text>
-                </View>
-                <View style={styles.progressBarContainer}>
-                  <View style={[styles.progressBarFill, { width: `${Math.min(levelInfo.percent * 100, 100)}%` }]} />
-                </View>
-                <Text style={styles.pointsText}>{levelInfo.progress} / {levelInfo.totalNeeded} {t('points_unit')}</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </View>
-
-        {/* Stats Grid */}
-        <View style={styles.statsGrid}>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: '#EFF6FF' }]}>
-              <Share2 size={20} color="#3A7DE8" />
-            </View>
-            <Text style={styles.statValue}>{profile?.stats.pricesShared || 0}</Text>
-            <Text style={styles.statLabel}>{t('shared')}</Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: '#ECFDF5' }]}>
-              <DollarSign size={20} color="#10B981" />
-            </View>
-            <Text style={styles.statValue}>R${(profile?.stats.totalSavings || 0).toFixed(0)}</Text>
-            <Text style={styles.statLabel}>{t('saved')}</Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: '#FAF5FF' }]}>
-              <TrendingUp size={20} color="#8B5CF6" />
-            </View>
-            <Text style={styles.statValue}>#{profile?.stats.rank || '-'}</Text>
-            <Text style={styles.statLabel}>{t('rank')}</Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: '#FFF7ED' }]}>
-              <Award size={20} color="#F59E0B" />
-            </View>
-            <Text style={styles.statValue}>{profile?.stats.streakDays || 0}</Text>
-            <Text style={styles.statLabel}>{t('streak')}</Text>
-          </View>
-        </View>
-
-        {/* Recent Activity - Hidden */}
-        {/* 
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>{t('recent_activity')}</Text>
-          {recentActivity.length > 0 ? (
-            recentActivity.map((item) => (
-              <View key={item.id} style={styles.activityCard}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <Text style={{ fontWeight: 'bold', color: '#1F2937' }}>{item.productName || 'Product'}</Text>
-                  <Text style={{ fontWeight: 'bold', color: '#10B981' }}>R$ {item.price.toFixed(2)}</Text>
-                </View>
-                <Text style={{ fontSize: 12, color: '#6B7280' }}>{item.supermarket} • {new Date(item.timestamp).toLocaleDateString()}</Text>
-              </View>
-            ))
-          ) : (
-            <View style={styles.activityCard}>
-              <Text style={{ color: '#6B7280', textAlign: 'center', padding: 20 }}>
-                {t('no_activity')}
-              </Text>
-            </View>
-          )}
-        </View> 
-        */}
-
-        {/* Menu Options */}
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>{t('settings')}</Text>
-          <View style={styles.menuContainer}>
-            <TouchableOpacity style={styles.menuRow}>
-              <View style={styles.menuIconBox}><Bell size={20} color="#6B7280" /></View>
-              <Text style={styles.menuText}>{t('notifications')}</Text>
-              <ChevronRight size={20} color="#D1D5DB" />
-            </TouchableOpacity>
-            <View style={styles.menuDivider} />
-            <TouchableOpacity style={styles.menuRow}>
-              <View style={styles.menuIconBox}><Moon size={20} color="#6B7280" /></View>
-              <Text style={styles.menuText}>{t('dark_mode')}</Text>
-              <ChevronRight size={20} color="#D1D5DB" />
-            </TouchableOpacity>
-            <View style={styles.menuDivider} />
-            <TouchableOpacity style={styles.menuRow}>
-              <View style={styles.menuIconBox}><Shield size={20} color="#6B7280" /></View>
-              <Text style={styles.menuText}>{t('privacy')}</Text>
-              <ChevronRight size={20} color="#D1D5DB" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.sectionContainer}>
-          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-            <LogOut size={20} color="#EF4444" />
-            <Text style={styles.logoutText}>{t('logout')}</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.footerText}>TaQuanto v1.0.0 (Build 100)</Text>
-        <View style={{ height: 40 }} />
-      </ScrollView>
+    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: COLORS[id] || '#DBEAFE' }]}>
+      {isRemoteAvatar(id) ? <Image source={{ uri: id }} style={styles.avatarImage} /> : initials(name) ?
+        <Text style={[styles.avatarInitials, { fontSize: size * 0.33 }]}>{initials(name)}</Text> :
+        <UserRound size={size * 0.5} color="#FFFFFF" />}
     </View>
   );
 }
 
+export default function ProfileScreen() {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const { session, isLoading: authLoading, signOut } = useAuth();
+  const userId = session?.userId;
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [source, setSource] = useState<'server' | 'cache' | 'unavailable'>('unavailable');
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState<number | null>(null);
+  const [legacyPending, setLegacyPending] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'sync' | 'logout' | null>(null);
+  const operation = useRef(false);
+  const requestId = useRef(0);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [avatar, setAvatar] = useState('avatar1');
+  const [showActivity, setShowActivity] = useState(true);
+  const current = profile?.id === userId ? profile : null;
+
+  const loadProfile = useCallback(async () => {
+    if (!userId || operation.current) return;
+    const request = ++requestId.current;
+    setLoading(true);
+    try {
+      const [result, queued] = await Promise.all([
+        getUserProfileUseCase.executeWithStatus(userId),
+        asyncStoragePriceRepository.getPending().catch(() => null),
+      ]);
+      if (request !== requestId.current) return;
+      setProfile(result.user);
+      setSource(result.source);
+      setPending(queued ? queued.filter(item => item.userId === userId).length : null);
+      setLegacyPending(!!queued?.some(item => !item.userId));
+    } catch (error) {
+      if (request === requestId.current) setSource('unavailable');
+      console.warn('[Profile] Loading failed:', error);
+    } finally {
+      if (request === requestId.current) setLoading(false);
+    }
+  }, [userId]);
+
+  useFocusEffect(useCallback(() => {
+    setEditing(false);
+    void loadProfile();
+    return () => { requestId.current += 1; };
+  }, [loadProfile]));
+
+  useEffect(() => {
+    if (!authLoading && !userId) router.replace('/auth/login');
+  }, [authLoading, userId, router]);
+
+  const startEdit = () => {
+    if (!current || busy || loading) return;
+    setName(current.displayName);
+    setAvatar(availableAvatar(current.avatarId));
+    setEditing(true);
+  };
+
+  const saveProfile = async () => {
+    if (operation.current || !current || !userId || current.id !== userId) return;
+    const displayName = name.trim();
+    if (!displayName || displayName.length > 80) {
+      Alert.alert(t('error'), t('profile_name_invalid'));
+      return;
+    }
+    operation.current = true;
+    setBusy('save');
+    try {
+      const updated = { ...current, displayName, avatarId: avatar };
+      await saveUserProfileUseCase.execute(updated);
+      setProfile(updated);
+      setSource('server');
+      setEditing(false);
+      Alert.alert(t('success'), t('profile_saved'));
+    } catch (error) {
+      console.warn('[Profile] Save failed:', error);
+      Alert.alert(t('error'), t('profile_save_failed'));
+    } finally {
+      operation.current = false;
+      setBusy(null);
+    }
+  };
+
+  const sync = async () => {
+    if (operation.current || loading || !userId) return;
+    operation.current = true;
+    setBusy('sync');
+    try {
+      const result = await syncOfflineData();
+      Alert.alert(t(result.errors.length ? 'error' : 'success'),
+        t(result.errors.length ? 'profile_sync_failed' : 'profile_sync_complete'));
+    } catch {
+      Alert.alert(t('error'), t('profile_sync_failed'));
+    } finally {
+      operation.current = false;
+      setBusy(null);
+      void loadProfile();
+    }
+  };
+
+  const logout = () => Alert.alert(t('logout'), t('profile_logout_confirm'), [
+    { text: t('cancel'), style: 'cancel' },
+    {
+      text: t('logout'), style: 'destructive',
+      onPress: () => { void (async () => {
+        if (operation.current) return;
+        operation.current = true;
+        requestId.current += 1;
+        setBusy('logout');
+        try {
+          await signOut();
+          setProfile(null);
+          router.replace('/auth/login');
+        } catch {
+          Alert.alert(t('error'), t('profile_logout_failed'));
+        } finally {
+          operation.current = false;
+          setBusy(null);
+        }
+      })(); },
+    },
+  ]);
+
+  const locale = i18n?.language?.startsWith('en') ? 'en-US' : 'pt-BR';
+  const dateLabel = (value?: string) => {
+    const date = value ? new Date(value) : null;
+    return date && Number.isFinite(date.getTime()) ? date.toLocaleDateString(locale) : '—';
+  };
+  const money = (value: number) => value.toLocaleString(locale, { style: 'currency', currency: 'BRL' });
+
+  if (authLoading || !userId || (loading && !current)) {
+    return <View style={styles.center} accessibilityLiveRegion="polite"><ActivityIndicator color="#3A7DE8" size="large" /><Text style={styles.muted}>{t('profile_loading')}</Text></View>;
+  }
+
+  if (!current) {
+    return <View style={styles.center}>
+      <UserRound size={48} color="#94A3B8" />
+      <Text style={styles.sectionTitle}>{t('profile_unavailable')}</Text>
+      <Text style={styles.muted}>{t('profile_unavailable_hint')}</Text>
+      <TouchableOpacity style={styles.primary} onPress={() => { void loadProfile(); }} accessibilityRole="button"><Text style={styles.primaryText}>{t('retry_lookup')}</Text></TouchableOpacity>
+      <TouchableOpacity onPress={logout} disabled={!!busy} accessibilityRole="button"><Text style={styles.danger}>{busy === 'logout' ? t('profile_signing_out') : t('logout')}</Text></TouchableOpacity>
+    </View>;
+  }
+
+  const progress = calculateNextLevelProgress(current.points || 0);
+  const stats = current.stats;
+  const badges = current.badges || [];
+  const allBadges = [
+    { key: 'first_share', label: 'profile_badge_first', icon: Tag },
+    { key: 'contributor', label: 'profile_badge_contributor', icon: Award },
+    { key: 'explorer', label: 'profile_badge_explorer', icon: Store },
+    { key: 'consistent', label: 'profile_badge_consistent', icon: Flame },
+  ];
+
+  if (editing) {
+    return <View style={styles.container}>
+      <View style={styles.editHeader}>
+        <TouchableOpacity onPress={() => setEditing(false)} disabled={!!busy} accessibilityLabel={t('cancel')} accessibilityRole="button"><ArrowLeft size={24} color="#FFFFFF" /></TouchableOpacity>
+        <Text style={styles.editTitle}>{t('edit_profile')}</Text>
+        <View style={{ width: 24 }} />
+      </View>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <View style={styles.card}>
+          <View style={styles.avatarEdit}><Avatar id={avatar} name={name} /></View>
+          <Text style={styles.label}>{t('choose_avatar')}</Text>
+          <View style={styles.avatarOptions}>
+            {AVATAR_PRESETS.map(id => <TouchableOpacity key={id} accessibilityRole="radio" accessibilityState={{ selected: avatar === id }} accessibilityLabel={t('profile_avatar_option', { number: id.slice(-1) })} disabled={!!busy} onPress={() => setAvatar(id)} style={[styles.avatarOption, { backgroundColor: COLORS[id] }, avatar === id && styles.avatarSelected]}>
+              {avatar === id ? <Check size={22} color="#FFFFFF" /> : <UserRound size={20} color="#FFFFFF" />}
+            </TouchableOpacity>)}
+          </View>
+          <Text style={styles.label}>{t('display_name')}</Text>
+          <TextInput style={styles.input} value={name} onChangeText={setName} editable={!busy} maxLength={80} placeholder={t('enter_name_placeholder')} />
+          <Text style={styles.label}>{t('profile_email')}</Text>
+          <Text style={styles.readOnly}>{current.email || session.email || '—'}</Text>
+          <TouchableOpacity style={[styles.primary, busy && styles.disabled]} disabled={!!busy} onPress={() => { void saveProfile(); }} accessibilityRole="button">
+            {busy === 'save' && <ActivityIndicator color="#FFFFFF" />}
+            <Text style={styles.primaryText}>{t(busy === 'save' ? 'profile_saving' : 'save_profile')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.secondary} disabled={!!busy} onPress={() => setEditing(false)} accessibilityRole="button"><Text style={styles.link}>{t('cancel')}</Text></TouchableOpacity>
+        </View>
+      </ScrollView>
+    </View>;
+  }
+
+  const metrics = [
+    { label: 'profile_prices', value: stats?.pricesShared, icon: Tag, color: '#2563EB', bg: '#EFF6FF' },
+    { label: 'profile_products', value: stats?.productsContributed, icon: Package, color: '#059669', bg: '#ECFDF5' },
+    { label: 'profile_stores', value: stats?.supermarketsContributed, icon: Store, color: '#7C3AED', bg: '#F5F3FF' },
+    { label: 'profile_streak', value: stats?.streakDays, icon: Flame, color: '#D97706', bg: '#FFFBEB' },
+  ];
+
+  return <View style={styles.container}>
+    <ScrollView refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { void loadProfile(); }} colors={['#3A7DE8']} />} contentContainerStyle={{ paddingBottom: 120 }}>
+      <LinearGradient colors={['#3A7DE8', '#1E40AF']} style={styles.header}>
+        <View style={styles.headerTop}>
+          <Text style={styles.headerTitle}>{t('profile')}</Text>
+          <TouchableOpacity style={styles.headerButton} onPress={startEdit} disabled={!!busy || loading} accessibilityLabel={t('edit_profile')} accessibilityRole="button"><Edit2 size={20} color="#FFFFFF" /></TouchableOpacity>
+        </View>
+        <View style={styles.identity}>
+          <Avatar id={availableAvatar(current.avatarId)} name={current.displayName || ''} />
+          <Text style={styles.userName}>{current.displayName || t('profile')}</Text>
+          <Text style={styles.userEmail}>{current.email || session.email || ''}</Text>
+          <Text style={styles.member}>{t('member_since')} {dateLabel(current.joinedDate)}</Text>
+        </View>
+        <View style={styles.levelCard}>
+          <View style={styles.spaceRow}><Text style={styles.levelTitle}>{t('level')} {progress.level}</Text><Text style={styles.levelTitle}>{current.points || 0} XP</Text></View>
+          <View style={styles.track}><View style={[styles.fill, { width: `${Math.max(0, Math.min(progress.percent, 1)) * 100}%` }]} /></View>
+          <Text style={styles.member}>{t('profile_xp_to_next', { xp: progress.totalNeeded - progress.progress })}</Text>
+        </View>
+      </LinearGradient>
+      <View style={styles.body}>
+        {loading && <View style={styles.status} accessibilityLiveRegion="polite"><ActivityIndicator color="#2563EB" /><Text style={styles.statusText}>{t('profile_loading')}</Text></View>}
+        {source !== 'server' && <View style={styles.warning}><Text style={styles.statusText}>{t('profile_cached')}</Text><TouchableOpacity disabled={loading || !!busy} onPress={() => { void loadProfile(); }}><Text style={styles.link}>{t('retry_lookup')}</Text></TouchableOpacity></View>}
+        <Text style={styles.sectionTitle}>{t('my_contributions')}</Text>
+        <View style={styles.metrics}>
+          {metrics.map(({ label, value, icon: Icon, color, bg }) => <View key={label} style={styles.metric}>
+            <View style={[styles.metricIcon, { backgroundColor: bg }]}><Icon size={21} color={color} /></View>
+            <Text style={styles.metricValue}>{value ?? '—'}</Text><Text style={styles.metricLabel}>{t(label)}</Text>
+          </View>)}
+        </View>
+        {pending !== null && pending > 0 && <View style={styles.card}>
+          <Text style={styles.label}>{t('profile_pending_count', { count: pending })}</Text>
+          <TouchableOpacity style={styles.primary} onPress={() => { void sync(); }} disabled={!!busy || loading} accessibilityRole="button">
+            {busy === 'sync' ? <ActivityIndicator color="#FFFFFF" /> : <RefreshCw size={18} color="#FFFFFF" />}
+            <Text style={styles.primaryText}>{t(busy === 'sync' ? 'profile_syncing' : 'profile_sync')}</Text>
+          </TouchableOpacity>
+        </View>}
+        {legacyPending && <View style={styles.warning}><Text style={styles.statusText}>{t('profile_legacy_pending')}</Text></View>}
+
+        <Text style={styles.sectionTitle}>{t('profile_achievements')}</Text>
+        <View style={styles.card}>
+          <View style={styles.badges}>
+            {allBadges.map(({ key, label, icon: Icon }) => {
+              const earned = badges.includes(key);
+              return <View key={key} style={styles.badgeItem} accessibilityLabel={t(label) + ' · ' + t(earned ? 'profile_earned' : 'profile_locked')}>
+                <View style={[styles.badgeIcon, { backgroundColor: earned ? '#FEF3C7' : '#F1F5F9' }]}><Icon color={earned ? '#D97706' : '#94A3B8'} size={24} /></View>
+                <Text style={styles.badgeLabel}>{t(label)}</Text>
+                <Text style={styles.badgeStatus}>{t(earned ? 'profile_earned' : 'profile_locked')}</Text>
+              </View>;
+            })}
+          </View>
+        </View>
+        <TouchableOpacity style={styles.spaceRow} onPress={() => setShowActivity(value => !value)} accessibilityRole="button" accessibilityState={{ expanded: showActivity }}>
+          <View style={styles.inline}><History size={20} color="#2563EB" /><Text style={styles.sectionTitle}>{t('recent_activity')}</Text></View>
+          <Text style={styles.link}>{t(showActivity ? 'profile_hide' : 'profile_show')}</Text>
+        </TouchableOpacity>
+        {showActivity && <View style={styles.card}>
+          {current.recentActivity === undefined ? <Text style={styles.muted}>{t('profile_activity_unavailable')}</Text> :
+            current.recentActivity.length === 0 ? <Text style={styles.muted}>{t('no_contributions')}</Text> :
+              current.recentActivity.map((item, index) => <View key={item.id} style={[styles.activity, index > 0 && styles.divider]}>
+                <View style={styles.activityIcon}><Tag size={19} color="#2563EB" /></View>
+                <View style={styles.activityInfo}><Text numberOfLines={2} style={styles.activityName}>{item.productName}</Text><Text style={styles.metricLabel}>{item.supermarket} · {dateLabel(item.timestamp)}</Text></View>
+                <Text style={styles.price}>{money(item.price)}</Text>
+              </View>)}
+        </View>}
+
+        <Text style={styles.sectionTitle}>{t('profile_account')}</Text>
+        <View style={styles.card}>
+          <TouchableOpacity style={styles.menu} onPress={() => router.push('/(tabs)/shop')} accessibilityRole="button"><List size={21} color="#475569" /><Text style={styles.menuText}>{t('profile_shopping_lists')}</Text><ChevronRight size={20} color="#94A3B8" /></TouchableOpacity>
+          <TouchableOpacity style={[styles.menu, styles.divider]} onPress={startEdit} disabled={!!busy || loading} accessibilityRole="button"><Edit2 size={21} color="#475569" /><Text style={styles.menuText}>{t('edit_profile')}</Text><ChevronRight size={20} color="#94A3B8" /></TouchableOpacity>
+          <TouchableOpacity style={[styles.menu, styles.divider]} onPress={() => Alert.alert(t('privacy'), t('profile_privacy_info'))} accessibilityRole="button"><Shield size={21} color="#475569" /><Text style={styles.menuText}>{t('privacy')}</Text><ChevronRight size={20} color="#94A3B8" /></TouchableOpacity>
+          <TouchableOpacity style={[styles.menu, styles.divider]} onPress={logout} disabled={!!busy} accessibilityRole="button">
+            {busy === 'logout' ? <ActivityIndicator color="#DC2626" /> : <LogOut size={21} color="#DC2626" />}
+            <Text style={styles.danger}>{t(busy === 'logout' ? 'profile_signing_out' : 'logout')}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </ScrollView>
+  </View>;
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F3F4F6',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  // Header
-  profileHeader: {
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-    overflow: 'hidden',
-    backgroundColor: '#3A7DE8',
-    elevation: 5,
-    shadowColor: '#3A7DE8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-  },
-  headerGradient: {
-    paddingTop: 60,
-    paddingBottom: 30,
-    paddingHorizontal: 20,
-  },
-  headerTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginBottom: 10,
-  },
-  iconButton: {
-    padding: 8,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 20,
-  },
-  profileMainInfo: {
-    alignItems: 'center',
-  },
-  avatarWrapper: {
-    position: 'relative',
-    marginBottom: 16,
-  },
-  avatarLarge: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 4,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  editBadge: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    width: 30,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 2,
-  },
-  userName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  userJoined: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: 20,
-  },
-  levelContainer: {
-    width: '100%',
-    backgroundColor: 'rgba(0,0,0,0.1)',
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  levelBadge: {
-    backgroundColor: '#F59E0B',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    marginRight: 12,
-  },
-  levelText: {
-    color: '#FFF',
-    fontWeight: 'bold',
-    fontSize: 12,
-  },
-  progressBarContainer: {
-    flex: 1,
-    height: 8,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 4,
-    marginRight: 12,
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: '#4ADE80',
-    borderRadius: 4,
-  },
-  pointsText: {
-    color: '#FFF',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-
-  // Stats Grid
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    padding: 20,
-    gap: 12,
-    justifyContent: 'space-between',
-    marginTop: -20, // Overlap header
-  },
-  statCard: {
-    backgroundColor: '#FFFFFF',
-    width: '48%', // Approx 2 columns
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  statIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  statValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-
-  // Settings
-  sectionContainer: {
-    paddingHorizontal: 20,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 12,
-    marginLeft: 4,
-  },
-  menuContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    justifyContent: 'space-between',
-  },
-  menuIconBox: {
-    width: 32,
-    alignItems: 'center',
-  },
-  menuText: {
-    fontSize: 16,
-    color: '#374151',
-    flex: 1,
-    marginLeft: 8,
-  },
-  menuDivider: {
-    height: 1,
-    backgroundColor: '#F3F4F6',
-    marginLeft: 56,
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FEF2F2',
-    padding: 16,
-    borderRadius: 16,
-    gap: 8,
-  },
-  logoutText: {
-    color: '#EF4444',
-    fontWeight: '600',
-    fontSize: 16,
-  },
-  footerText: {
-    textAlign: 'center',
-    color: '#9CA3AF',
-    fontSize: 12,
-    marginTop: 12,
-  },
-
-  // Edit Mode Styles
-  headerBackground: {
-    height: 120,
-    width: '100%',
-    position: 'absolute',
-    top: 0,
-  },
-  headerContentEdit: {
-    marginTop: 60,
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
-  formCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  avatarSelectionContainer: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  avatarPreview: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-    elevation: 2,
-  },
-  avatarGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
-    justifyContent: 'center',
-  },
-  avatarOption: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarSelected: {
-    borderWidth: 3,
-    borderColor: '#374151',
-    transform: [{ scale: 1.1 }],
-  },
-  selectedDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#FFF',
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#6B7280',
-    marginBottom: 12,
-  },
-  inputContainer: {
-    marginBottom: 24,
-  },
-  input: {
-    borderBottomWidth: 2,
-    borderBottomColor: '#E5E7EB',
-    paddingVertical: 12,
-    fontSize: 18,
-    color: '#1F2937',
-  },
-  saveButton: {
-    backgroundColor: '#3A7DE8',
-    borderRadius: 16,
-    paddingVertical: 16,
-    alignItems: 'center',
-    shadowColor: '#3A7DE8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  saveButtonDisabled: {
-    backgroundColor: '#93C5FD',
-  },
-  saveButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  activityCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-  },
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 24, backgroundColor: '#F8FAFC' },
+  header: { paddingTop: 54, paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerTitle: { fontSize: 23, fontWeight: '700', color: '#FFFFFF' },
+  headerButton: { padding: 11, borderRadius: 12, backgroundColor: '#FFFFFF25' },
+  identity: { alignItems: 'center', gap: 6, paddingVertical: 12 },
+  avatar: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 2, borderColor: '#FFFFFF75' },
+  avatarImage: { width: '100%', height: '100%' },
+  avatarInitials: { color: '#FFFFFF', fontWeight: '700' },
+  userName: { color: '#FFFFFF', fontSize: 22, fontWeight: '700', textAlign: 'center', marginTop: 4 },
+  userEmail: { color: '#DBEAFE', fontSize: 14, textAlign: 'center' },
+  member: { color: '#DBEAFE', fontSize: 12 },
+  levelCard: { padding: 14, gap: 10, borderRadius: 14, backgroundColor: '#FFFFFF20', marginTop: 8 },
+  spaceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  levelTitle: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
+  track: { height: 8, backgroundColor: '#FFFFFF40', borderRadius: 8, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 8, backgroundColor: '#FCD34D' },
+  body: { padding: 16, gap: 14 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#172B4D' },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  metric: { flexBasis: '47%', flexGrow: 1, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 14, padding: 14, gap: 5 },
+  metricIcon: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  metricValue: { color: '#0F172A', fontWeight: '700', fontSize: 26 },
+  metricLabel: { fontSize: 12, color: '#64748B' },
+  card: { backgroundColor: '#FFFFFF', padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0', gap: 6 },
+  status: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8, borderRadius: 12, backgroundColor: '#EFF6FF' },
+  warning: { padding: 12, gap: 8, borderRadius: 12, backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderWidth: 1 },
+  statusText: { color: '#475569', fontSize: 13, flexShrink: 1 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  badgeItem: { alignItems: 'center', flexBasis: '47%', flexGrow: 1, gap: 4, paddingVertical: 8 },
+  badgeIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  badgeLabel: { fontSize: 13, fontWeight: '600', color: '#334155', textAlign: 'center' },
+  badgeStatus: { color: '#64748B', fontSize: 11 },
+  activity: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  activityIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFF6FF' },
+  activityInfo: { flex: 1, gap: 3 },
+  activityName: { color: '#172B4D', fontSize: 14, fontWeight: '600' },
+  price: { fontSize: 14, fontWeight: '700', color: '#059669' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E2E8F0' },
+  menu: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 49, paddingVertical: 9 },
+  menuText: { fontSize: 15, color: '#334155', fontWeight: '500', flex: 1 },
+  danger: { fontSize: 15, color: '#DC2626', fontWeight: '600' },
+  muted: { color: '#64748B', fontSize: 14, textAlign: 'center' },
+  link: { color: '#2563EB', fontWeight: '600', fontSize: 13 },
+  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 48, padding: 12, backgroundColor: '#3A7DE8', borderRadius: 10 },
+  primaryText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  disabled: { opacity: 0.65 },
+  secondary: { alignItems: 'center', padding: 12 },
+  editHeader: { paddingTop: 54, paddingHorizontal: 20, paddingBottom: 18, backgroundColor: '#3A7DE8', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  editTitle: { flex: 1, textAlign: 'center', color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  avatarEdit: { alignItems: 'center', padding: 14 },
+  avatarOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center', marginBottom: 12 },
+  avatarOption: { width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' },
+  avatarSelected: { borderWidth: 3, borderColor: '#1E40AF' },
+  label: { fontWeight: '600', fontSize: 14, color: '#334155', marginBottom: 5 },
+  input: { borderWidth: 1, borderColor: '#CBD5E1', padding: 13, color: '#0F172A', borderRadius: 10, marginBottom: 10 },
+  readOnly: { padding: 13, borderRadius: 10, backgroundColor: '#F1F5F9', color: '#475569', marginBottom: 10 },
 });

@@ -3,7 +3,7 @@ import { BasketItem, SavedBasket, SavedBasketItem } from '@/src/domain/entities'
 
 export interface BasketMetadata extends SavedBasket { }
 
-export const createBasketInSupabase = async (
+export const createSavedBasket = async (
   userId: string,
   name: string,
   supermarket: string,
@@ -21,7 +21,7 @@ export const fetchBasketItems = async (basketId: string) => {
   return manageSavedBasketUseCase.getItems(basketId);
 };
 
-export const updateBasketInSupabase = async (
+export const updateSavedBasket = async (
   userId: string,
   basketId: string,
   items: BasketItem[],
@@ -31,7 +31,7 @@ export const updateBasketInSupabase = async (
   return { success: true };
 };
 
-export const renameBasketInSupabase = async (
+export const renameSavedBasket = async (
   userId: string,
   basketId: string,
   newName: string,
@@ -40,7 +40,7 @@ export const renameBasketInSupabase = async (
   return { success: true };
 };
 
-export const deleteBasketFromSupabase = async (userId: string, basketId: string) => {
+export const deleteSavedBasket = async (userId: string, basketId: string) => {
   await manageSavedBasketUseCase.delete(userId, basketId);
   return { success: true };
 };

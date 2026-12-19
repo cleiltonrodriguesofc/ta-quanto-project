@@ -43,8 +43,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setSession(s);
   };
 
-  const signUpWithEmail = async (email: string, password: string) => {
-    const s = await authUseCases.signUpWithEmail(email, password);
+  const signUpWithEmail = async (email: string, password: string, name?: string) => {
+    const s = await authUseCases.signUpWithEmail(email, password, name);
     setSession(s);
   };
 
