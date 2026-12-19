@@ -8,7 +8,8 @@ type AuthContextType = {
   signOut: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (email: string, password: string, name?: string) => Promise<void>;
+  signUpWithEmail: (email: string, password: string, name?: string, acceptedPolicy?: boolean) => Promise<void>;
+  verifyEmail: (email: string, password: string, code: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType>({
@@ -18,6 +19,7 @@ const AuthContext = createContext<AuthContextType>({
   signInWithGoogle: async () => {},
   signInWithEmail: async () => {},
   signUpWithEmail: async () => {},
+  verifyEmail: async () => {},
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -42,13 +44,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setSession(s);
   };
 
-  const signUpWithEmail = async (email: string, password: string, name?: string) => {
-    const s = await authUseCases.signUpWithEmail(email, password, name);
+  const signUpWithEmail = async (email: string, password: string, name?: string, acceptedPolicy?: boolean) => {
+    const s = await authUseCases.signUpWithEmail(email, password, name, acceptedPolicy);
     setSession(s);
   };
 
+  const verifyEmail = async (email: string, password: string, code: string) => {
+    setSession(await authUseCases.verifyEmail(email, password, code));
+  };
+
   const signInWithGoogle = async () => {
-    await authUseCases.signInWithGoogle();
+    setSession(await authUseCases.signInWithGoogle());
   };
 
   const signOut = async () => {
@@ -65,6 +71,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,
+        verifyEmail,
       }}>
       {children}
     </AuthContext.Provider>

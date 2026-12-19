@@ -6,7 +6,7 @@ TáQuanto? helps people make more informed grocery-shopping decisions by turning
 
 **The central idea is collaborative price freshness:** prices change frequently, so other shoppers should be able to confirm or update a previously reported price. The long-term goal is a living, community-maintained price network—not just a product catalog.
 
-> **Project status — MVP preparing for a controlled Android field pilot.** The active implementation lives on [`development`](https://github.com/cleiltonrodriguesofc/ta-quanto-project/tree/development). The backend is hosted on Render; field usability, real-world latency and APK installation still need validation. The separate [pilot stabilization PR #20](https://github.com/cleiltonrodriguesofc/ta-quanto-project/pull/20) has passed its automated checks but is not merged. This document distinguishes deployed development functionality from pending work.
+> **Project status — MVP preparing for a controlled Android field pilot.** The active implementation lives on [`development`](https://github.com/cleiltonrodriguesofc/ta-quanto-project/tree/development). The backend is hosted on Render; field usability, real-world latency and APK installation still need validation. [Pilot stabilization PR #20](https://github.com/cleiltonrodriguesofc/ta-quanto-project/pull/20) is merged into development. Code integration does not establish that the Render deployment or device pilot has been validated.
 
 ## Why TáQuanto?
 
@@ -44,13 +44,13 @@ The app does **not** assume that crowdsourced prices are always correct or curre
 | Confirmation and correction | One report per account, barcode and supermarket per day (UTC−03:00); identical retries are idempotent, changed prices update the existing report | Implemented; prevents repeated contribution rewards for the same daily report |
 | Price comparison | Latest available reports by supermarket; minimum and average on product details | Implemented; observations may be stale |
 | Home indicators | Count of all stored price records and potential savings based on each product's latest price per supermarket | Implemented by the backend |
-| Recent activity | Recent locally available price reports, with duplicate products suppressed | Implemented; global recent-product retrieval is pending in PR #20 |
+| Recent activity | Global recent products, with duplicate products suppressed | Implemented; field validation pending |
 | Community browsing | Search, sorting, contribution filters and timestamps | Implemented; backend integration is evolving |
 | Shopping mode | Supermarket selection, products, basket management, quantities and totals | Implemented |
 | Saved shopping lists | Backend CRUD for saved baskets | Implemented; field validation pending |
-| User accounts and profiles | FastAPI registration, login, refresh, logout, profile and contribution statistics | Implemented; Google and WhatsApp login are planned |
+| User accounts and profiles | FastAPI registration, login, refresh, logout, profile and contribution statistics; automatic sign-in after signup | Implemented; optional Google login and password recovery require external configuration; WhatsApp planned |
 | Local/offline data | AsyncStorage repositories, pending price queue and remote/local fallback paths | Implemented; connectivity recovery needs real-device validation |
-| Product images | External image URLs and optional local photos | No shared upload of user photos on development yet; pending in PR #20 |
+| Product images | External image URLs and compressed shared upload via FastAPI to Supabase Storage | Implemented; live bucket configuration and validation pending |
 | Localization | Brazilian Portuguese interface and BRL price/number formatting; translation resources | Implemented; field review for remaining text is planned |
 | Social feed | Prototype UI with mock posts | Not a live social network |
 
@@ -75,7 +75,7 @@ The FastAPI background catalog importer is deliberately bounded for free-tier in
 | API | Python, FastAPI, Pydantic, Uvicorn |
 | Data access | SQLAlchemy (async), asyncpg, Alembic |
 | Database | PostgreSQL hosted on Supabase |
-| Authentication | Application-managed JWT access and refresh tokens; native secure token storage pending in PR #20 |
+| Authentication | Application-managed JWT access and refresh tokens, native SecureStore, password validation and rate limits |
 | Hosting / packaging | Render (FastAPI), Docker, Expo EAS (Android preview / production profiles) |
 | Packaging OCR | Tesseract with Portuguese language data, Pillow |
 | API communication | Axios and HTTPX |
@@ -241,12 +241,17 @@ Verified on December 19, 2026:
 | --- | ---: | ---: | --- |
 | Development code at `d5f0d53` | 120 passed | 67 passed | [Passed](https://github.com/cleiltonrodriguesofc/ta-quanto-project/actions/runs/50442972650) |
 | Pilot stabilization PR #20 at `315a81f` | 122 passed | 70 passed | [Passed](https://github.com/cleiltonrodriguesofc/ta-quanto-project/actions/runs/50445401464) |
+| Auth pilot PR #21 at `fa66b8a` (before rebase onto development) | 123 passed | 76 passed | [Passed](https://github.com/cleiltonrodriguesofc/ta-quanto-project/actions/runs/50499235848) |
 
 Passing automated tests does not replace APK installation, live storage integration and real-supermarket testing. Some lint and backend warnings remain.
 
-## Android pilot stabilization (pending merge)
+## Account setup for the pilot
 
-[PR #20](https://github.com/cleiltonrodriguesofc/ta-quanto-project/pull/20), branch `fix/preparacao-piloto-apk`, contains tested changes that are **not yet available on development**:
+Registration requires name, email and password, and signs the user in immediately. Keep `AUTH_REQUIRE_EMAIL_VERIFICATION=false`. The Gmail API is reserved for password recovery after configuration; Google user sign-in is optional and disabled until configured. See [account setup](docs/auth-pilot.md). Terms and privacy notice remain preliminary; review before broad distribution.
+
+## Android pilot stabilization
+
+[PR #20](https://github.com/cleiltonrodriguesofc/ta-quanto-project/pull/20), branch `fix/preparacao-piloto-apk`, was integrated into development with the following tested changes:
 
 - Expo SecureStore for native authentication tokens, with legacy token migration and coalesced refresh requests.
 - User photo upload through FastAPI to Supabase Storage; an independent durable photo queue keeps price synchronization responsive.
@@ -254,7 +259,7 @@ Passing automated tests does not replace APK installation, live storage integrat
 - Product image fallbacks, global recent products, paginated current-price listing (40 items per page) and grouped parallel free-provider lookup.
 - Android EAS preview configuration targeting the Render API.
 
-After the PR is integrated, configure the Render backend with:
+Configure the Render backend with:
 
 ```dotenv
 SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -304,8 +309,8 @@ Priorities being investigated or developed include:
 - **Community network:** real contributions, social connections and user interaction around shared prices; the current social feed is mock-based.
 - **Product coverage:** enrichment from multiple metadata sources and a practical approach for products without barcodes.
 - **Shopping decisions:** better basket comparisons, savings estimates and potentially price alerts.
-- **Quality and release readiness:** validate PR #20, real-device APK testing, security and data privacy review, and user research.
-- **Future login methods:** Google and phone/WhatsApp via the project's own backend.
+- **Quality and release readiness:** validate deployment and real-device APK testing, security and data privacy review, and user research.
+- **Future login methods:** validate Google sign-in after configuration; phone/WhatsApp via the project's own backend remains planned.
 - **Receipt import:** investigate NFC-e QR-code ingestion; not implemented.
 
 These items are goals, not promises of current availability.

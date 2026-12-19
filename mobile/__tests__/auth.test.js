@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ApiAuthService } from '../src/infrastructure/api/ApiAuthService';
+import { ApiAuthService, VerificationRequiredError } from '../src/infrastructure/api/ApiAuthService';
 import { apiClient } from '../src/infrastructure/api/apiClient';
 
 jest.mock('../src/infrastructure/api/apiClient', () => ({ apiClient: { post: jest.fn() } }));
@@ -17,6 +17,16 @@ describe('FastAPI authentication', () => {
     expect(session.userId).toBe('account-id');
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith('auth_access_token', 'access');
     expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('does not persist a session before email verification', async () => {
+    apiClient.post.mockResolvedValue({ data: { verification_required: true } });
+    await expect(new ApiAuthService().signUpWithEmail('user@example.com', 'secret123', 'User', true))
+      .rejects.toBeInstanceOf(VerificationRequiredError);
+    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/auth/register', {
+      email: 'user@example.com', password: 'secret123', name: 'User', accepted_policy: true,
+    });
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
   });
 
   it('clears only session credentials on logout', async () => {

@@ -20,7 +20,7 @@ def _now() -> datetime:
 
 def create_access_token(user_id: str) -> str:
     expire = _now() + timedelta(minutes=settings.access_token_expire_minutes)
-    payload = {"sub": user_id, "exp": expire, "type": "access"}
+    payload = {"sub": user_id, "exp": expire, "iat": _now().timestamp(), "type": "access"}
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
+import { VerificationRequiredError } from '@/src/infrastructure/api/ApiAuthService';
 import { useAuth } from '@/context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import { hydrateLocalCache } from '@/utils/syncService';
@@ -10,6 +11,7 @@ export default function LoginScreen() {
     const { signInWithEmail } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
 
 
@@ -22,15 +24,19 @@ export default function LoginScreen() {
 
         try {
             setLoading(true);
-            await signInWithEmail(email, password);
+            await signInWithEmail(email.trim().toLowerCase(), password);
 
             // Start hydration in background (not blocking redirect)
             // This ensures the user lands on the dashboard immediately.
             hydrateLocalCache().catch(err => console.warn('[Login] Sync error:', err));
 
             router.replace('/(tabs)');
-        } catch {
-            Alert.alert('Não foi possível entrar', 'Confira o e-mail, a senha e a conexão e tente novamente.');
+        } catch (error) {
+            if (error instanceof VerificationRequiredError) {
+                router.replace({ pathname: '/auth/recovery', params: { mode: 'verify', email: email.trim().toLowerCase() } });
+            } else {
+                Alert.alert('Não foi possível entrar', error instanceof Error ? error.message : 'Confira os dados e tente novamente.');
+            }
         } finally {
             setLoading(false);
         }
@@ -67,10 +73,18 @@ export default function LoginScreen() {
                         placeholder="Senha"
                         value={password}
                         onChangeText={setPassword}
-                        secureTextEntry
+                        secureTextEntry={!showPassword}
                     />
                 </View>
 
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <TouchableOpacity onPress={() => setShowPassword(value => !value)} accessibilityRole="button">
+                        <Text style={styles.registerLinkText}>{showPassword ? 'Ocultar senha' : 'Mostrar senha'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => router.push({ pathname: '/auth/recovery', params: { mode: 'reset', email: email.trim().toLowerCase() } })} accessibilityRole="link">
+                        <Text style={styles.registerLinkText}>Esqueci minha senha</Text>
+                    </TouchableOpacity>
+                </View>
                 <TouchableOpacity
                     style={[styles.loginButton, loading && styles.disabledButton]}
                     onPress={handleEmailSignIn}
@@ -83,6 +97,11 @@ export default function LoginScreen() {
                     )}
                 </TouchableOpacity>
 
+                {Platform.OS !== 'web' && process.env.EXPO_PUBLIC_GOOGLE_SIGN_IN_ENABLED === 'true' && (
+                    <TouchableOpacity accessibilityRole="button" style={styles.googleButton} onPress={() => router.push('/auth/google')}>
+                        <Text style={styles.googleButtonText}>Entrar com Google</Text>
+                    </TouchableOpacity>
+                )}
                 <View style={styles.registerLink}>
                     <Text style={styles.registerText}>Ainda não tem conta? </Text>
                     <TouchableOpacity onPress={() => router.push('/auth/register')}>
