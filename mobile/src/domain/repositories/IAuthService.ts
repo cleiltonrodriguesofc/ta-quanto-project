@@ -9,7 +9,9 @@ export interface IAuthService {
   signInWithEmail(email: string, password: string): Promise<AuthSession>;
 
   /** Register with email and password. Throws on failure. */
-  signUpWithEmail(email: string, password: string, name?: string): Promise<AuthSession>;
+  signUpWithEmail(email: string, password: string, name?: string, acceptedPolicy?: boolean): Promise<AuthSession>;
+
+  verifyEmail(email: string, password: string, code: string): Promise<AuthSession>;
 
   /** OAuth sign-in via Google */
   signInWithGoogle(): Promise<AuthSession>;

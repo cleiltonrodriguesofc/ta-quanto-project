@@ -7,8 +7,12 @@ export class AuthUseCases {
     return this.authService.signInWithEmail(email, password);
   }
 
-  async signUpWithEmail(email: string, password: string, name?: string): Promise<AuthSession> {
-    return this.authService.signUpWithEmail(email, password, name);
+  async signUpWithEmail(email: string, password: string, name?: string, acceptedPolicy?: boolean): Promise<AuthSession> {
+    return this.authService.signUpWithEmail(email, password, name, acceptedPolicy);
+  }
+
+  async verifyEmail(email: string, password: string, code: string): Promise<AuthSession> {
+    return this.authService.verifyEmail(email, password, code);
   }
 
   async signInWithGoogle(): Promise<AuthSession> {

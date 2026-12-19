@@ -1,0 +1,23 @@
+import React from 'react';
+import { ScrollView, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { useRouter } from 'expo-router';
+
+export default function PolicyScreen() {
+  const router = useRouter();
+  return <ScrollView contentContainerStyle={styles.content}>
+    <TouchableOpacity accessibilityRole="button" onPress={() => router.back()}><Text style={styles.link}>Voltar</Text></TouchableOpacity>
+    <Text style={styles.heading}>Termos de uso — piloto</Text>
+    <Text style={styles.body}>O TáQuanto? permite consultar, comparar e compartilhar preços de supermercados. Os preços são observações feitas pelos participantes, podem mudar, conter erros ou estar desatualizados. Confirme o valor na loja antes da compra.</Text>
+    <Text style={styles.body}>Ao contribuir, informe dados de produtos e preços reais. Não publique informações pessoais de terceiros, imagens indevidas ou dados falsos. Proteja sua senha e não compartilhe códigos de confirmação.</Text>
+    <Text style={styles.heading}>Aviso de privacidade — piloto</Text>
+    <Text style={styles.body}>Usamos seu nome, e-mail, credenciais protegidas, informações de sessão, contribuições, listas e dados de perfil para permitir o acesso à conta e manter as funcionalidades do aplicativo. A consulta de preços não exige criação de conta.</Text>
+    <Text style={styles.body}>Dados compartilhados de produtos, imagens e preços podem ser consultados pela comunidade. Evite incluir dados pessoais em suas contribuições. O aplicativo pode solicitar acesso à câmera e à localização para funções específicas. O backend e o banco de dados utilizam Render e Supabase; o envio de códigos utiliza a Gmail API quando habilitado.</Text>
+    <Text style={styles.body}>Versão do piloto: 19/12/2026. Este aviso é preliminar e deve ser revisado e complementado com os dados do responsável, canais de atendimento, retenção e direitos antes da distribuição pública.</Text>
+  </ScrollView>;
+}
+const styles = StyleSheet.create({
+  content: { padding: 24, paddingTop: 60, paddingBottom: 48, gap: 16, backgroundColor: '#fff' },
+  heading: { color: '#222', fontSize: 23, fontWeight: 'bold' },
+  body: { color: '#333', fontSize: 16, lineHeight: 25 },
+  link: { color: '#3A7DE8', fontWeight: '600', fontSize: 16 },
+});
