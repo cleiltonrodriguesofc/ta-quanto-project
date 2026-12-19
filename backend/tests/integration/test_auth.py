@@ -258,3 +258,24 @@ async def test_pilot_register_does_not_send_email_even_with_provider(client, mon
     assert not sent
     assert (await client.post("/api/v1/auth/forgot-password", json={"email": email})).status_code == 202
     assert sent[0][:2] == (email, "reset")
+
+
+@pytest.mark.asyncio
+async def test_new_refresh_token_is_stored_only_as_digest(client, engine):
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.core.infrastructure.database.models import RefreshTokenModel
+    from app.core.presentation.routers.auth import refresh_digest
+
+    registered = await client.post("/api/v1/auth/register", json={
+        "name": "Digest Test", "email": "refresh-digest-pilot@example.com", "password": "Senha@123",
+    })
+    assert registered.status_code == 201
+    token = registered.json()["refresh_token"]
+    async with async_sessionmaker(engine)() as db:
+        assert (await db.execute(select(RefreshTokenModel).where(RefreshTokenModel.token == token))).scalar_one_or_none() is None
+        stored = (await db.execute(select(RefreshTokenModel).where(
+            RefreshTokenModel.token == refresh_digest(token)
+        ))).scalar_one()
+        assert not stored.revoked
+    assert (await client.post("/api/v1/auth/refresh", json={"refresh_token": token})).status_code == 200
