@@ -1,0 +1,48 @@
+import base64
+import io
+
+from PIL import Image
+from fastapi import HTTPException
+import pytest
+
+from app.core.infrastructure.product_photos import compress_photo
+from app.core.presentation.routers import prices
+from tests.conftest import _register_user
+
+
+def test_photo_compression_preserves_aspect_and_removes_metadata():
+    source = io.BytesIO()
+    Image.new("RGB", (2400, 1200), "red").save(source, format="JPEG")
+    result = compress_photo(base64.b64encode(source.getvalue()).decode())
+    with Image.open(io.BytesIO(result)) as photo:
+        assert photo.size == (1600, 800)
+        assert photo.format == "JPEG"
+        assert not photo.getexif()
+    assert len(result) <= 1_000_000
+    with pytest.raises(HTTPException):
+        compress_photo("not a photo")
+
+
+@pytest.mark.asyncio
+async def test_photo_attaches_to_owned_price_and_shared_catalog(client, monkeypatch):
+    async def upload(encoded):
+        assert encoded == "abcd"
+        return "https://example.com/photo.jpg"
+
+    monkeypatch.setattr(prices, "store_product_photo", upload)
+    a = await _register_user(client, "photo-owner@example.com")
+    b = await _register_user(client, "photo-other@example.com")
+    ha = {"Authorization": "Bearer " + a["access_token"]}
+    hb = {"Authorization": "Bearer " + b["access_token"]}
+    barcode = "7894445552221"
+    report = await client.post("/api/v1/prices/", headers=ha, json={
+        "product_name": "Produto foto", "barcode": barcode, "price": 8.50, "supermarket": "Mercado"
+    })
+    assert report.status_code == 201
+    route = "/api/v1/prices/" + report.json()["id"] + "/photo"
+    assert (await client.post(route, headers=hb, json={"image": "abcd"})).status_code == 404
+    saved = await client.post(route, headers=ha, json={"image": "abcd"})
+    assert saved.status_code == 200
+    assert saved.json()["image_url"] == "https://example.com/photo.jpg"
+    catalog = await client.get("/api/v1/products/" + barcode)
+    assert catalog.json()["image_url"] == "https://example.com/photo.jpg"

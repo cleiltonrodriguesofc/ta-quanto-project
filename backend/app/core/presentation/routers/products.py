@@ -163,6 +163,8 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
         await db.refresh(product)
         return _out(product, avg, local.supermarket)
 
+    # Release the database connection before slow network calls.
+    await db.rollback()
     # External lookups are the slow path. Cache successful results for future users.
     product_data = None
     async with httpx.AsyncClient(timeout=6.0, headers={"User-Agent": OFF_USER_AGENT}) as client:

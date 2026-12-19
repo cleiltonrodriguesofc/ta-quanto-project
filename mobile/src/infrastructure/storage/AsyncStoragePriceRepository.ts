@@ -4,6 +4,8 @@ import { Price, NewPrice } from '@/src/domain/entities';
 
 const STORAGE_KEY = 'taquanto_prices';
 const PENDING_KEY = 'taquanto_pending_prices';
+const PHOTOS_KEY = 'taquanto_pending_product_photos';
+export type PendingProductPhoto = { id: string; uri: string; localIds: string[]; owner: string };
 
 export class AsyncStoragePriceRepository implements IPriceRepository {
   async getAll(barcode?: string): Promise<Price[]> {
@@ -43,6 +45,29 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
     return prices.filter(price => pending.has(price.id));
   }
 
+  async getPendingPhotos(): Promise<PendingProductPhoto[]> {
+    const value = await AsyncStorage.getItem(PHOTOS_KEY);
+    return value ? JSON.parse(value) : [];
+  }
+
+  queuePhoto(photo: PendingProductPhoto): Promise<void> {
+    return this.write(async () => {
+      const photos = await this.getPendingPhotos();
+      await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify([...photos.filter(item => item.id !== photo.id), photo]));
+    });
+  }
+
+  markPhotoSynced(photo: PendingProductPhoto, imageUrl: string): Promise<void> {
+    return this.write(async () => {
+      const prices = await this.getAll();
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(prices.map(price =>
+        photo.localIds.includes(price.id) ? { ...price, imageUrl } : price
+      )));
+      const pending = await this.getPendingPhotos();
+      await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(pending.filter(item => item.id !== photo.id)));
+    });
+  }
+
   markSynced(ids: string[]): Promise<void> {
     return this.write(async () => {
       const synced = new Set(ids);
@@ -67,6 +92,7 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
     return this.write(async () => {
       await AsyncStorage.removeItem(STORAGE_KEY);
       await AsyncStorage.removeItem(PENDING_KEY);
+      await AsyncStorage.removeItem(PHOTOS_KEY);
     });
   }
 

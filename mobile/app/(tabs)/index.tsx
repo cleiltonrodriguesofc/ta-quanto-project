@@ -41,6 +41,7 @@ export default function HomeScreen() {
     let active = true;
     setStatus('loading');
     setStatsStatus('loading');
+    let remoteRecentLoaded = false;
     void (async () => {
       try {
         const { data } = await apiClient.get<{ prices_count: number; potential_savings: number }>('/api/v1/prices/stats');
@@ -61,7 +62,7 @@ export default function HomeScreen() {
     void (async () => {
       try {
         const prices = await getStoredPrices();
-        if (!active) return;
+        if (!active || remoteRecentLoaded) return;
         const sortedPrices = [...prices].sort((a, b) =>
           new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
         );
@@ -77,8 +78,25 @@ export default function HomeScreen() {
         setStatus('ready');
       } catch (error) {
         if (!active) return;
-        console.error('[Home] Erro ao carregar preços:', error);
+        if (remoteRecentLoaded) return;
+        console.warn('[Home] Erro ao carregar preços');
         setStatus('error');
+      }
+    })();
+    // Let the device cache render immediately; refresh with the global latest prices.
+    void (async () => {
+      try {
+        const { data } = await apiClient.get('/api/v1/prices/recent-products');
+        if (!active || !Array.isArray(data)) return;
+        remoteRecentLoaded = true;
+        setRecentPrices(data.map(row => ({
+          id: row.id, productName: row.product_name, barcode: row.barcode,
+          price: row.price, supermarket: row.supermarket, brand: row.brand,
+          imageUrl: row.image_url, timestamp: row.created_at, userId: row.user_id,
+        })));
+        setStatus('ready');
+      } catch {
+        // Local prices remain available while offline or while the API restarts.
       }
     })();
     return () => { active = false; };

@@ -1,3 +1,4 @@
+import { isLocalProductPhoto } from './productPhoto';
 import { getAuthenticatedUserId } from './authenticatedUser';
 import { saveLocalSupermarkets } from './storage';
 import { getSupermarketsUseCase } from '@/src/application';
@@ -41,12 +42,27 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
         const price = group[0];
         if (await getAuthenticatedUserId() !== owner) break;
         try {
-          await apiPriceRepository.add(price);
-          await asyncStoragePriceRepository.markSynced(group.map(item => item.id));
+          const saved = await apiPriceRepository.add(price);
+          const localIds = group.map(item => item.id);
+          if (isLocalProductPhoto(price.imageUrl)) {
+            await asyncStoragePriceRepository.queuePhoto({ id: saved.id, uri: price.imageUrl!, localIds, owner });
+          }
+          await asyncStoragePriceRepository.markSynced(localIds);
           syncedCount += 1;
         } catch (error: any) {
           errors.push(error?.message || 'Price sync failed');
         }
+      }
+    }
+    // Independent, durable queue: photo failures never re-register an already saved price.
+    const photos = (await asyncStoragePriceRepository.getPendingPhotos()).filter(photo => photo.owner === owner);
+    for (const photo of photos) {
+      if (await getAuthenticatedUserId() !== owner) break;
+      try {
+        const shared = await apiPriceRepository.attachPhoto(photo.id, photo.uri);
+        if (shared.imageUrl) await asyncStoragePriceRepository.markPhotoSynced(photo, shared.imageUrl);
+      } catch {
+        errors.push('Foto pendente de sincronização');
       }
     }
   } catch (error: any) {

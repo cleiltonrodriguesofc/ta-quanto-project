@@ -1,6 +1,6 @@
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
     View,
     Text,
@@ -16,7 +16,7 @@ import { useRouter } from 'expo-router';
 import { Package, Search, Tag, TrendingDown } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Product } from '@/types/product';
-import { getProducts } from '@/utils/productService';
+import { getProducts, PRODUCT_PAGE_SIZE } from '@/utils/productService';
 
 export default function ProductsScreen() {
     const router = useRouter();
@@ -26,31 +26,40 @@ export default function ProductsScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
-    const loadData = async () => {
+    const generation = useRef(0);
+    const pageBusy = useRef(false);
+    const [hasMore, setHasMore] = useState(false);
+
+    const loadData = async (query: string, append = false) => {
+        if (append && (!hasMore || pageBusy.current)) return;
+        const request = append ? generation.current : ++generation.current;
+        pageBusy.current = true;
+        const offset = append ? products.length : 0;
         try {
-            const data = await getProducts();
-            setProducts(data);
-        } catch (error) {
-            console.error('Failed to load products:', error);
+            const data = await getProducts(query, offset);
+            if (request !== generation.current) return;
+            setProducts(previous => append ? [...previous, ...data.filter(p => !previous.some(old => old.barcode === p.barcode))] : data);
+            setHasMore(data.length === PRODUCT_PAGE_SIZE);
         } finally {
-            setLoading(false);
+            if (request === generation.current) {
+                pageBusy.current = false;
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
     };
 
     useEffect(() => {
-        loadData();
-    }, []);
+        const timer = setTimeout(() => { void loadData(searchQuery); }, searchQuery ? 300 : 0);
+        return () => { clearTimeout(timer); generation.current += 1; pageBusy.current = false; };
+        // Search is debounced; each response is scoped to the active generation.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [searchQuery]);
 
-    const onRefresh = async () => {
+    const onRefresh = () => {
         setRefreshing(true);
-        await loadData();
-        setRefreshing(false);
+        void loadData(searchQuery);
     };
-
-    const filteredProducts = products.filter((product) =>
-        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (product.brand && product.brand.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
 
     const renderItem = ({ item }: { item: Product }) => (
         <TouchableOpacity
@@ -124,7 +133,9 @@ export default function ProductsScreen() {
                 </View>
             ) : (
                 <FlatList
-                    data={filteredProducts}
+                    data={products}
+                    onEndReached={() => { void loadData(searchQuery, true); }}
+                    onEndReachedThreshold={0.4}
                     renderItem={renderItem}
                     keyExtractor={(item) => item.barcode}
                     contentContainerStyle={styles.list}

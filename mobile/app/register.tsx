@@ -1,3 +1,4 @@
+import { prepareProductPhoto } from '@/utils/productPhoto';
 import { maskPrice, priceNumber } from '@/utils/brasil';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
 import React, { useState, useEffect, useRef } from 'react';
@@ -179,23 +180,26 @@ export default function RegisterScreen() {
       const result = await launchCameraAsync({
         mediaTypes: 'images',
         allowsEditing: canRead,
-        base64: canRead,
+        base64: false,
         aspect: [1, 1],
-        quality: canRead ? 0.65 : 0.3,
+        quality: 1,
       });
 
       if (!result.canceled) {
         const asset = result.assets[0];
         if (initializedForBarcode.current !== target) return;
-        setImageUrl(asset.uri);
+        setReading(true);
+        const photo = await prepareProductPhoto(asset, canRead);
+        if (initializedForBarcode.current !== target) return;
+        setImageUrl(photo.uri);
         if (!canRead) return;
-        if (!asset.base64 || asset.base64.length > 5600000) {
+        if (!photo.base64 || photo.base64.length > 5600000) {
           setPhotoMessage('photo_manual');
           return;
         }
         setReading(true);
         const { data } = await apiClient.post<{name?: string; brand?: string}>(
-          '/api/v1/products/recognize', { image: asset.base64 }, { timeout: 18000 }
+          '/api/v1/products/recognize', { image: photo.base64 }, { timeout: 18000 }
         );
         if (initializedForBarcode.current !== target) return;
         const name = getIdentifiedProductName(data.name, barcode);

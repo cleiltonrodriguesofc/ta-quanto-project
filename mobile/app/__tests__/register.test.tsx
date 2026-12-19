@@ -6,6 +6,9 @@ import { SupermarketProvider } from '@/context/SupermarketContext';
 import * as storage from '@/utils/storage';
 
 
+jest.mock('@/utils/productPhoto', () => ({
+  prepareProductPhoto: jest.fn(async (asset) => ({ uri: asset.uri, base64: asset.base64 })),
+}));
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   launchCameraAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///photo.jpg', base64: 'abcd' }] })),

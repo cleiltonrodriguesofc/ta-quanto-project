@@ -1,4 +1,5 @@
-import { lookupProductUseCase, getCommunityPricesUseCase } from '@/src/application';
+import { apiClient } from '@/src/infrastructure/api/apiClient';
+import { lookupProductUseCase } from '@/src/application';
 import { Product } from '@/types/product';
 import { getLocalProducts, saveLocalProducts } from './storage';
 
@@ -36,37 +37,22 @@ export const addProductToLocalCache = async (product: Product): Promise<void> =>
   await saveLocalProducts(updated as any);
 };
 
-/**
- * Busca produtos do FastAPI (via getCommunityPricesUseCase com fallback local).
- * Agrupa por barcode e expõe o melhor preço e supermercado para cada produto.
- */
-export const getProducts = async (): Promise<Product[]> => {
+/** Server computes current prices; each page is small, with local offline fallback. */
+export const PRODUCT_PAGE_SIZE = 40;
+export const getProducts = async (query = '', offset = 0): Promise<Product[]> => {
   try {
-    const prices = await getCommunityPricesUseCase.execute();
-    if (!prices || prices.length === 0) return getLocalProducts();
-
-    // Agrupa por barcode, mantendo o menor preço
-    const map = new Map<string, Product>();
-    for (const p of prices) {
-      const barcode = p.barcode || '';
-      if (!barcode) continue;
-
-      const existing = map.get(barcode);
-      if (!existing || p.price < (existing.bestPrice ?? Infinity)) {
-        map.set(barcode, {
-          barcode,
-          name: p.productName || barcode,
-          brand: p.brand,
-          imageUrl: p.imageUrl,
-          bestPrice: p.price,
-          supermarket: p.supermarket,
-          createdAt: p.timestamp || new Date().toISOString(),
-        });
-      }
-    }
-    return Array.from(map.values());
-  } catch (error) {
-    console.warn('[productService] getProducts fallback to local cache:', error);
-    return getLocalProducts();
+    const { data } = await apiClient.get('/api/v1/prices/current-products', {
+      params: { q: query, offset, limit: PRODUCT_PAGE_SIZE }, timeout: 12000,
+    });
+    return data.map((p: any) => ({
+      barcode: p.barcode, name: p.product_name, brand: p.brand, imageUrl: p.image_url,
+      bestPrice: p.price, supermarket: p.supermarket, createdAt: p.created_at,
+    }));
+  } catch {
+    const products = await getLocalProducts();
+    const lower = query.trim().toLowerCase();
+    return products.filter(p => p.name.toLowerCase().includes(lower) ||
+      p.brand?.toLowerCase().includes(lower) || p.barcode.includes(lower))
+      .slice(offset, offset + PRODUCT_PAGE_SIZE);
   }
 };
