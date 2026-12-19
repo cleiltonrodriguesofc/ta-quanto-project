@@ -2,11 +2,13 @@ import React from 'react';
 import { render, waitFor, fireEvent, act } from '@testing-library/react-native';
 import HomeScreen from '../index';
 import * as storage from '@/utils/storage';
+import { apiClient } from '@/src/infrastructure/api/apiClient';
 import { PriceEntry } from '@/types/price';
 import { SupermarketProvider } from '@/context/SupermarketContext';
 
 // Mock dependencies
 jest.mock('@/utils/storage');
+jest.mock('@/src/infrastructure/api/apiClient', () => ({ apiClient: { get: jest.fn() } }));
 jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ session: { userId: 'test-user' } }) }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
@@ -23,6 +25,7 @@ jest.mock('react-native', () => ({
 }));
 
 const mockStorage = storage as jest.Mocked<typeof storage>;
+const mockGetStats = apiClient.get as jest.Mock;
 // We need to access the router mock to check calls
 const mockRouter = { push: jest.fn() };
 (jest.requireMock('expo-router') as any).useRouter = () => mockRouter;
@@ -55,6 +58,7 @@ describe('HomeScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRouter.push.mockClear();
+    mockGetStats.mockResolvedValue({ data: { prices_count: 0, potential_savings: 0 } });
   });
 
   const renderHomeScreen = async () => render(
@@ -96,17 +100,16 @@ describe('HomeScreen', () => {
 
   it('should display correct statistics', async () => {
     mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
+    mockGetStats.mockResolvedValue({ data: { prices_count: 1250, potential_savings: 42.50 } });
 
     const { getByText } = await renderHomeScreen();
 
     await waitFor(() => {
-      // Savings: 0 (since each product has only 1 price)
-      expect(getByText('R$ 0,00')).toBeTruthy();
+      expect(getByText('R$ 42,50')).toBeTruthy();
       expect(getByText('potential_savings')).toBeTruthy();
-
-      // Prices shared count: 2
-      expect(getByText('2')).toBeTruthy();
+      expect(getByText('1.250')).toBeTruthy();
       expect(getByText('prices_shared')).toBeTruthy();
+      expect(mockGetStats).toHaveBeenCalledWith('/api/v1/prices/stats');
     });
   });
 
@@ -125,11 +128,13 @@ describe('HomeScreen', () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => { });
 
     mockStorage.getStoredPrices.mockRejectedValue(new Error('Storage error'));
+    mockGetStats.mockRejectedValue(new Error('API offline'));
 
     const screen = await renderHomeScreen();
 
     await waitFor(() => {
       expect(screen.getByText('home_prices_unavailable')).toBeTruthy();
+      expect(screen.getByText('home_stats_unavailable')).toBeTruthy();
       expect(screen.getAllByText('—')).toHaveLength(2);
       expect(screen.queryByText('no_products_found')).toBeNull();
     });
@@ -144,37 +149,41 @@ describe('HomeScreen', () => {
       { ...mockPrices[0], id: 'latest', timestamp: '2024-01-02T10:00:00Z', price: 5.25 },
       { ...mockPrices[1], id: 'third', barcode: '789', productName: 'Rice', price: 8.00 },
     ]);
+    mockGetStats.mockResolvedValue({ data: { prices_count: 500, potential_savings: 12 } });
     const screen = await renderHomeScreen();
     await waitFor(() => {
       expect(screen.getAllByText('Milk 1L')).toHaveLength(1);
       expect(screen.getByText('R$ 5,25')).toBeTruthy();
       expect(screen.getByText('Bread Loaf')).toBeTruthy();
       expect(screen.getByText('Rice')).toBeTruthy();
-      expect(screen.getByText('5')).toBeTruthy();
+      expect(screen.getByText('500')).toBeTruthy();
       expect(screen.queryByText('R$ 4,50')).toBeNull();
     });
   });
 
-  it('should calculate potential savings correctly', async () => {
-    // Two prices for the same product to generate savings
-    const prices: PriceEntry[] = [
-      mockPrices[0], // 4.99
-      {
-        ...mockPrices[0],
-        id: '3',
-        price: 3.50
-      }
-    ];
-    // Savings: 4.99 - 3.50 = 1.49
-    mockStorage.getStoredPrices.mockResolvedValue(prices);
+  it('keeps cached recent products available while server statistics load', async () => {
+    mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
+    let complete!: (value: unknown) => void;
+    mockGetStats.mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+    const screen = await renderHomeScreen();
+    await waitFor(() => expect(screen.getByText('Milk 1L')).toBeTruthy());
+    expect(screen.getByText('home_stats_loading')).toBeTruthy();
+    expect(screen.getAllByText('—')).toHaveLength(2);
+    await act(async () => complete({ data: { prices_count: 900, potential_savings: 11 } }));
+    expect(screen.getByText('900')).toBeTruthy();
+    expect(screen.getByText('R$ 11,00')).toBeTruthy();
+  });
 
-    const { getByText } = await renderHomeScreen();
-
+  it('does not present local cached prices as server totals when offline', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
+    mockGetStats.mockRejectedValue(new Error('Offline'));
+    const screen = await renderHomeScreen();
     await waitFor(() => {
-      expect(getByText('R$ 1,49')).toBeTruthy();
-
-      // Prices shared: 2
-      expect(getByText('2')).toBeTruthy();
+      expect(screen.getByText('home_stats_unavailable')).toBeTruthy();
+      expect(screen.getByText('Milk 1L')).toBeTruthy();
+      expect(screen.getAllByText('—')).toHaveLength(2);
     });
+    spy.mockRestore();
   });
 });

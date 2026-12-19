@@ -218,3 +218,61 @@ async def test_confirmation_resets_at_brasilia_midnight(client, monkeypatch):
         response = await client.post("/api/v1/prices/", json=payload, headers=headers)
         ids.append(response.json()["id"])
     assert ids[0] == ids[1] != ids[2]
+
+
+
+@pytest.mark.asyncio
+async def test_stats_use_latest_price_per_store_and_count_every_database_row(client, engine):
+    from datetime import datetime, timedelta
+    from sqlalchemy import delete
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.core.infrastructure.database.models import PriceModel, ProductModel
+    from app.core.presentation.routers.prices import _invalidate_stats
+
+    _invalidate_stats()
+    baseline = (await client.get("/api/v1/prices/stats")).json()
+
+    now = datetime.utcnow()
+    # A cotação antiga extrema não pode influenciar a economia.
+    # Várias confirmações do mesmo mercado também não são novas lojas.
+    rows = [
+        PriceModel(product_name="Arroz estatísticas", barcode="7890000012391", supermarket="Mercado A", price=100, created_at=now - timedelta(days=1)),
+        PriceModel(product_name="Arroz estatísticas", barcode="7890000012391", supermarket=" mercado a ", price=12, created_at=now),
+        PriceModel(product_name="Arroz estatísticas", barcode="7890000012391", supermarket="Mercado B", price=8, created_at=now),
+        PriceModel(product_name="Feijão estatísticas", barcode="7890000012392", supermarket="Mercado C", price=99, created_at=now - timedelta(days=1)),
+        PriceModel(product_name="Feijão estatísticas", barcode="7890000012392", supermarket="Mercado C", price=7, created_at=now),
+    ]
+    # Mais de 200 registros: o contador não depende da paginação de GET /prices.
+    rows += [
+        PriceModel(product_name="Café estatísticas", barcode="7890000012393", supermarket="Mercado A", price=20 + n, created_at=now - timedelta(days=2, seconds=n))
+        for n in range(210)
+    ]
+    async with async_sessionmaker(engine)() as db:
+        db.add_all(rows)
+        await db.commit()
+    _invalidate_stats()
+    try:
+        response = await client.get("/api/v1/prices/stats")
+        assert response.status_code == 200
+        result = response.json()
+        assert result["prices_count"] == baseline["prices_count"] + len(rows)
+        assert result["potential_savings"] == pytest.approx(baseline["potential_savings"] + 4.00)
+    
+        # Alterar o preço atual pelo endpoint deve invalidar o cache imediatamente.
+        tokens = await _register_user(client, "price-stats@example.com")
+        headers = {"Authorization": "Bearer " + tokens["access_token"]}
+        report = await client.post("/api/v1/prices/", json={
+            "product_name": "Arroz estatísticas", "barcode": "7890000012391",
+            "supermarket": "Mercado B", "price": 10,
+        }, headers=headers)
+        assert report.status_code == 201
+        refreshed = (await client.get("/api/v1/prices/stats")).json()
+        assert refreshed["prices_count"] == result["prices_count"] + 1
+        assert refreshed["potential_savings"] == pytest.approx(baseline["potential_savings"] + 2.00)
+    finally:
+        async with async_sessionmaker(engine)() as db:
+            barcodes = ["7890000012391", "7890000012392", "7890000012393"]
+            await db.execute(delete(PriceModel).where(PriceModel.barcode.in_(barcodes)))
+            await db.execute(delete(ProductModel).where(ProductModel.barcode.in_(barcodes)))
+            await db.commit()
+        _invalidate_stats()

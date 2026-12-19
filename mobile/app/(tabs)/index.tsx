@@ -13,7 +13,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { ScanBarcode, Package } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { getStoredPrices } from '@/utils/storage';
-import { calculatePotentialSavings } from '@/utils/savings';
+import { apiClient } from '@/src/infrastructure/api/apiClient';
 import { PriceEntry } from '@/types/price';
 import { useTranslation } from 'react-i18next';
 
@@ -30,23 +30,38 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const { session } = useAuth();
 
-  const [totalSavings, setTotalSavings] = useState(0);
-  const [priceCount, setPriceCount] = useState(0);
+  const [stats, setStats] = useState<{ prices_count: number; potential_savings: number } | null>(null);
+  const [statsStatus, setStatsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [recentPrices, setRecentPrices] = useState<PriceEntry[]>([]);
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Recarrega ao voltar do cadastro ou trocar de aba, sem duplicar produtos.
   useFocusEffect(useCallback(() => {
     let active = true;
     setStatus('loading');
+    setStatsStatus('loading');
+    void (async () => {
+      try {
+        const { data } = await apiClient.get<{ prices_count: number; potential_savings: number }>('/api/v1/prices/stats');
+        if (!Number.isSafeInteger(data.prices_count) || data.prices_count < 0 ||
+            !Number.isFinite(data.potential_savings) || data.potential_savings < 0) {
+          throw new Error('Resposta de indicadores inválida');
+        }
+        if (!active) return;
+        setStats(data);
+        setStatsStatus('ready');
+      } catch (error) {
+        if (!active) return;
+        console.error('[Home] Erro ao carregar indicadores:', error);
+        setStats(null);
+        setStatsStatus('error');
+      }
+    })();
     void (async () => {
       try {
         const prices = await getStoredPrices();
         if (!active) return;
-        setPriceCount(prices.length);
-        setTotalSavings(calculatePotentialSavings(prices));
         const sortedPrices = [...prices].sort((a, b) =>
           new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
         );
@@ -59,7 +74,6 @@ export default function HomeScreen() {
           return true;
         });
         setRecentPrices(uniqueRecent.slice(0, 3));
-        setHasLoaded(true);
         setStatus('ready');
       } catch (error) {
         if (!active) return;
@@ -80,14 +94,20 @@ export default function HomeScreen() {
       <View style={styles.statsCard}>
         <View style={[styles.statItem, styles.savingsCard]}>
           <Text style={[styles.statLabel, styles.savingsText]}>{t('potential_savings')}</Text>
-          <Text style={[styles.statNumber, styles.savingsText]} numberOfLines={1} adjustsFontSizeToFit>{hasLoaded ? brl(totalSavings) : '—'}</Text>
+          <Text style={[styles.statNumber, styles.savingsText]} numberOfLines={1} adjustsFontSizeToFit>{stats ? brl(stats.potential_savings) : '—'}</Text>
         </View>
         <View style={[styles.statItem, styles.pricesCard]}>
           <Text style={[styles.statLabel, styles.pricesText]}>{t('prices_shared')}</Text>
-          <Text style={[styles.statNumber, styles.pricesText]} numberOfLines={1} adjustsFontSizeToFit>{hasLoaded ? priceCount.toLocaleString('pt-BR') : '—'}</Text>
+          <Text style={[styles.statNumber, styles.pricesText]} numberOfLines={1} adjustsFontSizeToFit>{stats ? stats.prices_count.toLocaleString('pt-BR') : '—'}</Text>
         </View>
       </View>
 
+      {statsStatus !== 'ready' && (
+        <View style={styles.statsFeedback} accessibilityLiveRegion="polite">
+          {statsStatus === 'loading' && <ActivityIndicator size="small" color="#1D4ED8" />}
+          <Text style={styles.feedbackText}>{t(statsStatus === 'loading' ? 'home_stats_loading' : 'home_stats_unavailable')}</Text>
+        </View>
+      )}
       {session && <TouchableOpacity style={styles.scanButton} accessibilityRole="button" onPress={() => router.push('/scan')} activeOpacity={0.85}>
         <ScanBarcode size={26} color="#FFFFFF" />
         <Text style={styles.scanButtonText}>{t('scan_product')}</Text>
@@ -197,6 +217,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1D4ED8', gap: 10, padding: 14,
   },
   scanButtonText: { fontSize: 17, color: '#FFFFFF', fontWeight: '700' },
+  statsFeedback: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginTop: 8 },
   feedback: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   feedbackText: { flexShrink: 1, fontSize: 14, color: '#475569' },
   sectionTitle: {
