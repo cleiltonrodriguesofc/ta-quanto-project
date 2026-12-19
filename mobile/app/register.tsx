@@ -10,6 +10,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  ToastAndroid,
   Alert,
   ActivityIndicator,
   Image,
@@ -231,6 +232,9 @@ export default function RegisterScreen() {
       });
 
       if (shopSupermarket) {
+        const message = t(registeringPriceOnly ? 'price_saved_locally' : 'product_and_price_saved_locally');
+        if (Platform.OS === 'android') ToastAndroid.show(message, ToastAndroid.SHORT);
+        else Alert.alert(t('success'), message);
         returnToShopList();
         return;
       }
@@ -249,7 +253,7 @@ export default function RegisterScreen() {
         });
       }
 
-      Alert.alert(t('success'), isFromBasket ? t('item_added_to_basket') :
+      Alert.alert(t('success'), isFromBasket ? 'Preço registrado e item adicionado ao carrinho.' :
         t(registeringPriceOnly ? 'price_saved_locally' : 'product_and_price_saved_locally'), [
         {
           text: isFromBasket ? t('add_more') : 'OK',
@@ -282,6 +286,76 @@ export default function RegisterScreen() {
     }
   };
 
+  const priceFirst = registeringPriceOnly && !isLookingUp;
+  const priceField = useRef<TextInput>(null);
+  const [padOpen, setPadOpen] = useState(priceFirst);
+  useEffect(() => {
+    if (priceFirst) {
+      setPadOpen(true);
+      priceField.current?.focus();
+    }
+  }, [priceFirst, params.barcode]);
+
+  const priceFields = (
+    <>
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>{t('how_much_is_it')} *</Text>
+            <TextInput
+              style={[styles.input, styles.priceInput]}
+              value={price}
+              onChangeText={raw => setPrice(old => maskPrice(raw, old))}
+              placeholder="R$ 0,00" placeholderTextColor="#568375" accessibilityLabel="Preço em reais"
+              ref={priceField}
+              keyboardType="number-pad"
+              showSoftInputOnFocus={false}
+              autoFocus={priceFirst}
+              onFocus={() => setPadOpen(true)}
+              onPressIn={() => setPadOpen(true)}
+              onBlur={() => setPadOpen(false)}
+              caretHidden
+            />
+            {padOpen && (
+              <View style={styles.pad}>
+                {['123', '456', '789', '⌫0✓'].map(row => (
+                  <View key={row} style={styles.keyRow}>
+                    {Array.from(row).map(key => (
+                      <TouchableOpacity key={key} accessibilityRole="button"
+                        accessibilityLabel={key === '⌫' ? 'Apagar último dígito' : key === '✓' ? 'Concluir preço' : key}
+                        style={[styles.key, key === '✓' && styles.doneKey]}
+                        onPress={() => {
+                          if (key === '✓') {
+                            priceField.current?.blur();
+                            setPadOpen(false);
+                          } else {
+                            setPrice(old => maskPrice(key === '⌫' ? old.slice(0, -1) : old + key, old));
+                          }
+                        }}>
+                        <Text style={[styles.keyText, key === '✓' && styles.doneText]}>{key === '✓' ? 'Pronto' : key}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>{t('supermarket')} *</Text>
+            {shopSupermarket ? (
+              <Text style={styles.input}>{shopSupermarket}</Text>
+            ) : (
+              <SupermarketSelector
+                selectedSupermarket={supermarket}
+                onSelect={handleSupermarketChange}
+              />
+            )}
+          </View>
+
+          {!!price && !(priceNumber(price) > 0) && <Text style={styles.warning} accessibilityRole="alert">Informe um preço válido maior que zero.</Text>}
+    </>
+  );
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -309,9 +383,10 @@ export default function RegisterScreen() {
         <View style={styles.formCard}>
           {registeringPriceOnly && !isLookingUp && (
             <View style={[styles.lookupStatus, styles.success]} accessibilityLiveRegion="polite">
-              <Text style={styles.successText}>✓  Produto identificado</Text>
+              <Text style={styles.successText}>✓  {productName || 'Produto identificado'}</Text>
             </View>
           )}
+          {priceFirst && priceFields}
           {isLookingUp && (
             <View style={styles.lookupStatus} accessibilityLiveRegion="polite" accessibilityRole="progressbar">
               <ActivityIndicator size="small" color="#1D4ED8" />
@@ -392,33 +467,7 @@ export default function RegisterScreen() {
             />
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>{t('how_much_is_it')} *</Text>
-            <TextInput
-              style={[styles.input, styles.priceInput]}
-              value={price}
-              onChangeText={raw => setPrice(old => maskPrice(raw, old))}
-              placeholder="R$ 0,00" placeholderTextColor="#568375" accessibilityLabel="Preço em reais"
-              keyboardType="number-pad"
-            />
-          </View>
-
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>{t('supermarket')} *</Text>
-            {shopSupermarket ? (
-              <Text style={styles.input}>{shopSupermarket}</Text>
-            ) : (
-              <SupermarketSelector
-                selectedSupermarket={supermarket}
-                onSelect={handleSupermarketChange}
-              />
-            )}
-          </View>
-
-          {!!price && !(priceNumber(price) > 0) && <Text style={styles.warning} accessibilityRole="alert">Informe um preço válido maior que zero.</Text>}
-
-
+          {!priceFirst && priceFields}
 
           <TouchableOpacity
             style={[styles.saveButton, (isLoading || isLookingUp || reading) && styles.saveButtonDisabled]}
@@ -447,6 +496,12 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  pad: { marginTop: 8, gap: 6 },
+  keyRow: { flexDirection: 'row', gap: 6 },
+  key: { flex: 1, minHeight: 54, backgroundColor: '#EFF6FF', borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  keyText: { fontSize: 26, fontWeight: '600', color: '#172554' },
+  doneKey: { backgroundColor: '#047857' },
+  doneText: { color: '#FFFFFF', fontSize: 16 },
   priceInput: { backgroundColor: '#ECFDF5', color: '#065F46', borderColor: '#059669', fontSize: 27, fontWeight: '700', minHeight: 62 },
   locked: { backgroundColor: '#F1F5F9', color: '#475569', letterSpacing: 1 },
   photoHint: { padding: 12, marginBottom: 12, borderRadius: 12, backgroundColor: '#EFF6FF', color: '#1E40AF', lineHeight: 20 },

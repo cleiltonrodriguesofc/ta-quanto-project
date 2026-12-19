@@ -117,6 +117,13 @@ describe('RegisterScreen', () => {
     });
     const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
     expect(form.getByText('register_price')).toBeTruthy();
+    const input = form.getByPlaceholderText('R$ 0,00');
+    expect(input.props.autoFocus).toBe(true);
+    expect(input.props.showSoftInputOnFocus).toBe(false);
+    for (const key of ['4', '9', '8', '⌫', '9']) await fireEvent.press(form.getByText(key));
+    expect(form.getByDisplayValue('R$ 4,99')).toBeTruthy();
+    await fireEvent.press(form.getByText('Pronto'));
+    expect(form.queryByText('Pronto')).toBeNull();
     expect(form.getByText('Foto do produto (opcional)')).toBeTruthy();
     await fireEvent.press(form.getByText('take_photo'));
     await waitFor(() => expect(form.getByLabelText('Trocar foto do produto')).toBeTruthy());
@@ -314,7 +321,7 @@ describe('RegisterScreen', () => {
       }));
       expect(mockBack).toHaveBeenCalledTimes(1);
     });
-    expect(mockAlert).not.toHaveBeenCalled();
+    expect(mockAlert).toHaveBeenCalledWith('success', 'product_and_price_saved_locally');
   });
 
   /*
