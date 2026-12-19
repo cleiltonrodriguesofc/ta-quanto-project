@@ -69,7 +69,7 @@ describe('CommunityScreen', () => {
 
     await waitFor(() => {
       expect(getAllByText('Milk 1L')[0]).toBeTruthy();
-      expect(getByText('R$4.99')).toBeTruthy();
+      expect(getByText('R$ 4,99')).toBeTruthy();
       expect(getByText('LocalMart')).toBeTruthy();
       expect(getByText('1L')).toBeTruthy();
       expect(getByText('📍 São Paulo, SP')).toBeTruthy();
@@ -106,11 +106,11 @@ describe('CommunityScreen', () => {
     await fireEvent.press(getByText('price'));
 
     await waitFor(() => {
-      const priceElements = getAllByText(/R\$\d+\.\d+/);
+      const priceElements = getAllByText(/R\$ \d+,\d+/);
       // Should be sorted by price: 2.50, 4.99, 5.99
-      expect(priceElements[0]).toHaveTextContent('R$2.50');
-      expect(priceElements[1]).toHaveTextContent('R$4.99');
-      expect(priceElements[2]).toHaveTextContent('R$5.99');
+      expect(priceElements[0]).toHaveTextContent('R$ 2,50');
+      expect(priceElements[1]).toHaveTextContent('R$ 4,99');
+      expect(priceElements[2]).toHaveTextContent('R$ 5,99');
     });
   });
 

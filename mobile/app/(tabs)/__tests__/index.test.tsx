@@ -80,7 +80,7 @@ describe('HomeScreen', () => {
 
     await waitFor(() => {
       // Savings: 0 (since each product has only 1 price)
-      expect(getByText('R$0.00')).toBeTruthy();
+      expect(getByText('R$ 0,00')).toBeTruthy();
       expect(getByText('potential_savings')).toBeTruthy();
 
       // Prices shared count: 2
@@ -109,7 +109,7 @@ describe('HomeScreen', () => {
 
     await waitFor(() => {
       // Should show default values when storage fails
-      expect(getByText('R$0.00')).toBeTruthy();
+      expect(getByText('R$ 0,00')).toBeTruthy();
       // '0' appears for prices shared
       const zeros = getAllByText('0');
       expect(zeros.length).toBeGreaterThanOrEqual(1);
@@ -128,11 +128,11 @@ describe('HomeScreen', () => {
     const screen = await renderHomeScreen();
     await waitFor(() => {
       expect(screen.getAllByText('Milk 1L')).toHaveLength(1);
-      expect(screen.getByText('R$5.25')).toBeTruthy();
+      expect(screen.getByText('R$ 5,25')).toBeTruthy();
       expect(screen.getByText('Bread Loaf')).toBeTruthy();
       expect(screen.getByText('Rice')).toBeTruthy();
       expect(screen.getByText('5')).toBeTruthy();
-      expect(screen.queryByText('R$4.50')).toBeNull();
+      expect(screen.queryByText('R$ 4,50')).toBeNull();
     });
   });
 
@@ -152,7 +152,7 @@ describe('HomeScreen', () => {
     const { getByText } = await renderHomeScreen();
 
     await waitFor(() => {
-      expect(getByText('R$1.49')).toBeTruthy();
+      expect(getByText('R$ 1,49')).toBeTruthy();
 
       // Prices shared: 2
       expect(getByText('2')).toBeTruthy();

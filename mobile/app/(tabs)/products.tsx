@@ -1,3 +1,4 @@
+import { brl } from '@/utils/brasil';
 import React, { useEffect, useState } from 'react';
 import {
     View,
@@ -77,7 +78,7 @@ export default function ProductsScreen() {
                                     <TrendingDown size={12} color="#16A34A" />
                                     <Text style={styles.bestPriceLabel}>{t('best_price') || 'Best'}</Text>
                                 </View>
-                                <Text style={styles.price}>R${item.bestPrice.toFixed(2)}</Text>
+                                <Text style={styles.price}>{brl(item.bestPrice)}</Text>
                             </View>
                         )}
                     </View>

@@ -1,3 +1,4 @@
+import { brl } from '@/utils/brasil';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
     View,
@@ -78,7 +79,7 @@ export default function SupermarketDetailScreen() {
                     <Text style={styles.productName} numberOfLines={2}>
                         {item.productName}
                     </Text>
-                    <Text style={styles.price}>R${item.price.toFixed(2)}</Text>
+                    <Text style={styles.price}>{brl(item.price)}</Text>
                     <View style={styles.footer}>
                         <Text style={styles.timestamp}>{formatTimeAgo(new Date(item.timestamp))}</Text>
                     </View>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,28 +14,28 @@ export default function RegisterScreen() {
 
     const handleEmailSignUp = async () => {
         if (!email || !password || !confirmPassword) {
-            Alert.alert('Error', 'Please fill in all fields');
+            Alert.alert('Atenção', 'Preencha todos os campos.');
             return;
         }
 
         if (password !== confirmPassword) {
-            Alert.alert('Error', 'Passwords do not match');
+            Alert.alert('Atenção', 'As senhas não coincidem.');
             return;
         }
 
         if (password.length < 6) {
-            Alert.alert('Error', 'Password must be at least 6 characters');
+            Alert.alert('Atenção', 'A senha precisa ter pelo menos 6 caracteres.');
             return;
         }
 
         try {
             setLoading(true);
             await signUpWithEmail(email, password);
-            Alert.alert('Success', 'Account created! Please check your email for verification.', [
+            Alert.alert('Tudo certo', 'Conta criada! Entre com seu e-mail e senha.', [
                 { text: 'OK', onPress: () => router.replace('/auth/login') }
             ]);
-        } catch (error: any) {
-            Alert.alert('Registration Error', error.message);
+        } catch {
+            Alert.alert('Não foi possível criar a conta', 'Confira os dados e a conexão e tente novamente.');
         } finally {
             setLoading(false);
         }
@@ -52,8 +52,8 @@ export default function RegisterScreen() {
                 </TouchableOpacity>
 
                 <View style={styles.header}>
-                    <Text style={styles.title}>Create Account</Text>
-                    <Text style={styles.subtitle}>Sign up to start sharing prices</Text>
+                    <Text style={styles.title}>Criar sua conta</Text>
+                    <Text style={styles.subtitle}>Cadastre-se para compartilhar preços</Text>
                 </View>
 
                 <View style={styles.form}>
@@ -61,7 +61,7 @@ export default function RegisterScreen() {
                         <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
                         <TextInput
                             style={styles.input}
-                            placeholder="Email"
+                            placeholder="E-mail"
                             value={email}
                             onChangeText={setEmail}
                             autoCapitalize="none"
@@ -73,7 +73,7 @@ export default function RegisterScreen() {
                         <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
                         <TextInput
                             style={styles.input}
-                            placeholder="Password"
+                            placeholder="Senha"
                             value={password}
                             onChangeText={setPassword}
                             secureTextEntry
@@ -84,7 +84,7 @@ export default function RegisterScreen() {
                         <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
                         <TextInput
                             style={styles.input}
-                            placeholder="Confirm Password"
+                            placeholder="Confirme a senha"
                             value={confirmPassword}
                             onChangeText={setConfirmPassword}
                             secureTextEntry
@@ -97,16 +97,16 @@ export default function RegisterScreen() {
                         disabled={loading}
                     >
                         {loading ? (
-                            <ActivityIndicator color="#fff" />
+                            <Text style={styles.loginButtonText}>Criando conta…</Text>
                         ) : (
-                            <Text style={styles.loginButtonText}>Sign Up</Text>
+                            <Text style={styles.loginButtonText}>Criar conta</Text>
                         )}
                     </TouchableOpacity>
 
                     <View style={styles.registerLink}>
-                        <Text style={styles.registerText}>Already have an account? </Text>
+                        <Text style={styles.registerText}>Já tem conta? </Text>
                         <TouchableOpacity onPress={() => router.replace('/auth/login')}>
-                            <Text style={styles.registerLinkText}>Log In</Text>
+                            <Text style={styles.registerLinkText}>Entrar</Text>
                         </TouchableOpacity>
                     </View>
                 </View>

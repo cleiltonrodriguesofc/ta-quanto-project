@@ -1,3 +1,4 @@
+import { brl } from '@/utils/brasil';
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
     View,
@@ -254,7 +255,7 @@ export default function ProductDetailsScreen() {
                         )}
                     </View>
                     <Text style={[styles.price, isBestPrice && styles.priceBest]}>
-                        R${item.price.toFixed(2)}
+                        {brl(item.price)}
                     </Text>
                 </View>
                 <View style={styles.priceDetails}>
@@ -315,7 +316,7 @@ export default function ProductDetailsScreen() {
                         {isSearching && (
                             <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
                                 <View style={styles.progressRow} accessibilityRole="progressbar">
-                                    <ActivityIndicator color="#3A7DE8" />
+                                    <ActivityIndicator color="#1D4ED8" />
                                     <Text style={styles.progressMessage}>
                                         {t(catalogStatus === 'loading' && priceStatus === 'loading' ? 'searching_catalog_and_prices' :
                                             catalogStatus === 'loading' ? 'searching_product_sources' : 'searching_registered_prices')}
@@ -325,7 +326,7 @@ export default function ProductDetailsScreen() {
                         )}
 
                         {!isSearching && hasLookupError && (
-                            <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
+                            <View style={[styles.registerProductCard, { backgroundColor: "#FFF7ED", borderColor: "#FDBA74" }]} accessibilityLiveRegion="polite">
                                 {catalogStatus === 'error' && !productInfo.productName && (
                                     <Text style={styles.registerProductMessage}>{t('product_lookup_incomplete')}</Text>
                                 )}
@@ -368,7 +369,7 @@ export default function ProductDetailsScreen() {
                         {isSavingPrice && (
                             <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
                                 <View style={styles.progressRow} accessibilityRole="progressbar">
-                                    <ActivityIndicator color="#3A7DE8" />
+                                    <ActivityIndicator color="#1D4ED8" />
                                     <Text style={styles.progressMessage}>{t('saving_price')}</Text>
                                 </View>
                             </View>
@@ -381,17 +382,17 @@ export default function ProductDetailsScreen() {
                                     <View>
                                         <Text style={styles.statLabel}>{t('best_price')}</Text>
                                         <Text style={[styles.statValue, { color: '#10B981' }]}>
-                                            R${stats.min.toFixed(2)}
+                                            {brl(stats.min)}
                                         </Text>
                                         <Text style={styles.statSupermarket}>{stats.minSupermarket}</Text>
                                     </View>
                                 </View>
                                 <View style={styles.statDivider} />
                                 <View style={styles.statItem}>
-                                    <TrendingUp size={20} color="#3A7DE8" />
+                                    <TrendingUp size={20} color="#1D4ED8" />
                                     <View>
                                         <Text style={styles.statLabel}>{t('average')}</Text>
-                                        <Text style={styles.statValue}>R${stats.avg.toFixed(2)}</Text>
+                                        <Text style={styles.statValue}>{brl(stats.avg)}</Text>
                                     </View>
                                 </View>
                             </View>
@@ -402,13 +403,14 @@ export default function ProductDetailsScreen() {
                                 styles.verificationCard,
                                 alreadyReported ? styles.cardUpdated : styles.cardVerify
                             ]}>
+                                <Text style={styles.verificationTitle}>{currentSupermarketPrice.supermarket} · {brl(currentSupermarketPrice.price)}</Text>
                                 <Text style={styles.verificationTitle}>
                                     {alreadyReported ? t('price_updated_today') : t('verify_price')}
                                 </Text>
                                 <Text style={styles.verificationText}>
                                     {alreadyReported
                                         ? t(samePriceToday ? 'own_price_today' : 'already_reported_today')
-                                        : t('is_price_still', { price: currentSupermarketPrice.price.toFixed(2) })
+                                        : t('is_price_still', { price: brl(currentSupermarketPrice.price) })
                                     }
                                 </Text>
                                 {alreadyReported && !isSavingPrice && (
@@ -467,7 +469,7 @@ const styles = StyleSheet.create({
         paddingTop: 60,
         paddingHorizontal: 20,
         paddingBottom: 20,
-        backgroundColor: '#3A7DE8',
+        backgroundColor: '#1D4ED8',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -657,7 +659,7 @@ const styles = StyleSheet.create({
         borderColor: '#A7F3D0',
     },
     registerProductButton: {
-        backgroundColor: '#3A7DE8',
+        backgroundColor: '#1D4ED8',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -706,7 +708,7 @@ const styles = StyleSheet.create({
         borderColor: 'transparent',
     },
     priceCardSelected: {
-        borderColor: '#3A7DE8',
+        borderColor: '#1D4ED8',
         backgroundColor: '#F0F9FF',
     },
     priceCardBest: {
@@ -747,7 +749,7 @@ const styles = StyleSheet.create({
     price: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#3A7DE8',
+        color: '#1D4ED8',
     },
     priceBest: {
         color: '#059669',
@@ -782,7 +784,7 @@ const styles = StyleSheet.create({
         width: 56,
         height: 56,
         borderRadius: 28,
-        backgroundColor: '#3A7DE8',
+        backgroundColor: '#1D4ED8',
         alignItems: 'center',
         justifyContent: 'center',
         shadowColor: '#000',

@@ -1,3 +1,4 @@
+import { maskPrice, priceNumber } from '@/utils/brasil';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -209,8 +210,8 @@ export default function RegisterScreen() {
       return;
     }
 
-    const priceValue = Number(priceText.replace(',', '.'));
-    if (!/^\d+(?:[.,]\d{1,2})?$/.test(priceText) || !Number.isFinite(priceValue) || priceValue <= 0) {
+    const priceValue = priceNumber(priceText);
+    if (!Number.isFinite(priceValue) || priceValue <= 0) {
       Alert.alert(t('invalid_price'), t('enter_valid_price'));
       return;
     }
@@ -304,27 +305,32 @@ export default function RegisterScreen() {
         <View style={styles.placeholder} />
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.formCard}>
+          {registeringPriceOnly && !isLookingUp && (
+            <View style={[styles.lookupStatus, styles.success]} accessibilityLiveRegion="polite">
+              <Text style={styles.successText}>✓  Produto identificado</Text>
+            </View>
+          )}
           {isLookingUp && (
             <View style={styles.lookupStatus} accessibilityLiveRegion="polite" accessibilityRole="progressbar">
-              <ActivityIndicator size="small" color="#3A7DE8" />
+              <ActivityIndicator size="small" color="#1D4ED8" />
               <Text style={styles.lookupStatusText}>{t('searching_product_sources')}</Text>
             </View>
           )}
           {lookupFailed && (
-            <Text style={styles.lookupStatusText}>{t('product_lookup_manual_hint')}</Text>
+            <Text style={styles.warning}>{t('product_lookup_manual_hint')}</Text>
           )}
           {!fromProduct && !!params.barcode && !isLookingUp && !lookupFailed && !registeringPriceOnly && (
             <Text style={styles.lookupStatusText}>{t('unknown_product_registration_hint')}</Text>
           )}
 
           {(canRead || reading || !!photoMessage) && (
-            <Text accessibilityLiveRegion="polite" style={styles.lookupStatusText}>
+            <Text accessibilityLiveRegion="polite" style={[styles.photoHint, photoMessage === 'photo_manual' && styles.warning, photoMessage === 'photo_review' && styles.success]}>
               {t(reading ? 'photo_reading' : photoMessage || 'photo_hint')}
             </Text>
           )}
-          <View style={styles.imageContainer}>
+          {(!registeringPriceOnly || !!imageUrl) && <View style={styles.imageContainer}>
             {imageUrl ? (
               <TouchableOpacity onPress={handleTakePhoto}>
                 <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" />
@@ -334,11 +340,11 @@ export default function RegisterScreen() {
               </TouchableOpacity>
             ) : (
               <TouchableOpacity style={styles.placeholderImage} onPress={handleTakePhoto}>
-                <Camera size={40} color="#9CA3AF" />
+                <Camera size={40} color="#1D4ED8" />
                 <Text style={styles.placeholderText}>{t('take_photo')}</Text>
               </TouchableOpacity>
             )}
-          </View>
+          </View>}
 
           {SOURCE_ATTRIBUTIONS[productSource] && (
             <Text style={styles.sourceAttribution}>
@@ -355,14 +361,27 @@ export default function RegisterScreen() {
                 productNameEdited.current = true;
                 setProductName(value);
               }}
-              placeholder="e.g., Coca-Cola 2L"
+              placeholder="Ex.: Café torrado 500 g"
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>{t('brand_optional')}</Text>
+            <TextInput
+              style={styles.input}
+              value={brand}
+              onChangeText={value => {
+                brandEdited.current = true;
+                setBrand(value);
+              }}
+              placeholder="Ex.: Melitta"
             />
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('barcode_label')} *</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, !!params.barcode && styles.locked]}
               value={barcode}
               editable={!params.barcode}
               onChangeText={setBarcode}
@@ -375,11 +394,11 @@ export default function RegisterScreen() {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('how_much_is_it')} *</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, styles.priceInput]}
               value={price}
-              onChangeText={setPrice}
-              placeholder="0.00"
-              keyboardType="decimal-pad"
+              onChangeText={raw => setPrice(old => maskPrice(raw, old))}
+              placeholder="R$ 0,00" placeholderTextColor="#568375" accessibilityLabel="Preço em reais"
+              keyboardType="number-pad"
             />
           </View>
 
@@ -396,20 +415,7 @@ export default function RegisterScreen() {
             )}
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>{t('brand_optional')}</Text>
-            <TextInput
-              style={styles.input}
-              value={brand}
-              onChangeText={value => {
-                brandEdited.current = true;
-                setBrand(value);
-              }}
-              placeholder="e.g., Coca-Cola"
-            />
-          </View>
-
-          {/* Quantity Section Removed as per request */}
+          {!!price && !(priceNumber(price) > 0) && <Text style={styles.warning} accessibilityRole="alert">Informe um preço válido maior que zero.</Text>}
 
 
 
@@ -440,7 +446,14 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  priceInput: { backgroundColor: '#ECFDF5', color: '#065F46', borderColor: '#059669', fontSize: 27, fontWeight: '700', minHeight: 62 },
+  locked: { backgroundColor: '#F1F5F9', color: '#475569', letterSpacing: 1 },
+  photoHint: { padding: 12, marginBottom: 12, borderRadius: 12, backgroundColor: '#EFF6FF', color: '#1E40AF', lineHeight: 20 },
+  success: { backgroundColor: '#ECFDF5', color: '#065F46' },
+  successText: { color: '#065F46', fontWeight: '700', fontSize: 15 },
+  warning: { backgroundColor: '#FFF7ED', color: '#9A3412', padding: 12, borderRadius: 12, marginBottom: 12 },
   lookupStatus: {
+    padding: 12, backgroundColor: '#EFF6FF', borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -463,7 +476,7 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingHorizontal: 20,
     paddingBottom: 20,
-    backgroundColor: '#3A7DE8',
+    backgroundColor: '#1D4ED8',
   },
   backButton: {
     padding: 8,
@@ -485,7 +498,7 @@ const styles = StyleSheet.create({
   formCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 24,
+    padding: 16,
     marginBottom: 40,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -498,8 +511,8 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   productImage: {
-    width: 150,
-    height: 150,
+    width: 100,
+    height: 90,
     borderRadius: 12,
     backgroundColor: '#F3F4F6',
   },
@@ -507,15 +520,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -8,
     right: -8,
-    backgroundColor: '#3A7DE8',
+    backgroundColor: '#1D4ED8',
     padding: 8,
     borderRadius: 20,
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },
   placeholderImage: {
-    width: 150,
-    height: 150,
+    width: '100%',
+    height: 90,
     borderRadius: 12,
     backgroundColor: '#F3F4F6',
     alignItems: 'center',
@@ -527,7 +540,7 @@ const styles = StyleSheet.create({
   placeholderText: {
     marginTop: 8,
     fontSize: 14,
-    color: '#9CA3AF',
+    color: '#1D4ED8',
     fontWeight: '500',
   },
   inputGroup: {
@@ -611,18 +624,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#3A7DE8',
+    backgroundColor: '#047857',
     borderRadius: 12,
     paddingVertical: 16,
     gap: 8,
-    shadowColor: '#3A7DE8',
+    shadowColor: '#1D4ED8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 4,
   },
   saveButtonDisabled: {
-    backgroundColor: '#93C5FD',
+    backgroundColor: '#475569',
     shadowOpacity: 0,
   },
   saveButtonText: {

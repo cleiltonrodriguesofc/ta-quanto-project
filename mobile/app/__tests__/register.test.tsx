@@ -86,9 +86,9 @@ describe('RegisterScreen', () => {
 
     expect(getByText('register_product_and_price')).toBeTruthy();
     expect(getByText('product_name *')).toBeTruthy();
-    expect(getByPlaceholderText('e.g., Coca-Cola 2L')).toBeTruthy();
+    expect(getByPlaceholderText('Ex.: Café torrado 500 g')).toBeTruthy();
     expect(getByPlaceholderText('789...')).toBeTruthy();
-    expect(getByPlaceholderText('0.00')).toBeTruthy();
+    expect(getByPlaceholderText('R$ 0,00')).toBeTruthy();
     expect(getByPlaceholderText('e.g., LocalMart, SuperSave')).toBeTruthy();
     expect(getByText('save')).toBeTruthy();
   });
@@ -107,7 +107,7 @@ describe('RegisterScreen', () => {
     );
     expect(form.getByPlaceholderText('789...').props.value).toBe('7891032014621');
     expect(form.getByPlaceholderText('789...').props.editable).toBe(false);
-    expect(form.getByPlaceholderText('e.g., Coca-Cola 2L').props.value).toBe('');
+    expect(form.getByPlaceholderText('Ex.: Café torrado 500 g').props.value).toBe('');
   });
 
   it('skips another lookup when the product details search is complete and prefills known product information', async () => {
@@ -117,7 +117,7 @@ describe('RegisterScreen', () => {
     });
     const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
     expect(form.getByText('register_price')).toBeTruthy();
-    expect(form.getByPlaceholderText('e.g., Coca-Cola 2L').props.value).toBe('Café');
+    expect(form.getByPlaceholderText('Ex.: Café torrado 500 g').props.value).toBe('Café');
     expect(mockStorage.getProductByBarcode).not.toHaveBeenCalled();
   });
 
@@ -145,7 +145,7 @@ describe('RegisterScreen', () => {
     let completeSave!: (price: typeof savedPrice) => void;
     mockStorage.savePriceEntry.mockReturnValue(new Promise(resolve => { completeSave = resolve; }));
     const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
-    await fireEvent.changeText(form.getByPlaceholderText('0.00'), '12,50');
+    await fireEvent.changeText(form.getByPlaceholderText('R$ 0,00'), '12,50');
     await fireEvent.changeText(form.getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
     await fireEvent.press(form.getByText('save'));
     expect(form.getByText('saving_price')).toBeTruthy();
@@ -168,8 +168,8 @@ describe('RegisterScreen', () => {
     let completeSave!: (price: typeof savedPrice) => void;
     mockStorage.savePriceEntry.mockReturnValue(new Promise(resolve => { completeSave = resolve; }));
     const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
-    await fireEvent.changeText(form.getByPlaceholderText('e.g., Coca-Cola 2L'), 'Café');
-    await fireEvent.changeText(form.getByPlaceholderText('0.00'), '12,50');
+    await fireEvent.changeText(form.getByPlaceholderText('Ex.: Café torrado 500 g'), 'Café');
+    await fireEvent.changeText(form.getByPlaceholderText('R$ 0,00'), '12,50');
     await fireEvent.changeText(form.getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
     await fireEvent.press(form.getByText('save'));
     expect(form.getByText('saving_product_and_price')).toBeTruthy();
@@ -210,8 +210,8 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    await fireEvent.changeText(getByPlaceholderText('0.00'), '4.99');
+    await fireEvent.changeText(getByPlaceholderText('Ex.: Café torrado 500 g'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('R$ 0,00'), '4.99');
     await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
 
     await fireEvent.press(getByText('save'));
@@ -255,9 +255,9 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('Ex.: Café torrado 500 g'), 'Milk 1L');
     await fireEvent.changeText(getByPlaceholderText('789...'), '789123');
-    await fireEvent.changeText(getByPlaceholderText('0.00'), '4,99');
+    await fireEvent.changeText(getByPlaceholderText('R$ 0,00'), '4,99');
     await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
     await fireEvent.press(getByText('save'));
 
@@ -278,8 +278,8 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    await fireEvent.changeText(getByPlaceholderText('0.00'), input);
+    await fireEvent.changeText(getByPlaceholderText('Ex.: Café torrado 500 g'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('R$ 0,00'), input);
     await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
     await fireEvent.press(getByText('save'));
 
@@ -300,8 +300,8 @@ describe('RegisterScreen', () => {
     );
     expect(form.queryByTestId('supermarket-selector')).toBeNull();
     expect(form.getByText('Mercado Novo')).toBeTruthy();
-    await fireEvent.changeText(form.getByPlaceholderText('e.g., Coca-Cola 2L'), 'Café');
-    await fireEvent.changeText(form.getByPlaceholderText('0.00'), '12,50');
+    await fireEvent.changeText(form.getByPlaceholderText('Ex.: Café torrado 500 g'), 'Café');
+    await fireEvent.changeText(form.getByPlaceholderText('R$ 0,00'), '12,50');
     await fireEvent.press(form.getByText('save'));
 
     await waitFor(() => {
@@ -351,8 +351,8 @@ describe('RegisterScreen', () => {
       </SupermarketProvider>
     );
 
-    await fireEvent.changeText(getByPlaceholderText('e.g., Coca-Cola 2L'), 'Milk 1L');
-    await fireEvent.changeText(getByPlaceholderText('0.00'), '4.99');
+    await fireEvent.changeText(getByPlaceholderText('Ex.: Café torrado 500 g'), 'Milk 1L');
+    await fireEvent.changeText(getByPlaceholderText('R$ 0,00'), '4.99');
     await fireEvent.changeText(getByPlaceholderText('e.g., LocalMart, SuperSave'), 'LocalMart');
 
     await fireEvent.press(getByText('save'));

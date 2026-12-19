@@ -33,7 +33,7 @@ function Avatar({ id, name, size = 88 }: { id: string; name: string; size?: numb
 }
 
 export default function ProfileScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const router = useRouter();
   const { session, isLoading: authLoading, signOut } = useAuth();
   const userId = session?.userId;
@@ -155,7 +155,7 @@ export default function ProfileScreen() {
     },
   ]);
 
-  const locale = i18n?.language?.startsWith('en') ? 'en-US' : 'pt-BR';
+  const locale = 'pt-BR';
   const dateLabel = (value?: string) => {
     const date = value ? new Date(value) : null;
     return date && Number.isFinite(date.getTime()) ? date.toLocaleDateString(locale) : '—';
