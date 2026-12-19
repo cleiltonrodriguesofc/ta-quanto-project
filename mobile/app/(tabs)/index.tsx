@@ -1,5 +1,5 @@
 import { brl } from '@/utils/brasil';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,92 +7,116 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
+  ActivityIndicator,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Search } from 'lucide-react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { ScanBarcode, Package } from 'lucide-react-native';
+import { useAuth } from '@/context/AuthContext';
 import { getStoredPrices } from '@/utils/storage';
 import { calculatePotentialSavings } from '@/utils/savings';
 import { PriceEntry } from '@/types/price';
 import { useTranslation } from 'react-i18next';
 
+function RecentProductImage({ imageUrl }: { imageUrl?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (imageUrl && !failed) {
+    return <Image source={{ uri: imageUrl }} style={styles.activityImage} resizeMode="contain" onError={() => setFailed(true)} />;
+  }
+  return <View style={styles.placeholderActivityImage}><Package size={22} color="#94A3B8" /></View>;
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { session } = useAuth();
 
   const [totalSavings, setTotalSavings] = useState(0);
   const [priceCount, setPriceCount] = useState(0);
   const [recentPrices, setRecentPrices] = useState<PriceEntry[]>([]);
 
-  useEffect(() => {
-    loadStats();
-  }, []);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [hasLoaded, setHasLoaded] = useState(false);
 
-  const loadStats = async () => {
-    try {
-      console.log('[Home] Loading stats...');
-      const prices = await getStoredPrices();
-      console.log(`[Home] Stats loaded: ${prices.length} prices`);
-      setPriceCount(prices.length);
-
-      // Real savings calculation
-      const calculatedSavings = calculatePotentialSavings(prices);
-      setTotalSavings(calculatedSavings);
-
-      // Show up to 3 distinct products, retaining their latest reported price.
-      const sortedPrices = [...prices].sort((a, b) =>
-        new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-      );
-      const seenProducts = new Set<string>();
-      const uniqueRecent = sortedPrices.filter(price => {
-        const barcode = price.barcode?.trim();
-        const key = barcode ? `barcode:${barcode}` : `name:${price.productName.trim().toLowerCase()}`;
-        if (seenProducts.has(key)) return false;
-        seenProducts.add(key);
-        return true;
-      });
-      setRecentPrices(uniqueRecent.slice(0, 3));
-    } catch (error) {
-      console.error('Error loading stats:', error);
-    }
-  };
+  // Recarrega ao voltar do cadastro ou trocar de aba, sem duplicar produtos.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setStatus('loading');
+    void (async () => {
+      try {
+        const prices = await getStoredPrices();
+        if (!active) return;
+        setPriceCount(prices.length);
+        setTotalSavings(calculatePotentialSavings(prices));
+        const sortedPrices = [...prices].sort((a, b) =>
+          new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+        );
+        const seenProducts = new Set<string>();
+        const uniqueRecent = sortedPrices.filter(price => {
+          const barcode = price.barcode?.trim();
+          const key = barcode ? `barcode:${barcode}` : `name:${price.productName.trim().toLowerCase()}`;
+          if (seenProducts.has(key)) return false;
+          seenProducts.add(key);
+          return true;
+        });
+        setRecentPrices(uniqueRecent.slice(0, 3));
+        setHasLoaded(true);
+        setStatus('ready');
+      } catch (error) {
+        if (!active) return;
+        console.error('[Home] Erro ao carregar preços:', error);
+        setStatus('error');
+      }
+    })();
+    return () => { active = false; };
+  }, []));
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <Text style={styles.title}>TáQuanto?</Text>
-        <Text style={styles.subtitle}>{t('welcome')}</Text>
+        <Text accessibilityRole="header" style={styles.title}>Tá Quanto aí?</Text>
+        <Text style={styles.subtitle}>{t('home_welcome')}</Text>
       </View>
 
       <View style={styles.statsCard}>
-        <View style={styles.statItem}>
-          <Text style={styles.statNumber}>{brl(totalSavings)}</Text>
-          <Text style={styles.statLabel}>{t('potential_savings')}</Text>
+        <View style={[styles.statItem, styles.savingsCard]}>
+          <Text style={[styles.statLabel, styles.savingsText]}>{t('potential_savings')}</Text>
+          <Text style={[styles.statNumber, styles.savingsText]} numberOfLines={1} adjustsFontSizeToFit>{hasLoaded ? brl(totalSavings) : '—'}</Text>
         </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={styles.statNumber}>{priceCount}</Text>
-          <Text style={styles.statLabel}>{t('prices_shared')}</Text>
+        <View style={[styles.statItem, styles.pricesCard]}>
+          <Text style={[styles.statLabel, styles.pricesText]}>{t('prices_shared')}</Text>
+          <Text style={[styles.statNumber, styles.pricesText]} numberOfLines={1} adjustsFontSizeToFit>{hasLoaded ? priceCount.toLocaleString('pt-BR') : '—'}</Text>
         </View>
       </View>
 
+      {session && <TouchableOpacity style={styles.scanButton} accessibilityRole="button" onPress={() => router.push('/scan')} activeOpacity={0.85}>
+        <ScanBarcode size={26} color="#FFFFFF" />
+        <Text style={styles.scanButtonText}>{t('scan_product')}</Text>
+      </TouchableOpacity>}
+
       <View style={styles.recentActivity}>
-        <Text style={styles.sectionTitle}>{t('recent_prices')}</Text>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>{t('recent_prices')}</Text>
+        {status === 'loading' && (
+          <View style={styles.feedback} accessibilityLiveRegion="polite">
+            <ActivityIndicator size="small" color="#1D4ED8" />
+            <Text style={styles.feedbackText}>{t('loading')}</Text>
+          </View>
+        )}
+        {status === 'error' && (
+          <View style={styles.feedback} accessibilityLiveRegion="polite">
+            <Text style={styles.feedbackText}>{t('home_prices_unavailable')}</Text>
+          </View>
+        )}
         {recentPrices.length > 0 ? (
           recentPrices.map((price, index) => (
             <TouchableOpacity
               key={`${price.id}-${index}`}
+              accessibilityRole="button"
               style={styles.activityCard}
               disabled={!price.barcode?.trim()}
               onPress={() => router.push(`/product/${price.barcode}`)}
             >
               <View style={styles.activityContent}>
-                {price.imageUrl ? (
-                  <Image source={{ uri: price.imageUrl }} style={styles.activityImage} />
-                ) : (
-                  <View style={styles.placeholderActivityImage}>
-                    <Search size={20} color="#CBD5E1" />
-                  </View>
-                )}
+                <RecentProductImage key={price.imageUrl || ''} imageUrl={price.imageUrl} />
                 <View style={styles.activityInfo}>
                   <View style={styles.activityHeader}>
                     <Text
@@ -114,13 +138,13 @@ export default function HomeScreen() {
               </View>
             </TouchableOpacity>
           ))
-        ) : (
+        ) : status === 'ready' ? (
           <View style={styles.emptyActivityCard}>
             <Text style={styles.emptyActivityText}>
               {t('no_products_found')}
             </Text>
           </View>
-        )}
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -134,8 +158,8 @@ const styles = StyleSheet.create({
   header: {
     paddingTop: 60,
     paddingHorizontal: 20,
-    paddingBottom: 20,
-    backgroundColor: '#3A7DE8',
+    paddingBottom: 24,
+    backgroundColor: '#1D4ED8',
   },
   title: {
     fontSize: 32,
@@ -148,37 +172,33 @@ const styles = StyleSheet.create({
     color: '#E0E7FF',
   },
   statsCard: {
-    backgroundColor: '#FFFFFF',
     marginHorizontal: 20,
-    marginTop: -10,
-    borderRadius: 12,
+    marginTop: 20,
     flexDirection: 'row',
-    paddingVertical: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    gap: 12,
   },
   statItem: {
     flex: 1,
-    alignItems: 'center',
+    minWidth: 0,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
   },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 4,
+  savingsCard: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' },
+  pricesCard: { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' },
+  savingsText: { color: '#065F46' },
+  pricesText: { color: '#1E40AF' },
+  statNumber: { fontSize: 24, fontWeight: '700' },
+  statLabel: { fontSize: 13, fontWeight: '600' },
+  scanButton: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    marginHorizontal: 20, marginTop: 16, minHeight: 58, borderRadius: 12,
+    backgroundColor: '#1D4ED8', gap: 10, padding: 14,
   },
-  statLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  statDivider: {
-    width: 1,
-    backgroundColor: '#E5E7EB',
-    marginVertical: 10,
-  },
+  scanButtonText: { fontSize: 17, color: '#FFFFFF', fontWeight: '700' },
+  feedback: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  feedbackText: { flexShrink: 1, fontSize: 14, color: '#475569' },
   sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
@@ -187,7 +207,7 @@ const styles = StyleSheet.create({
   },
   recentActivity: {
     paddingHorizontal: 20,
-    marginTop: 30,
+    marginTop: 24,
     marginBottom: 40,
   },
   activityCard: {
@@ -239,7 +259,7 @@ const styles = StyleSheet.create({
   activityPrice: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#10B981',
+    color: '#047857',
   },
   activityDetails: {
     flexDirection: 'row',
@@ -253,7 +273,7 @@ const styles = StyleSheet.create({
   },
   activityTime: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: '#6B7280',
   },
   emptyActivityCard: {
     backgroundColor: '#FFFFFF',

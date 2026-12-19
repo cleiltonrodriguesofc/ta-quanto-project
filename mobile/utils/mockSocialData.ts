@@ -11,10 +11,10 @@ export const MOCK_POSTS: SocialPost[] = [
         },
         timestamp: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // 30 mins ago
         content: {
-            text: 'Found this amazing deal on coffee today! ☕️',
+            text: 'Encontrei esta ótima oferta de café hoje! ☕️',
             imageUrl: 'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?q=80&w=1000&auto=format&fit=crop',
-            productName: 'Premium Coffee',
-            supermarket: 'SuperMarket Plus',
+            productName: 'Café especial',
+            supermarket: 'Supermercado Plus',
             barcode: '7891000053508'
         },
         likes: 24,
@@ -31,9 +31,9 @@ export const MOCK_POSTS: SocialPost[] = [
         },
         timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(), // 2 hours ago
         content: {
-            productName: 'Milk 1L',
+            productName: 'Leite 1 L',
             price: 4.50,
-            supermarket: 'City Market',
+            supermarket: 'Mercado da Cidade',
             barcode: '7896005800009'
         },
         likes: 12,
@@ -49,10 +49,10 @@ export const MOCK_POSTS: SocialPost[] = [
         },
         timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(), // 5 hours ago
         content: {
-            text: 'Weekend Special! 50% off on all fresh vegetables. 🥦🥕',
+            text: 'Oferta de fim de semana! 50% de desconto nas verduras frescas. 🥦🥕',
             imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=1000&auto=format&fit=crop',
-            productName: 'Fresh Vegetables',
-            supermarket: 'Green Grocer',
+            productName: 'Verduras frescas',
+            supermarket: 'Hortifrúti',
             price: 2.99,
             oldPrice: 5.99,
             barcode: '7891000248703'
@@ -70,7 +70,7 @@ export const MOCK_POSTS: SocialPost[] = [
         },
         timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // 1 day ago
         content: {
-            text: 'Does anyone know if the new bakery downtown has gluten-free bread?',
+            text: 'Alguém sabe se a nova padaria do centro tem pão sem glúten?',
         },
         likes: 8,
         comments: 15,

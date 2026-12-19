@@ -15,8 +15,8 @@ export function useSupermarkets() {
         const data = await getSupermarketsUseCase.execute();
         setSupermarkets(data as unknown as Supermarket[]);
         if (data.length > 0) setNearestSupermarket(data[0] as unknown as Supermarket);
-      } catch (err: any) {
-        setError(err.message || 'Failed to fetch supermarkets');
+      } catch {
+        setError('Não foi possível buscar supermercados.');
       } finally {
         setIsLoading(false);
       }
