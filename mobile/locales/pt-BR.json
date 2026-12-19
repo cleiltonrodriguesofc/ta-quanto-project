@@ -268,5 +268,7 @@
     "no_address": "Endereço não informado",
     "unknown_supermarket": "Supermercado não informado",
     "home_welcome": "Bem-vindo!",
-    "home_prices_unavailable": "Não foi possível carregar os preços."
+    "home_prices_unavailable": "Não foi possível carregar os preços.",
+    "home_stats_loading": "Carregando indicadores...",
+    "home_stats_unavailable": "Indicadores indisponíveis no momento."
 }

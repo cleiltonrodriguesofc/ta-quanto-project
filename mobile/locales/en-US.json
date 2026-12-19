@@ -268,5 +268,7 @@
     "no_address": "Address not provided",
     "unknown_supermarket": "Supermarket not provided",
     "home_welcome": "Welcome!",
-    "home_prices_unavailable": "Couldn't load prices."
+    "home_prices_unavailable": "Couldn't load prices.",
+    "home_stats_loading": "Loading statistics...",
+    "home_stats_unavailable": "Statistics unavailable right now."
 }

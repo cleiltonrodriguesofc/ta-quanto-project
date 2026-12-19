@@ -1,12 +1,14 @@
 """
 Prices router — GET /api/v1/prices, POST /api/v1/prices
 """
+import asyncio
+import time
 from datetime import datetime, timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, func
+from sqlalchemy import select, desc, func, case, literal
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel
 from app.core.infrastructure.auth.dependencies import get_current_user
@@ -28,6 +30,83 @@ class PriceOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class PriceStatsOut(BaseModel):
+    prices_count: int
+    potential_savings: float
+
+
+# Cache curto por processo para que a tela inicial não consulte toda a tabela
+# a cada abertura. Uma contribuição concluída invalida o resultado.
+_STATS_TTL_SECONDS = 60
+_stats_cache: tuple[float, PriceStatsOut] | None = None
+_stats_generation = 0
+_stats_lock = asyncio.Lock()
+
+
+def _invalidate_stats() -> None:
+    global _stats_cache, _stats_generation
+    _stats_cache = None
+    _stats_generation += 1
+
+
+async def _calculate_price_stats(db: AsyncSession) -> PriceStatsOut:
+    # Um produto identificado pelo código de barras não pode se misturar
+    # com um registro legado sem código. Para estes, usamos o nome normalizado.
+    barcode = func.nullif(func.trim(PriceModel.barcode), "")
+    name = func.lower(func.trim(PriceModel.product_name))
+    product_key = case(
+        (barcode.is_not(None), literal("gtin:") + barcode),
+        else_=literal("name:") + name,
+    )
+    store_key = func.lower(func.trim(PriceModel.supermarket))
+
+    latest = select(
+        product_key.label("product_key"),
+        func.round(PriceModel.price * 100).label("cents"),
+        func.row_number().over(
+            partition_by=(product_key, store_key),
+            order_by=(PriceModel.created_at.desc(), PriceModel.id.desc()),
+        ).label("position"),
+    ).where(
+        store_key != "",
+        (barcode.is_not(None)) | (name.not_in(("", "unknown product", "produto desconhecido"))),
+    ).subquery()
+
+    # Somente a cotação mais recente de cada produto em cada supermercado.
+    # Trabalhar em centavos evita acumular diferenças de ponto flutuante.
+    ranges = select(
+        (func.max(latest.c.cents) - func.min(latest.c.cents)).label("difference"),
+    ).where(
+        latest.c.position == 1,
+        latest.c.cents > 0,
+    ).group_by(latest.c.product_key).subquery()
+
+    total_count = select(func.count()).select_from(PriceModel).scalar_subquery()
+    stmt = select(
+        total_count.label("prices_count"),
+        func.coalesce(func.sum(ranges.c.difference), 0).label("savings_cents"),
+    ).select_from(ranges)
+    row = (await db.execute(stmt)).one()
+    return PriceStatsOut(
+        prices_count=row.prices_count,
+        potential_savings=float(row.savings_cents) / 100,
+    )
+
+
+@router.get("/stats", response_model=PriceStatsOut)
+async def get_price_stats(db: AsyncSession = Depends(get_db)):
+    global _stats_cache
+    async with _stats_lock:
+        if _stats_cache is not None and time.monotonic() < _stats_cache[0]:
+            return _stats_cache[1]
+        generation = _stats_generation
+        stats = await _calculate_price_stats(db)
+        # Uma gravação durante a consulta não pode recolocar dados antigos no cache.
+        if generation == _stats_generation:
+            _stats_cache = (time.monotonic() + _STATS_TTL_SECONDS, stats)
+        return stats
 
 
 class RegisterPriceRequest(BaseModel):
@@ -177,6 +256,7 @@ async def register_price(
         product.image_url = image_url or product.image_url
 
     await db.commit()
+    _invalidate_stats()
     await db.refresh(price)
     return _to_out(price)
 
