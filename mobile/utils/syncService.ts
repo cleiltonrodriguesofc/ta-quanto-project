@@ -29,11 +29,20 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
   try {
     const offlinePrices = (await asyncStoragePriceRepository.getPending()).filter(price => price.userId === owner);
     if (offlinePrices.length > 0) {
+      // Storage returns newest first. Never overwrite a correction with the earlier amount.
+      const groups = new Map<string, typeof offlinePrices>();
       for (const price of offlinePrices) {
+        const key = JSON.stringify([price.barcode, price.supermarket.trim().toLowerCase()]);
+        const group = groups.get(key);
+        if (group) group.push(price);
+        else groups.set(key, [price]);
+      }
+      for (const group of groups.values()) {
+        const price = group[0];
         if (await getAuthenticatedUserId() !== owner) break;
         try {
           await apiPriceRepository.add(price);
-          await asyncStoragePriceRepository.markSynced([price.id]);
+          await asyncStoragePriceRepository.markSynced(group.map(item => item.id));
           syncedCount += 1;
         } catch (error: any) {
           errors.push(error?.message || 'Price sync failed');
