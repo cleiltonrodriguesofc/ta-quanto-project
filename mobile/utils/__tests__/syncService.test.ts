@@ -7,9 +7,9 @@ jest.mock('../authenticatedUser');
 jest.mock('../storage', () => ({ saveLocalSupermarkets: jest.fn() }));
 jest.mock('@/src/application', () => ({ getSupermarketsUseCase: { execute: jest.fn() } }));
 jest.mock('@/src/infrastructure/storage', () => ({
-  asyncStoragePriceRepository: { getPending: jest.fn(), markSynced: jest.fn() },
+  asyncStoragePriceRepository: { getPending: jest.fn(), markSynced: jest.fn(), getPendingPhotos: jest.fn(async () => []), queuePhoto: jest.fn(), markPhotoSynced: jest.fn() },
 }));
-jest.mock('@/src/infrastructure/api', () => ({ apiPriceRepository: { add: jest.fn() } }));
+jest.mock('@/src/infrastructure/api', () => ({ apiPriceRepository: { add: jest.fn(), attachPhoto: jest.fn() } }));
 
 describe('account-scoped offline sync', () => {
   it('sends only the authenticated account contributions; preserves unknown ownership', async () => {
@@ -22,5 +22,20 @@ describe('account-scoped offline sync', () => {
     expect(apiPriceRepository.add).toHaveBeenCalledTimes(1);
     expect(apiPriceRepository.add).toHaveBeenCalledWith(mine);
     expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['mine', 'older']);
+  });
+  it('publishes a price independently from a failed photo upload', async () => {
+    const mine = { id: 'local', userId: 'mine', barcode: '123', productName: 'Café', supermarket: 'Mercado', price: 9,
+      timestamp: '2026-12-18', imageUrl: 'file:///documents/photo.jpg' };
+    const pending = { id: 'remote', uri: mine.imageUrl, localIds: [mine.id], owner: 'mine' };
+    jest.mocked(getAuthenticatedUserId).mockResolvedValue('mine');
+    jest.mocked(asyncStoragePriceRepository.getPending).mockResolvedValue([mine]);
+    jest.mocked(apiPriceRepository.add).mockResolvedValue({ ...mine, id: 'remote' });
+    jest.mocked(asyncStoragePriceRepository.getPendingPhotos).mockResolvedValue([pending]);
+    jest.mocked(apiPriceRepository.attachPhoto).mockRejectedValue(new Error('offline'));
+    const result = await syncOfflineData();
+    expect(result.syncedCount).toBe(1);
+    expect(asyncStoragePriceRepository.queuePhoto).toHaveBeenCalledWith(pending);
+    expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['local']);
+    expect(asyncStoragePriceRepository.markPhotoSynced).not.toHaveBeenCalled();
   });
 });

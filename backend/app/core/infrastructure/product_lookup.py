@@ -133,13 +133,13 @@ async def _si5(client, barcode):
 async def lookup_free_product(client: httpx.AsyncClient, barcode: str) -> dict | None:
     if not re.fullmatch(r"[0-9]{8,14}", barcode):
         return None
-    providers = [_facts, _prodbr]
+    providers = []
     if _valid_gtin(barcode):
         if settings.oscbr_username and settings.oscbr_password:
             providers.append(_oscbr)
         if settings.si5_api_token:
             providers.append(_si5)
-    for provider in providers:
+    async def query(provider):
         try:
             async with asyncio.timeout(2.5):
                 product = await provider(client, barcode)
@@ -150,4 +150,22 @@ async def lookup_free_product(client: httpx.AsyncClient, barcode: str) -> dict |
                 logger.info("%s returned HTTP %s", provider.__name__, exc.response.status_code)
         except (TimeoutError, httpx.RequestError, ValueError, TypeError, KeyError, AttributeError):
             logger.info("%s lookup unavailable", provider.__name__)
-    return None
+        return None
+
+    async def first_valid(group):
+        tasks = [asyncio.create_task(query(provider)) for provider in group]
+        try:
+            for task in asyncio.as_completed(tasks):
+                result = await task
+                if result is not None:
+                    return result
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+        return None
+
+    # Public catalogs race first; only use metered credentials after both miss.
+    public = await first_valid([_facts, _prodbr])
+    return public if public is not None else await first_valid(providers)

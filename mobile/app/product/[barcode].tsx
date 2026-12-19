@@ -94,9 +94,10 @@ export default function ProductDetailsScreen() {
         const byStore = new Map<string, PriceEntry>();
         let mostRecent: PriceEntry | undefined;
         for (const price of prices) {
-            const previous = byStore.get(price.supermarket);
+            const storeKey = price.supermarket.trim().toLowerCase();
+            const previous = byStore.get(storeKey);
             if (!previous || Date.parse(price.timestamp) > Date.parse(previous.timestamp)) {
-                byStore.set(price.supermarket, price);
+                byStore.set(storeKey, price);
             }
             if (getIdentifiedProductName(price.productName, barcode) &&
                 (!mostRecent || Date.parse(price.timestamp) > Date.parse(mostRecent.timestamp))) {
@@ -125,7 +126,7 @@ export default function ProductDetailsScreen() {
     const showRegisterProduct = !isSearching && !productInfo.productName;
     const selectedSupermarket = selectedPriceStore ?? currentStore ?? stats?.minSupermarket;
     const currentSupermarketPrice = latestPrices.find(price =>
-        price.supermarket === (currentStore ?? selectedSupermarket)
+        price.supermarket.trim().toLowerCase() === (currentStore ?? selectedSupermarket)?.trim().toLowerCase()
     );
 
     // An existing price in another supermarket does not fill the gap in the selected store.

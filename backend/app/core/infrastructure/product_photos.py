@@ -1,0 +1,65 @@
+"""Bounded JPEG re-encoding and server-only Supabase Storage upload."""
+import asyncio
+import base64
+import binascii
+import hashlib
+import io
+from urllib.parse import quote
+
+import httpx
+from fastapi import HTTPException
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from app.config import settings
+
+MAX_SOURCE_BYTES = 4_200_000
+MAX_OUTPUT_BYTES = 1_000_000
+MAX_SIDE = 1600
+_photo_workers = asyncio.Semaphore(2)
+
+
+def compress_photo(encoded: str) -> bytes:
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        if len(raw) > MAX_SOURCE_BYTES:
+            raise ValueError()
+        with Image.open(io.BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as image:
+            if image.width * image.height > 20_000_000:
+                raise ValueError()
+            photo = ImageOps.exif_transpose(image).convert("RGB")
+            photo.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+            for quality in (88, 85, 82):
+                output = io.BytesIO()
+                # Re-encoding strips EXIF (including GPS) and avoids copying metadata.
+                photo.save(output, format="JPEG", quality=quality, optimize=True)
+                if output.tell() <= MAX_OUTPUT_BYTES:
+                    return output.getvalue()
+    except (ValueError, binascii.Error, OSError, UnidentifiedImageError, Image.DecompressionBombError):
+        raise HTTPException(422, "Foto inválida ou muito grande") from None
+    raise HTTPException(422, "Foto muito detalhada; tire outra foto do produto")
+
+
+async def store_product_photo(encoded: str) -> str:
+    if not settings.supabase_url.startswith("https://") or not settings.supabase_service_role_key:
+        raise HTTPException(503, "Armazenamento de fotos ainda não configurado")
+    async with _photo_workers:
+        data = await asyncio.to_thread(compress_photo, encoded)
+        # Content-addressed objects: retrying the same image does not create duplicates.
+        digest = hashlib.sha256(data).hexdigest()
+        bucket = quote(settings.supabase_product_photo_bucket, safe="")
+        path = f"{digest[:2]}/{digest}.jpg"
+        base = settings.supabase_url.rstrip("/") + "/storage/v1/object"
+        key = settings.supabase_service_role_key
+        try:
+            async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
+                response = await client.post(f"{base}/{bucket}/{path}", content=data, headers={
+                    "Authorization": f"Bearer {key}",
+                    "apikey": key,
+                    "Content-Type": "image/jpeg",
+                    "Cache-Control": "max-age=31536000",
+                    "x-upsert": "true",
+                })
+                response.raise_for_status()
+        except httpx.HTTPError:
+            raise HTTPException(503, "Não foi possível salvar a foto agora") from None
+        return f"{base}/public/{bucket}/{path}"

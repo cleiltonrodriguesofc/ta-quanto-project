@@ -5,6 +5,7 @@ import asyncio
 import time
 from datetime import datetime, timedelta
 from typing import Optional
+from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,7 @@ from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel
 from app.core.infrastructure.auth.dependencies import get_current_user
 from app.core.infrastructure.product_lookup import is_identified_product_name
+from app.core.infrastructure.product_photos import store_product_photo
 
 router = APIRouter(prefix="/api/v1/prices", tags=["prices"])
 
@@ -138,19 +140,65 @@ class RegisterPriceRequest(BaseModel):
 
 @router.get("/", response_model=list[PriceOut])
 async def get_prices(
-    limit: int = Query(50, le=200),
+    limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(PriceModel).order_by(desc(PriceModel.created_at)).limit(limit))
-    return [_to_out(p) for p in result.scalars().all()]
+    result = await db.execute(select(PriceModel, ProductModel.image_url).outerjoin(
+        ProductModel, ProductModel.barcode == PriceModel.barcode).order_by(desc(PriceModel.created_at)).limit(limit))
+    return [_to_out(p, image) for p, image in result.all()]
+
+
+@router.get("/current-products", response_model=list[PriceOut])
+async def get_current_products(
+    limit: int = Query(40, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    q: str = Query("", max_length=100),
+    db: AsyncSession = Depends(get_db),
+):
+    # First choose the newest report per barcode/store, then the cheapest
+    # among those current prices. A historic low cannot become today's offer.
+    latest = select(PriceModel.id.label("id"), PriceModel.barcode.label("barcode"),
+        PriceModel.price.label("price"), PriceModel.created_at.label("created_at"),
+        func.row_number().over(partition_by=(PriceModel.barcode, func.lower(func.trim(PriceModel.supermarket))),
+            order_by=(PriceModel.created_at.desc(), PriceModel.id.desc())).label("position")
+    ).where(PriceModel.barcode.is_not(None), PriceModel.barcode != "").subquery()
+    best = select(latest.c.id, func.row_number().over(partition_by=latest.c.barcode,
+        order_by=(latest.c.price, latest.c.created_at.desc(), latest.c.id.desc())).label("position")
+    ).where(latest.c.position == 1, latest.c.price > 0).subquery()
+    query = select(PriceModel, ProductModel.image_url).join(best, best.c.id == PriceModel.id).outerjoin(
+        ProductModel, ProductModel.barcode == PriceModel.barcode).where(best.c.position == 1)
+    if q.strip():
+        term = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        query = query.where(PriceModel.product_name.ilike(term, escape="\\") |
+            PriceModel.brand.ilike(term, escape="\\") | PriceModel.barcode.ilike(term, escape="\\"))
+    rows = (await db.execute(query.order_by(func.lower(PriceModel.product_name), PriceModel.barcode)
+        .offset(offset).limit(limit))).all()
+    return [_to_out(price, image) for price, image in rows]
+
+
+@router.get("/recent-products", response_model=list[PriceOut])
+async def get_recent_products(db: AsyncSession = Depends(get_db)):
+    barcode = func.nullif(func.trim(PriceModel.barcode), "")
+    key = case((barcode.is_not(None), literal("gtin:") + barcode),
+               else_=literal("name:") + func.lower(func.trim(PriceModel.product_name)))
+    ranked = select(PriceModel.id.label("id"), func.row_number().over(
+        partition_by=key, order_by=(PriceModel.created_at.desc(), PriceModel.id.desc())
+    ).label("position")).subquery()
+    rows = (await db.execute(select(PriceModel, ProductModel.image_url)
+        .join(ranked, ranked.c.id == PriceModel.id)
+        .outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
+        .where(ranked.c.position == 1)
+        .order_by(PriceModel.created_at.desc(), PriceModel.id.desc()).limit(3))).all()
+    return [_to_out(price, image) for price, image in rows]
 
 
 @router.get("/barcode/{barcode}", response_model=list[PriceOut])
 async def get_prices_by_barcode(barcode: str, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
-        select(PriceModel).where(PriceModel.barcode == barcode).order_by(desc(PriceModel.created_at))
+        select(PriceModel, ProductModel.image_url).outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
+        .where(PriceModel.barcode == barcode).order_by(desc(PriceModel.created_at))
     )
-    return [_to_out(p) for p in result.scalars().all()]
+    return [_to_out(p, image) for p, image in result.all()]
 
 
 @router.get("/user/{user_id}", response_model=list[PriceOut])
@@ -261,7 +309,41 @@ async def register_price(
     return _to_out(price)
 
 
-def _to_out(p: PriceModel) -> PriceOut:
+class PricePhotoRequest(BaseModel):
+    image: str = Field(min_length=4, max_length=5_600_000)
+
+
+@router.post("/{price_id}/photo", response_model=PriceOut)
+async def attach_price_photo(
+    price_id: UUID,
+    body: PricePhotoRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
+    # A user may upload a photo only to their own contribution.
+    price = (await db.execute(select(PriceModel).where(PriceModel.id == str(price_id),
+        PriceModel.user_id == current_user.id))).scalar_one_or_none()
+    if price is None:
+        raise HTTPException(404, "Preço não encontrado")
+    barcode = price.barcode
+    owner_id = current_user.id
+    # Release the connection while doing CPU/network work.
+    await db.commit()
+    image_url = await store_product_photo(body.image)
+    price = (await db.execute(select(PriceModel).where(PriceModel.id == str(price_id),
+        PriceModel.user_id == owner_id))).scalar_one_or_none()
+    if price is None:
+        raise HTTPException(404, "Preço não encontrado")
+    price.image_url = image_url
+    product = (await db.execute(select(ProductModel).where(ProductModel.barcode == barcode))).scalar_one_or_none()
+    if product is not None:
+        product.image_url = image_url
+    await db.commit()
+    await db.refresh(price)
+    return _to_out(price)
+
+
+def _to_out(p: PriceModel, catalog_image: str | None = None) -> PriceOut:
     return PriceOut(
         id=str(p.id),
         product_name=p.product_name,
@@ -269,7 +351,7 @@ def _to_out(p: PriceModel) -> PriceOut:
         price=p.price,
         supermarket=p.supermarket,
         brand=p.brand,
-        image_url=p.image_url,
+        image_url=catalog_image or p.image_url,
         user_id=str(p.user_id) if p.user_id else None,
         created_at=p.created_at.isoformat() + "Z",
     )

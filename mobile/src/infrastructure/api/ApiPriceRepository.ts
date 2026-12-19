@@ -1,5 +1,6 @@
 import { IPriceRepository } from '../../domain/repositories/IPriceRepository';
 import { Price, NewPrice } from '../../domain/entities/Price';
+import { readProductPhoto } from '@/utils/productPhoto';
 import { apiClient } from './apiClient';
 
 export class ApiPriceRepository implements IPriceRepository {
@@ -65,6 +66,12 @@ export class ApiPriceRepository implements IPriceRepository {
       console.error('Erro ao registrar preço na API', error);
       throw error;
     }
+  }
+
+  async attachPhoto(priceId: string, uri: string): Promise<Price> {
+    const image = await readProductPhoto(uri);
+    const response = await apiClient.post(`/api/v1/prices/${encodeURIComponent(priceId)}/photo`, { image }, { timeout: 25000 });
+    return this.mapToPrice(response.data);
   }
 
   async batchUpload(prices: NewPrice[]): Promise<void> {

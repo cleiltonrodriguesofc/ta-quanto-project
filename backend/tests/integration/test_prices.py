@@ -276,3 +276,28 @@ async def test_stats_use_latest_price_per_store_and_count_every_database_row(cli
             await db.execute(delete(ProductModel).where(ProductModel.barcode.in_(barcodes)))
             await db.commit()
         _invalidate_stats()
+
+
+@pytest.mark.asyncio
+async def test_current_product_price_ignores_historical_low(client, engine):
+    from datetime import datetime, timedelta
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.core.infrastructure.database.models import PriceModel
+
+    now = datetime.utcnow()
+    barcode = "7890000012348"
+    async with async_sessionmaker(engine)() as db:
+        db.add_all([
+            PriceModel(product_name="Produto piloto exclusivo", barcode=barcode, supermarket="Loja A", price=1, created_at=now - timedelta(days=1)),
+            PriceModel(product_name="Produto piloto exclusivo", barcode=barcode, supermarket=" loja a ", price=9, created_at=now),
+            PriceModel(product_name="Produto piloto exclusivo", barcode=barcode, supermarket="Loja B", price=7, created_at=now),
+        ])
+        await db.commit()
+    result = await client.get("/api/v1/prices/current-products", params={"q": barcode})
+    assert result.status_code == 200
+    assert len(result.json()) == 1
+    assert result.json()[0]["price"] == 7
+    recent = await client.get("/api/v1/prices/recent-products")
+    assert recent.status_code == 200
+    barcodes = [item["barcode"] for item in recent.json()]
+    assert len(barcodes) == len(set(barcodes))

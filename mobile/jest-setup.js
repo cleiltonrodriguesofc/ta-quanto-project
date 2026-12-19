@@ -136,3 +136,16 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(async () => {}),
   deleteItemAsync: jest.fn(async () => {}),
 }));
+
+jest.mock('expo-file-system/legacy', () => ({
+  documentDirectory: 'file:///documents/',
+  makeDirectoryAsync: jest.fn(async () => {}),
+  copyAsync: jest.fn(async () => {}),
+  getInfoAsync: jest.fn(async () => ({ exists: true, size: 100 })),
+  readAsStringAsync: jest.fn(async () => 'abcd'),
+  EncodingType: { Base64: 'base64' },
+}));
+jest.mock('expo-image-manipulator', () => ({
+  manipulateAsync: jest.fn(async (uri) => ({ uri, width: 100, height: 100, base64: 'abcd' })),
+  SaveFormat: { JPEG: 'jpeg' },
+}));
