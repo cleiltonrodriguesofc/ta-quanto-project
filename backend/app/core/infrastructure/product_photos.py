@@ -40,7 +40,8 @@ def compress_photo(encoded: str) -> bytes:
 
 
 async def store_product_photo(encoded: str) -> str:
-    if not settings.supabase_url.startswith("https://") or not settings.supabase_service_role_key:
+    key = settings.supabase_secret_key or settings.supabase_service_role_key
+    if not settings.supabase_url.startswith("https://") or not key:
         raise HTTPException(503, "Armazenamento de fotos ainda não configurado")
     async with _photo_workers:
         data = await asyncio.to_thread(compress_photo, encoded)
@@ -49,16 +50,17 @@ async def store_product_photo(encoded: str) -> str:
         bucket = quote(settings.supabase_product_photo_bucket, safe="")
         path = f"{digest[:2]}/{digest}.jpg"
         base = settings.supabase_url.rstrip("/") + "/storage/v1/object"
-        key = settings.supabase_service_role_key
         try:
             async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
-                response = await client.post(f"{base}/{bucket}/{path}", content=data, headers={
-                    "Authorization": f"Bearer {key}",
+                headers = {
                     "apikey": key,
                     "Content-Type": "image/jpeg",
                     "Cache-Control": "max-age=31536000",
                     "x-upsert": "true",
-                })
+                }
+                if not key.startswith("sb_secret_"):
+                    headers["Authorization"] = f"Bearer {key}"
+                response = await client.post(f"{base}/{bucket}/{path}", content=data, headers=headers)
                 response.raise_for_status()
         except httpx.HTTPError:
             raise HTTPException(503, "Não foi possível salvar a foto agora") from None

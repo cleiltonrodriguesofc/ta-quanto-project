@@ -29,11 +29,13 @@ export default function ProductsScreen() {
     const generation = useRef(0);
     const pageBusy = useRef(false);
     const [hasMore, setHasMore] = useState(false);
+    const [fetching, setFetching] = useState(false);
 
     const loadData = async (query: string, append = false) => {
         if (append && (!hasMore || pageBusy.current)) return;
         const request = append ? generation.current : ++generation.current;
         pageBusy.current = true;
+        setFetching(true);
         const offset = append ? products.length : 0;
         try {
             const data = await getProducts(query, offset);
@@ -43,6 +45,7 @@ export default function ProductsScreen() {
         } finally {
             if (request === generation.current) {
                 pageBusy.current = false;
+                setFetching(false);
                 setLoading(false);
                 setRefreshing(false);
             }
@@ -136,6 +139,7 @@ export default function ProductsScreen() {
                     data={products}
                     onEndReached={() => { void loadData(searchQuery, true); }}
                     onEndReachedThreshold={0.4}
+                    ListFooterComponent={fetching ? <ActivityIndicator color="#3A7DE8" accessibilityLabel={t('loading')} /> : null}
                     renderItem={renderItem}
                     keyExtractor={(item) => item.barcode}
                     contentContainerStyle={styles.list}

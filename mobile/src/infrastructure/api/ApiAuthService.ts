@@ -1,6 +1,6 @@
 import { IAuthService, AuthSession } from '../../domain/repositories/IAuthService';
 import axios from 'axios';
-import { apiClient } from './apiClient';
+import { apiClient, refreshAccessToken } from './apiClient';
 import { sessionStorage } from './sessionStorage';
 import { jwtDecode } from 'jwt-decode'; // We will need to add jwt-decode
 
@@ -88,33 +88,11 @@ export class ApiAuthService implements IAuthService {
         };
       }
 
-      // Access token expirado → tenta renovar com o refresh token
-      const refreshToken = await sessionStorage.getItem('@auth_refresh_token');
-      if (!refreshToken) return null;
-
-      try {
-        const { data } = await apiClient.post('/api/v1/auth/refresh', {
-          refresh_token: refreshToken,
-        });
-
-        if (data.access_token) {
-          await sessionStorage.setItem('@auth_access_token', data.access_token);
-          await sessionStorage.setItem('@auth_refresh_token', data.refresh_token);
-
-          const newDecoded: any = jwtDecode(data.access_token);
-          return {
-            userId: newDecoded.sub,
-            email: '',
-            accessToken: data.access_token,
-          };
-        }
-      } catch (refreshError) {
-        if (axios.isAxiosError(refreshError) && [400, 401, 403].includes(refreshError.response?.status ?? 0)) {
-          await sessionStorage.removeItem('@auth_access_token');
-          await sessionStorage.removeItem('@auth_refresh_token');
-        }
+      const refreshed = await refreshAccessToken();
+      if (refreshed) {
+        const newDecoded = jwtDecode<{ sub: string }>(refreshed);
+        return { userId: newDecoded.sub, email: '', accessToken: refreshed };
       }
-
       return null;
     } catch (error) {
       return null;
