@@ -233,3 +233,28 @@ async def test_google_flow_requires_app_proof_and_single_use_code(client, monkey
     assert response.status_code == 200
     assert response.json()["access_token"]
     assert (await client.post("/api/v1/auth/google/exchange", json=exchange)).status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_pilot_register_does_not_send_email_even_with_provider(client, monkeypatch):
+    from app.core.presentation.routers import auth
+
+    sent = []
+
+    async def capture(email, purpose, code):
+        sent.append((email, purpose, code))
+
+    monkeypatch.setattr(auth, "email_configured", lambda: True)
+    monkeypatch.setattr(auth, "send_account_code", capture)
+    monkeypatch.setattr(auth.settings, "auth_require_email_verification", False)
+    email = "pilot-direct-signup@example.com"
+    response = await client.post("/api/v1/auth/register", json={
+        "name": "Pilot User", "email": email, "password": "Senha@123",
+        "accepted_policy": True,
+    })
+    assert response.status_code == 201
+    assert response.json()["verification_required"] is False
+    assert response.json()["access_token"]
+    assert not sent
+    assert (await client.post("/api/v1/auth/forgot-password", json={"email": email})).status_code == 202
+    assert sent[0][:2] == (email, "reset")
