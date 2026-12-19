@@ -65,7 +65,7 @@ describe('HomeScreen', () => {
 
     const { getByText } = await renderHomeScreen();
 
-    expect(getByText('TaQuanto?')).toBeTruthy();
+    expect(getByText('TáQuanto?')).toBeTruthy();
     expect(getByText('welcome')).toBeTruthy();
 
     await waitFor(() => {
