@@ -1,3 +1,4 @@
+import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiAuthService } from '../src/infrastructure/api/ApiAuthService';
 import { apiClient } from '../src/infrastructure/api/apiClient';
@@ -14,7 +15,8 @@ describe('FastAPI authentication', () => {
     const session = await new ApiAuthService().signInWithEmail('user@example.com', 'secret');
     expect(apiClient.post).toHaveBeenCalledWith('/api/v1/auth/login', { email: 'user@example.com', password: 'secret' });
     expect(session.userId).toBe('account-id');
-    expect(AsyncStorage.setItem).toHaveBeenCalledWith('@auth_access_token', 'access');
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith('auth_access_token', 'access');
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
   });
 
   it('clears only session credentials on logout', async () => {
@@ -24,6 +26,8 @@ describe('FastAPI authentication', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/api/v1/auth/logout', { refresh_token: 'refresh' });
     expect(AsyncStorage.removeItem).toHaveBeenCalledWith('@auth_access_token');
     expect(AsyncStorage.removeItem).toHaveBeenCalledWith('@auth_refresh_token');
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('auth_access_token');
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('auth_refresh_token');
     expect(AsyncStorage.clear).not.toHaveBeenCalled();
   });
 });

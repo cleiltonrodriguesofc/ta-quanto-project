@@ -1,3 +1,4 @@
+import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
@@ -8,7 +9,7 @@ import {
   TextInput,
   TouchableOpacity,
   RefreshControl,
-  Image,
+
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Search, Clock, TrendingUp, User } from 'lucide-react-native';
@@ -84,13 +85,9 @@ export default function CommunityScreen() {
       onPress={() => router.push(`/product/${item.barcode}`)}
     >
       <View style={styles.cardContent}>
-        {item.imageUrl ? (
-          <Image source={{ uri: item.imageUrl }} style={styles.productImage} />
-        ) : (
-          <View style={styles.placeholderImage}>
+        <ProductImage uri={item.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage}>
             <Search size={24} color="#CBD5E1" />
-          </View>
-        )}
+          </View>} />
         <View style={styles.cardInfo}>
           <View style={styles.priceHeader}>
             <Text style={styles.productName} numberOfLines={2}>{item.productName}</Text>
