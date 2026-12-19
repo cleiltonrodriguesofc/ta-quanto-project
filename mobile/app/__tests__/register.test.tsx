@@ -117,6 +117,7 @@ describe('RegisterScreen', () => {
     });
     const form = await render(<SupermarketProvider><RegisterScreen /></SupermarketProvider>);
     expect(form.getByText('register_price')).toBeTruthy();
+    expect(form.getByLabelText('Tá Quanto aí?')).toBeTruthy();
     const input = form.getByPlaceholderText('R$ 0,00');
     expect(input.props.autoFocus).toBe(true);
     expect(input.props.showSoftInputOnFocus).toBe(false);
@@ -162,7 +163,7 @@ describe('RegisterScreen', () => {
     expect(form.getByText('saving_price')).toBeTruthy();
     expect(form.queryByText('save')).toBeNull();
     await act(async () => completeSave(savedPrice));
-    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('success', 'price_saved_locally', expect.any(Array)));
+    await waitFor(() => expect(form.getByText('Salvo com sucesso.')).toBeTruthy());
     expect(form.queryByText('saving_price')).toBeNull();
     expect(mockStorage.savePriceEntry).toHaveBeenCalledTimes(1);
   });
@@ -185,7 +186,7 @@ describe('RegisterScreen', () => {
     await fireEvent.press(form.getByText('save'));
     expect(form.getByText('saving_product_and_price')).toBeTruthy();
     await act(async () => completeSave(savedPrice));
-    await waitFor(() => expect(mockAlert).toHaveBeenCalledWith('success', 'product_and_price_saved_locally', expect.any(Array)));
+    await waitFor(() => expect(form.getByText('Salvo com sucesso.')).toBeTruthy());
   });
 
   it('should show validation error for empty required fields', async () => {
@@ -241,11 +242,7 @@ describe('RegisterScreen', () => {
     });
 
     await waitFor(() => {
-      expect(mockAlert).toHaveBeenCalledWith(
-        'success',
-        'product_and_price_saved_locally',
-        expect.any(Array)
-      );
+      expect(getByText('Salvo com sucesso.')).toBeTruthy();
     });
   });
 
@@ -319,9 +316,9 @@ describe('RegisterScreen', () => {
       expect(mockStorage.savePriceEntry).toHaveBeenCalledWith(expect.objectContaining({
         barcode: '7891000325858', productName: 'Café', supermarket: 'Mercado Novo', price: 12.5,
       }));
-      expect(mockBack).toHaveBeenCalledTimes(1);
+      expect(form.getByText('Salvo com sucesso.')).toBeTruthy();
     });
-    expect(mockAlert).toHaveBeenCalledWith('success', 'product_and_price_saved_locally');
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1), { timeout: 2500 });
   });
 
   /*
