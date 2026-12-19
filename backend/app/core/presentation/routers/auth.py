@@ -107,10 +107,15 @@ async def find_user(db: AsyncSession, email: str, lock: bool = False) -> UserMod
     return result[0] if len(result) == 1 else None
 
 
+def refresh_digest(token: str) -> str:
+    # Refresh tokens are random, high-entropy JWTs. Keep only a digest at rest.
+    return "sha256:" + hashlib.sha256(token.encode()).hexdigest()
+
+
 async def issue_tokens(db: AsyncSession, user: UserModel) -> TokenResponse:
     access = create_access_token(user.id)
     refresh, expires = create_refresh_token(user.id)
-    db.add(RefreshTokenModel(user_id=user.id, token=refresh, expires_at=expires))
+    db.add(RefreshTokenModel(user_id=user.id, token=refresh_digest(refresh), expires_at=expires))
     await db.commit()
     return TokenResponse(access_token=access, refresh_token=refresh)
 
@@ -277,7 +282,7 @@ async def refresh(body: RefreshRequest, db: AsyncSession = Depends(get_db)):
     if not user or not user.is_active:
         raise HTTPException(401, "Usuário não encontrado")
     result = await db.execute(select(RefreshTokenModel).where(
-        RefreshTokenModel.token == body.refresh_token,
+        RefreshTokenModel.token.in_((refresh_digest(body.refresh_token), body.refresh_token)),
         RefreshTokenModel.user_id == user.id,
         RefreshTokenModel.revoked == False,
         RefreshTokenModel.expires_at > now_utc(),
@@ -286,13 +291,15 @@ async def refresh(body: RefreshRequest, db: AsyncSession = Depends(get_db)):
     if not record:
         raise HTTPException(401, "Refresh token expirado ou revogado")
     record.revoked = True
+    record.token = refresh_digest(body.refresh_token)  # Upgrade legacy records when used.
     return await issue_tokens(db, user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(body: RefreshRequest, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(RefreshTokenModel).where(RefreshTokenModel.token == body.refresh_token))
+    result = await db.execute(select(RefreshTokenModel).where(RefreshTokenModel.token.in_((refresh_digest(body.refresh_token), body.refresh_token))))
     record = result.scalar_one_or_none()
     if record:
         record.revoked = True
+        record.token = refresh_digest(body.refresh_token)
         await db.commit()
