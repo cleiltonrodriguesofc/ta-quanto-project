@@ -57,7 +57,7 @@ export default function LoginScreen() {
                 <View style={styles.inputContainer}>
                     <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
                     <TextInput
-                        style={styles.input}
+                        style={styles.input} placeholderTextColor="#666666" cursorColor="#000000"
                         placeholder="E-mail"
                         value={email}
                         onChangeText={setEmail}
@@ -69,7 +69,7 @@ export default function LoginScreen() {
                 <View style={styles.inputContainer}>
                     <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
                     <TextInput
-                        style={styles.input}
+                        style={styles.input} placeholderTextColor="#666666" cursorColor="#000000"
                         placeholder="Senha"
                         value={password}
                         onChangeText={setPassword}
@@ -156,6 +156,7 @@ const styles = StyleSheet.create({
         flex: 1,
         height: '100%',
         fontSize: 16,
+        color: '#000000',
     },
     loginButton: {
         backgroundColor: '#3A7DE8',
