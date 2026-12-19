@@ -166,3 +166,26 @@ class AuthEmailChallenge(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     sent_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class GoogleAuthFlow(Base):
+    __tablename__ = "google_auth_flows"
+
+    state: Mapped[str] = mapped_column(String(100), primary_key=True)
+    app_challenge: Mapped[str] = mapped_column(String(64), nullable=False)
+    google_verifier: Mapped[str] = mapped_column(String(100), nullable=False)
+    nonce: Mapped[str] = mapped_column(String(100), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    accepted_policy: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    exchange_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class GoogleIdentity(Base):
+    __tablename__ = "google_identities"
+
+    subject: Mapped[str] = mapped_column(String(255), primary_key=True)
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"),
+                                        unique=True, nullable=False)

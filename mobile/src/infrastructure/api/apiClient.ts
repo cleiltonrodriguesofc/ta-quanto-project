@@ -65,7 +65,7 @@ apiClient.interceptors.response.use(
   async error => {
     const request = error.config;
     if (error.response?.status === 401 && request && !request._retry &&
-        !/\/auth\/(login|register|refresh|logout|verify-email|resend-verification|forgot-password|reset-password)\/?$/.test(request.url || '')) {
+        !/\/auth\/(login|register|refresh|logout|verify-email|resend-verification|forgot-password|reset-password|google\/start|google\/exchange)\/?$/.test(request.url || '')) {
       request._retry = true;
       try {
         // Another request may already have refreshed the token.

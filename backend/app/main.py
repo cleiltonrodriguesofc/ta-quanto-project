@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.config import settings
 from scripts.sync_product_catalog import sync_product_catalog_once
 
-from app.core.presentation.routers import packaging_ocr, auth, prices, products, users, supermarkets, basket
+from app.core.presentation.routers import packaging_ocr, auth, google_auth, prices, products, users, supermarkets, basket
 from app.core.infrastructure.database.session import engine, AsyncSessionLocal
 from app.core.infrastructure.database.models import Base, SupermarketModel
 
@@ -108,6 +108,7 @@ app.add_middleware(
 
 # Routers
 app.include_router(auth.router)
+app.include_router(google_auth.router)
 app.include_router(packaging_ocr.router)
 app.include_router(prices.router)
 app.include_router(products.router)

@@ -19,8 +19,18 @@ Official docs:
 ## Verification and recovery
 Codes are HMAC-protected in PostgreSQL, last 15 minutes, have a 60-second resend cooldown and expire after five incorrect attempts. Account recovery uses uniform request responses. Reset invalidates refresh tokens and existing access tokens via a password-change timestamp. Rate limiting is process-local (not shared across replicas); add shared gateway limits before public rollout. The additive account-state and challenge tables are created by the existing startup create_all path; no destructive migration is required. Back up the database and validate permissions/schema in staging before deploy. If verification is disabled with pending accounts, retain Gmail settings for verification/resend.
 
-## Remaining external integration
-Google user sign-in is separate from Gmail API email delivery. It requires a Google OAuth user client, Android package/signing SHA fingerprints and a real APK flow; WhatsApp sign-in requires an approved messaging provider. Neither is enabled by the Gmail sender credentials alone.
+## Separate Google user-sign-in configuration
+The mobile and backend code implement an authorization-code flow using Google OIDC, PKCE, a nonce, a verified ID token and a one-time exchange requiring the initiating app's random proof. Google tokens never reach the mobile app. Google user credentials are distinct from the Gmail sender credentials.
+
+1. In Google Cloud, configure a separate OAuth Web application client for consumer sign-in (scope openid email profile).
+2. Authorize the exact HTTPS redirect URI `https://taquanto-jv0e.onrender.com/api/v1/auth/google/callback` (adjust if the Render service changes).
+3. Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, then `GOOGLE_SIGN_IN_ENABLED=true` in Render.
+4. Set `EXPO_PUBLIC_GOOGLE_SIGN_IN_ENABLED=true` in the Android build environment (this is a non-secret feature flag). Rebuild the Android APK. The app uses its existing taquanto custom scheme to receive a one-time exchange code.
+5. Test account creation, returning sign-in, cancellation, wrong proof, replay, and existing email collision on a physical device. Existing password accounts are not automatically linked by email to prevent account takeover; sign in with password or recover it. Explicit account linking is future work.
+
+Reference: https://developers.google.com/identity/openid-connect/openid-connect
+
+WhatsApp sign-in requires a separate approved messaging provider and remains deferred until one is selected.
 
 ## Release checklist
 - CI + install pilot APK.

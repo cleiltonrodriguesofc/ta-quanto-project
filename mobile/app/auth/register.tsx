@@ -130,6 +130,11 @@ export default function RegisterScreen() {
                         )}
                     </TouchableOpacity>
 
+                    {Platform.OS !== 'web' && process.env.EXPO_PUBLIC_GOOGLE_SIGN_IN_ENABLED === 'true' && (
+                        <TouchableOpacity style={{ alignItems: 'center', padding: 16, borderWidth: 1, borderRadius: 12, borderColor: '#ddd' }} accessibilityRole="button" onPress={() => router.push('/auth/google')}>
+                            <Text style={styles.registerLinkText}>Continuar com Google</Text>
+                        </TouchableOpacity>
+                    )}
                     <View style={styles.registerLink}>
                         <Text style={styles.registerText}>Já tem conta? </Text>
                         <TouchableOpacity onPress={() => router.replace('/auth/login')}>

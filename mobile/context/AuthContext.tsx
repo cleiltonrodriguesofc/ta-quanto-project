@@ -54,7 +54,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const signInWithGoogle = async () => {
-    await authUseCases.signInWithGoogle();
+    setSession(await authUseCases.signInWithGoogle());
   };
 
   const signOut = async () => {

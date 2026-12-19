@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     jwt_secret_key: str
     auth_require_email_verification: bool = False
     auth_require_policy_acceptance: bool = False
+    google_sign_in_enabled: bool = False
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    google_oauth_redirect_uri: str = ""
     gmail_sender: str = ""
     gmail_client_id: str = ""
     gmail_client_secret: str = ""

@@ -84,8 +84,38 @@ export class ApiAuthService implements IAuthService {
   }
 
   async signInWithGoogle(): Promise<AuthSession> {
-    // To be implemented via backend later
-    throw new Error('Login com Google em desenvolvimento');
+    try {
+      const [Crypto, WebBrowser, Linking] = await Promise.all([
+        import('expo-crypto'), import('expo-web-browser'), import('expo-linking'),
+      ]);
+      const random = await Crypto.getRandomBytesAsync(32);
+      const proof = Array.from(random, value => value.toString(16).padStart(2, '0')).join('');
+      const challenge = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, proof);
+      const { data: start } = await apiClient.post('/api/v1/auth/google/start', {
+        challenge, accepted_policy: true,
+      });
+      if (typeof start.url !== 'string' || !start.url.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')) {
+        throw new Error('Resposta inválida do servidor.');
+      }
+      const redirect = 'taquanto://auth/google';
+      const response = await WebBrowser.openAuthSessionAsync(start.url, redirect);
+      if (response.type !== 'success') throw new Error('Login com Google cancelado.');
+      if (!response.url.startsWith(redirect + '?')) throw new Error('Redirecionamento inválido.');
+      const params = Linking.parse(response.url).queryParams;
+      if (params?.state !== start.state || params?.result !== 'ok' || typeof params?.code !== 'string') {
+        throw new Error('Não foi possível concluir o login com Google.');
+      }
+      const { data } = await apiClient.post('/api/v1/auth/google/exchange', {
+        state: start.state, proof, exchange_code: params.code,
+      });
+      if (!data.access_token || !data.refresh_token) throw new Error('Resposta inválida.');
+      await sessionStorage.setItem('@auth_refresh_token', data.refresh_token);
+      await sessionStorage.setItem('@auth_access_token', data.access_token);
+      return { userId: jwtDecode<{sub: string}>(data.access_token).sub, email: '', accessToken: data.access_token };
+    } catch (error) {
+      if (axios.isAxiosError(error)) throw authError(error, 'Não foi possível entrar com Google.');
+      throw error;
+    }
   }
 
   async signOut(): Promise<void> {

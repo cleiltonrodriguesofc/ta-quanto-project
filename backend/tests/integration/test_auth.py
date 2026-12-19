@@ -195,3 +195,41 @@ async def test_login_rate_limit(client):
     response = await client.post("/api/v1/auth/login", json={"email": "limit-pilot@example.com", "password": "wrong"})
     assert response.status_code == 429
     assert response.headers["Retry-After"]
+
+
+@pytest.mark.asyncio
+async def test_google_flow_requires_app_proof_and_single_use_code(client, monkeypatch):
+    import hashlib
+    from urllib.parse import urlparse, parse_qs
+    from app.core.presentation.routers import google_auth
+
+    monkeypatch.setattr(google_auth.settings, "google_sign_in_enabled", True)
+    monkeypatch.setattr(google_auth.settings, "google_oauth_client_id", "test-client")
+    monkeypatch.setattr(google_auth.settings, "google_oauth_client_secret", "test-secret")
+    monkeypatch.setattr(google_auth.settings, "google_oauth_redirect_uri", "https://example.com/callback")
+
+    async def claims(code, flow):
+        assert code == "mock-google-code"
+        return google_auth.GoogleClaims(sub="google-test-subject", email="google-new@example.com",
+                                       email_verified=True, name="Google Test", nonce=flow.nonce)
+
+    monkeypatch.setattr(google_auth, "fetch_google_claims", claims)
+    proof = "a" * 64
+    challenge = hashlib.sha256(proof.encode()).hexdigest()
+    start = await client.post("/api/v1/auth/google/start", json={
+        "challenge": challenge, "accepted_policy": True,
+    })
+    assert start.status_code == 200
+    assert start.json()["url"].startswith("https://accounts.google.com/")
+    state = start.json()["state"]
+    callback = await client.get("/api/v1/auth/google/callback", params={"state": state, "code": "mock-google-code"})
+    assert callback.status_code == 303
+    query = parse_qs(urlparse(callback.headers["location"]).query)
+    assert query["result"] == ["ok"]
+    exchange = {"state": state, "proof": proof, "exchange_code": query["code"][0]}
+    assert (await client.post("/api/v1/auth/google/exchange", json={**exchange, "proof": "b"*64})).status_code == 400
+    assert (await client.post("/api/v1/auth/google/exchange", json={**exchange, "exchange_code": "z"*43})).status_code == 400
+    response = await client.post("/api/v1/auth/google/exchange", json=exchange)
+    assert response.status_code == 200
+    assert response.json()["access_token"]
+    assert (await client.post("/api/v1/auth/google/exchange", json=exchange)).status_code == 400

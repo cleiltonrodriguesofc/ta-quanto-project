@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { VerificationRequiredError } from '@/src/infrastructure/api/ApiAuthService';
 import { useAuth } from '@/context/AuthContext';
@@ -97,6 +97,11 @@ export default function LoginScreen() {
                     )}
                 </TouchableOpacity>
 
+                {Platform.OS !== 'web' && process.env.EXPO_PUBLIC_GOOGLE_SIGN_IN_ENABLED === 'true' && (
+                    <TouchableOpacity accessibilityRole="button" style={styles.googleButton} onPress={() => router.push('/auth/google')}>
+                        <Text style={styles.googleButtonText}>Entrar com Google</Text>
+                    </TouchableOpacity>
+                )}
                 <View style={styles.registerLink}>
                     <Text style={styles.registerText}>Ainda não tem conta? </Text>
                     <TouchableOpacity onPress={() => router.push('/auth/register')}>
