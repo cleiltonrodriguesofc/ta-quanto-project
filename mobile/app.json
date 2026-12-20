@@ -8,8 +8,10 @@
     "scheme": "taquanto",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.taquanto.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.taquanto.app",
+      "icon": "./assets/images/ios-icon.png",
+      "userInterfaceStyle": "light"
     },
     "android": {
       "package": "com.taquanto.app",
@@ -44,7 +46,30 @@
         }
       ],
       "expo-status-bar",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O TáQuanto? usa a câmera para ler códigos de barras e fotografar embalagens de produtos.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "O TáQuanto? usa a câmera para ler códigos de barras e fotografar embalagens de produtos.",
+          "photosPermission": "O TáQuanto? precisa de acesso a fotos apenas para imagens de produtos.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O TáQuanto? usa sua localização enquanto o app está aberto para sugerir supermercados próximos.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

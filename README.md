@@ -289,6 +289,10 @@ An Expo/EAS account and project configuration are required. The APK has not yet 
 
 Validate these targets on an Android device in a real supermarket, with mobile connectivity, cold starts, offline registration and later synchronization. Monitor storage, database and bandwidth usage on the free-tier services.
 
+## iPhone pilot
+
+The same Expo client and FastAPI backend are used for iOS. See [iPhone pilot setup](docs/ios-pilot.md) for device registration, internal builds, TestFlight preparation and real-device checks. The iOS build and field testing are not yet validated.
+
 ## Research and product validation
 
 TáQuanto? is also an applied research project. Its motivating hypotheses should be **tested**, not presented as proven:

@@ -15,15 +15,30 @@
             },
             "env": {
                 "EXPO_PUBLIC_API_URL": "https://taquanto-jv0e.onrender.com"
+            },
+            "ios": {
+                "simulator": false
             }
         },
         "production": {
             "android": {
                 "buildType": "app-bundle"
             }
+        },
+        "ios-testflight": {
+            "distribution": "store",
+            "autoIncrement": true,
+            "ios": {
+                "simulator": false
+            },
+            "env": {
+                "EXPO_PUBLIC_API_URL": "https://taquanto-jv0e.onrender.com",
+                "EXPO_PUBLIC_GOOGLE_SIGN_IN_ENABLED": "false"
+            }
         }
     },
     "submit": {
-        "production": {}
+        "production": {},
+        "ios-testflight": {}
     }
 }
