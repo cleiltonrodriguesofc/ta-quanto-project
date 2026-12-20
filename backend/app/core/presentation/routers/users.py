@@ -1,5 +1,11 @@
 """Authenticated user profile and lightweight community contribution summary."""
 from datetime import datetime, timedelta
+import asyncio
+import base64
+import binascii
+import io
+from PIL import Image, ImageOps
+from app.core.application.gamification import lock_user
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -88,6 +94,45 @@ async def update_my_profile(
     await db.commit()
     await db.refresh(current_user)
     return await _to_out(current_user, db)
+
+
+class AvatarBody(BaseModel):
+    image: str = Field(min_length=4, max_length=1_400_000)
+    expected_user_id: str
+
+_avatar_workers = asyncio.Semaphore(2)
+
+def normalize_avatar(encoded: str) -> str:
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        if len(raw) > 1_000_000:
+            raise ValueError()
+        with Image.open(io.BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as image:
+            if image.width * image.height > 12_000_000:
+                raise ValueError()
+            image = ImageOps.exif_transpose(image).convert("RGB")
+            image.thumbnail((320, 320), Image.Resampling.LANCZOS)
+            for quality in (85, 70, 55):
+                out = io.BytesIO()
+                image.save(out, format="JPEG", quality=quality, optimize=True)
+                if out.tell() <= 70_000:
+                    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode("ascii")
+    except (ValueError, OSError, binascii.Error, Image.DecompressionBombError):
+        pass
+    raise HTTPException(422, "Foto de perfil inválida ou muito grande")
+
+@router.post("/me/avatar", response_model=UserProfileOut)
+async def upload_avatar(body: AvatarBody, db: AsyncSession = Depends(get_db), user: UserModel = Depends(get_current_user)):
+    if body.expected_user_id != str(user.id):
+        raise HTTPException(409, "Account changed")
+    user_id = user.id
+    await db.rollback()
+    async with _avatar_workers:
+        photo = await asyncio.to_thread(normalize_avatar, body.image)
+    user = await lock_user(db, user_id)
+    user.avatar_url = photo
+    await db.commit()
+    return await _to_out(user, db)
 
 
 async def _to_out(u: UserModel, db: AsyncSession) -> UserProfileOut:

@@ -8,17 +8,19 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { LinearGradient } from 'expo-linear-gradient';
 import { UserProfile, AVATAR_PRESETS } from '@/types/user';
-import { getUserProfileUseCase, saveUserProfileUseCase } from '@/src/application';
+import { getUserProfileUseCase, saveUserProfileUseCase, uploadAvatarUseCase } from '@/src/application';
 import { asyncStoragePriceRepository } from '@/src/infrastructure/storage';
 import { useAuth } from '@/context/AuthContext';
 import { calculateNextLevelProgress } from '@/utils/gamification';
 import { syncOfflineData } from '@/utils/syncService';
+import { launchImageLibraryAsync } from 'expo-image-picker';
+import { inviteFriends } from '@/utils/inviteFriends';
 
 const COLORS: Record<string, string> = {
   avatar1: '#3A7DE8', avatar2: '#10B981', avatar3: '#8B5CF6',
   avatar4: '#F59E0B', avatar5: '#EC4899', avatar6: '#6B7280',
 };
-const isRemoteAvatar = (id: string) => /^https?:\/\//i.test(id);
+const isRemoteAvatar = (id: string) => /^(https?:\/\/|data:image\/jpeg;base64,)/i.test(id);
 const availableAvatar = (id?: string) => id && (COLORS[id] || isRemoteAvatar(id)) ? id : 'avatar1';
 const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('');
 
@@ -42,7 +44,7 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<number | null>(null);
   const [legacyPending, setLegacyPending] = useState(false);
-  const [busy, setBusy] = useState<'save' | 'sync' | 'logout' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'sync' | 'logout' | 'photo' | null>(null);
   const operation = useRef(false);
   const requestId = useRef(0);
   const [editing, setEditing] = useState(false);
@@ -88,6 +90,23 @@ export default function ProfileScreen() {
     setName(current.displayName);
     setAvatar(availableAvatar(current.avatarId));
     setEditing(true);
+  };
+
+  const pickPhoto = async () => {
+    if (operation.current || !userId || !current) return;
+    operation.current = true;
+    setBusy('photo');
+    try {
+      const result = await launchImageLibraryAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [1,1], quality: 0.8 });
+      if (result.canceled) return;
+      const saved = await uploadAvatarUseCase.execute(userId, result.assets[0].uri);
+      setAvatar(saved);
+      setProfile(prev => prev?.id === userId ? { ...prev, avatarId: saved } : prev);
+      setSource('server');
+      Alert.alert('Foto atualizada', 'A foto é visível apenas na tua conta.');
+    } catch {
+      Alert.alert('Não foi possível salvar a foto', 'Tente outra imagem ou confira a conexão.');
+    } finally { operation.current = false; setBusy(null); }
   };
 
   const saveProfile = async () => {
@@ -196,6 +215,8 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <View style={styles.avatarEdit}><Avatar id={avatar} name={name} /></View>
+          <TouchableOpacity style={styles.secondary} disabled={!!busy} onPress={() => { void pickPhoto(); }} accessibilityRole="button"><Text style={styles.link}>{busy === 'photo' ? 'Salvando foto…' : 'Escolher foto de perfil'}</Text></TouchableOpacity>
+          <Text style={styles.muted}>A foto é privada. Escolha um avatar abaixo e salve para removê-la.</Text>
           <Text style={styles.label}>{t('choose_avatar')}</Text>
           <View style={styles.avatarOptions}>
             {AVATAR_PRESETS.map(id => <TouchableOpacity key={id} accessibilityRole="radio" accessibilityState={{ selected: avatar === id }} accessibilityLabel={t('profile_avatar_option', { number: id.slice(-1) })} disabled={!!busy} onPress={() => setAvatar(id)} style={[styles.avatarOption, { backgroundColor: COLORS[id] }, avatar === id && styles.avatarSelected]}>
@@ -245,6 +266,8 @@ export default function ProfileScreen() {
       <View style={styles.body}>
         {loading && <View style={styles.status} accessibilityLiveRegion="polite"><ActivityIndicator color="#2563EB" /><Text style={styles.statusText}>{t('profile_loading')}</Text></View>}
         {source !== 'server' && <View style={styles.warning}><Text style={styles.statusText}>{t('profile_cached')}</Text><TouchableOpacity disabled={loading || !!busy} onPress={() => { void loadProfile(); }}><Text style={styles.link}>{t('retry_lookup')}</Text></TouchableOpacity></View>}
+        <TouchableOpacity style={styles.primary} onPress={() => router.push('/rewards')} accessibilityRole="button"><Award color="#FFFFFF" size={20}/><Text style={styles.primaryText}>Missões, ranking e conquistas</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.secondary} onPress={() => { void inviteFriends().catch(() => Alert.alert('Não foi possível compartilhar')); }} accessibilityRole="button"><Text style={styles.link}>Convidar amigos</Text></TouchableOpacity>
         <Text style={styles.sectionTitle}>{t('my_contributions')}</Text>
         <View style={styles.metrics}>
           {metrics.map(({ label, value, icon: Icon, color, bg }) => <View key={label} style={styles.metric}>

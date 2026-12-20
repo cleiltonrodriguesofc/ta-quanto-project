@@ -1,6 +1,7 @@
 import { IUserRepository } from '../../domain/repositories/IUserRepository';
 import { User } from '../../domain/entities/User';
 import { apiClient } from './apiClient';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 
 interface ProfileResponse {
   id: string;
@@ -58,13 +59,17 @@ export class ApiUserRepository implements IUserRepository {
   async save(user: User): Promise<void> {
     const response = await apiClient.put<ProfileResponse>('/api/v1/users/me', {
       name: user.displayName,
-      avatar_url: user.avatarId,
+      avatar_url: user.avatarId?.startsWith('data:image/jpeg;base64,') ? undefined : user.avatarId,
       expected_user_id: user.id,
     });
     if (response.data.id !== user.id) throw new Error('Account changed while saving profile');
   }
 
-  async uploadAvatar(_userId: string, _localUri: string): Promise<string> {
-    throw new Error('Remote avatar upload is not available');
+  async uploadAvatar(userId: string, localUri: string): Promise<string> {
+    const photo = await manipulateAsync(localUri, [{ resize: { width: 480 } }], { format: SaveFormat.JPEG, compress: 0.8, base64: true });
+    if (!photo.base64 || photo.base64.length > 1_400_000) throw new Error('Foto muito grande');
+    const { data } = await apiClient.post<ProfileResponse>('/api/v1/users/me/avatar', { image: photo.base64, expected_user_id: userId });
+    if (data.id !== userId || !data.avatar_url?.startsWith('data:image/jpeg;base64,')) throw new Error('Foto indisponível');
+    return data.avatar_url;
   }
 }

@@ -199,3 +199,39 @@ class GoogleIdentity(Base):
     subject: Mapped[str] = mapped_column(String(255), primary_key=True)
     user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"),
                                         unique=True, nullable=False)
+
+
+# Additive gamification tables; existing lifetime XP and accounts are preserved.
+class GameEvent(Base):
+    __tablename__ = "game_events"
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    xp: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    helped_user_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+
+class GamePreferences(Base):
+    __tablename__ = "game_preferences"
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    alias: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    ranking: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    count_views: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    room: Mapped[str | None] = mapped_column(String(24), nullable=True, index=True)
+
+
+class GameWatch(Base):
+    __tablename__ = "game_watches"
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    barcode: Mapped[str] = mapped_column(String(100), primary_key=True)
+    baseline: Mapped[float] = mapped_column(Float, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+
+
+class GameView(Base):
+    __tablename__ = "game_views"
+    viewer_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    author_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    barcode: Mapped[str] = mapped_column(String(100), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True, index=True)

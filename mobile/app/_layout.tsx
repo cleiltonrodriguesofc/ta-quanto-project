@@ -130,6 +130,7 @@ export default function RootLayout() {
           <Stack.Screen name="auth/google" />
           <Stack.Screen name="register" />
           <Stack.Screen name="scan" />
+          <Stack.Screen name="rewards" />
           <Stack.Screen name="product/[barcode]" />
           <Stack.Screen name="supermarket/[id]" />
           <Stack.Screen name="+not-found" />
