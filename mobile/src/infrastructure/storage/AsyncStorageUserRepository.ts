@@ -30,7 +30,7 @@ export class AsyncStorageUserRepository implements IUserRepository {
 
   async save(user: User): Promise<void> {
     if (!user.id) throw new Error('Profile owner is required');
-    await AsyncStorage.setItem(accountKey(user.id), JSON.stringify(user));
+    await AsyncStorage.setItem(accountKey(user.id), JSON.stringify({ ...user, avatarId: user.avatarId?.startsWith('data:image/jpeg;base64,') ? 'avatar1' : user.avatarId }));
   }
 
   async uploadAvatar(_userId: string, localUri: string): Promise<string> {

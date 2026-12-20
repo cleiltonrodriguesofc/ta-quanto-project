@@ -1,6 +1,6 @@
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
     View,
     Text,
@@ -23,6 +23,7 @@ import { formatLocationDisplay } from '@/utils/location';
 import { useSupermarketSession } from '@/context/SupermarketContext';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
+import { apiClient } from '@/src/infrastructure/api/apiClient';
 
 
 function businessDay(timestamp: string) {
@@ -46,6 +47,25 @@ export default function ProductDetailsScreen() {
     const [lookupAttempt, setLookupAttempt] = useState(0);
     const [isSavingPrice, setIsSavingPrice] = useState(false);
     const savingPrice = useRef(false);
+    const [watchBusy, setWatchBusy] = useState(false);
+    const viewRef = useRef('');
+    useEffect(() => {
+        if (!session?.userId || !barcode || priceStatus !== 'ready') return;
+        const key = session.userId + ':' + barcode;
+        if (viewRef.current === key) return;
+        viewRef.current = key;
+        // The server checks the viewer's explicit preference; failure never blocks a lookup.
+        void Promise.resolve().then(() => apiClient.post('/api/v1/game/view', { barcode })).catch(() => {});
+    }, [session?.userId, barcode, priceStatus]);
+    const watchProduct = async () => {
+        if (watchBusy || !session?.userId) return;
+        setWatchBusy(true);
+        try {
+            await apiClient.post('/api/v1/game/watch', { barcode });
+            Alert.alert('Produto acompanhado', 'Veja quedas de preço nos desafios da comunidade.');
+        } catch { Alert.alert('Não foi possível acompanhar', 'É necessário ter um preço recente e conexão com a internet.'); }
+        finally { setWatchBusy(false); }
+    };
     const [selectedPriceStore, setSelectedPriceStore] = useState<string | null>(null);
     const { selectedSupermarket: currentStore, addToBasket } = useSupermarketSession();
 
@@ -312,6 +332,9 @@ export default function ProductDetailsScreen() {
                             </View>
                         </View>
 
+                        {session && priceStatus === 'ready' && latestPrices.length > 0 && <TouchableOpacity accessibilityRole="button" disabled={watchBusy} onPress={() => { void watchProduct(); }} style={{backgroundColor:'#EFF6FF',marginBottom:12,padding:14,borderRadius:12}}>
+                            <Text style={{color:'#1D4ED8',fontWeight:'700',textAlign:'center'}}>{watchBusy?'Salvando…':'Acompanhar quedas de preço'}</Text>
+                        </TouchableOpacity>}
                         {isSearching && (
                             <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
                                 <View style={styles.progressRow} accessibilityRole="progressbar">

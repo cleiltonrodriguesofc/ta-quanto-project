@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     supabase_secret_key: str = ""
     supabase_service_role_key: str = ""
     supabase_product_photo_bucket: str = "product-photos"
+    push_notifications_enabled: bool = False
+    expo_push_access_token: str = ""
+    push_poll_seconds: int = 300
     database_url: str
     jwt_secret_key: str
     auth_require_email_verification: bool = False

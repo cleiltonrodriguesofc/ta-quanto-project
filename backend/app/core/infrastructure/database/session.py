@@ -7,7 +7,7 @@ engine = create_async_engine(
     echo=False,
     hide_parameters=True,  # Never log SQL parameters such as emails, password hashes or session tokens.
     pool_pre_ping=True,
-    connect_args={
+    connect_args={} if settings.database_url.startswith("sqlite+aiosqlite:") else {
         "ssl": "require",
         # O transaction pooler do Supabase (porta 6543) usa pgbouncer em
         # modo transaction, que não suporta prepared statements.

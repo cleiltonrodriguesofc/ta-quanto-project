@@ -199,3 +199,70 @@ class GoogleIdentity(Base):
     subject: Mapped[str] = mapped_column(String(255), primary_key=True)
     user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"),
                                         unique=True, nullable=False)
+
+
+# Additive gamification tables; existing lifetime XP and accounts are preserved.
+class GameEvent(Base):
+    __tablename__ = "game_events"
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    xp: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    helped_user_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+
+class GamePreferences(Base):
+    __tablename__ = "game_preferences"
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    alias: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    ranking: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    count_views: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    room: Mapped[str | None] = mapped_column(String(24), nullable=True, index=True)
+
+
+class GameWatch(Base):
+    __tablename__ = "game_watches"
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    barcode: Mapped[str] = mapped_column(String(100), primary_key=True)
+    baseline: Mapped[float] = mapped_column(Float, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+
+
+class GameView(Base):
+    __tablename__ = "game_views"
+    viewer_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    author_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    barcode: Mapped[str] = mapped_column(String(100), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True, index=True)
+
+
+class PushSubscription(Base):
+    """One Expo token belongs to exactly one active authenticated device session."""
+    __tablename__ = "push_subscriptions"
+    token: Mapped[str] = mapped_column(String(255), primary_key=True)
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    session_id: Mapped[str] = mapped_column(String(36), ForeignKey("auth_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    price_alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    mission_alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    registered_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    last_checked_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    last_price_day: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    last_mission_day: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    last_mission_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_test_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class PushWatchState(Base):
+    __tablename__ = "push_watch_states"
+    token: Mapped[str] = mapped_column(String(255), ForeignKey("push_subscriptions.token", ondelete="CASCADE"), primary_key=True)
+    barcode: Mapped[str] = mapped_column(String(100), primary_key=True)
+    notified_price: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class PushTicket(Base):
+    __tablename__ = "push_tickets"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    token: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    session_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)

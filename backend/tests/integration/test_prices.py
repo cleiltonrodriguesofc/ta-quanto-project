@@ -155,7 +155,7 @@ async def test_register_price_increments_user_xp(client: AsyncClient):
 
     # Verifica XP após
     me_after = await client.get("/api/v1/users/me", headers=headers)
-    assert me_after.json()["xp"] == xp_before + 20
+    assert me_after.json()["xp"] == xp_before + 25
     assert me_after.json()["contributions"] == contrib_before + 1
 
 
@@ -174,7 +174,7 @@ async def test_profile_rewards_and_duplicate_reports(client: AsyncClient):
     changed = await client.post("/api/v1/prices/", json={**payload, "price": 9.0}, headers=ha)
     assert changed.json()["id"] == first.json()["id"]
     me = (await client.get("/api/v1/users/me", headers=ha)).json()
-    assert me["xp"] == 20
+    assert me["xp"] == 25
     assert me["contributions"] == 1
     assert me["products_contributed"] == 1
     assert me["supermarkets_contributed"] == 1
@@ -184,18 +184,18 @@ async def test_profile_rewards_and_duplicate_reports(client: AsyncClient):
     for payload_b in [{**payload, "price": 9.0}, {**payload, "supermarket": "Mercado B"}, {**payload, "price": 10.0, "supermarket": "Mercado C"}]:
         assert (await client.post("/api/v1/prices/", json=payload_b, headers=hb)).status_code == 201
     summary = (await client.get("/api/v1/users/me", headers=hb)).json()
-    assert summary["xp"] == 22
+    assert summary["xp"] == 25
     assert summary["contributions"] == 3
     assert summary["products_contributed"] == 1
     assert summary["supermarkets_contributed"] == 3
     assert "explorer" in summary["badges"]
     assert (await client.post("/api/v1/prices/", json={**payload, "owner_user_id": me["id"]}, headers=hb)).status_code == 409
 
-    # A third account changing an existing price gets 5 XP.
+    # A third account changing an existing price gets 10 XP.
     c = await _register_user(client, "profile-reward-c@example.com")
     hc = {"Authorization": f"Bearer {c['access_token']}"}
     assert (await client.post("/api/v1/prices/", json={**payload, "price": 11.0}, headers=hc)).status_code == 201
-    assert (await client.get("/api/v1/users/me", headers=hc)).json()["xp"] == 5
+    assert (await client.get("/api/v1/users/me", headers=hc)).json()["xp"] == 10
 
 
 @pytest.mark.asyncio

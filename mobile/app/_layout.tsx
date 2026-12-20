@@ -19,6 +19,7 @@ import { SupermarketProvider } from '@/context/SupermarketContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddPriceButton } from '@/components/AddPriceButton';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { pushSupported, reconcilePermission, refreshRotatedToken } from '@/utils/pushNotifications';
 
 function WarmupBanner({ status }: { status: string }) {
   const [opacity] = useState(new Animated.Value(0));
@@ -65,6 +66,39 @@ function GlobalAddPriceButton() {
   if (!session || inHome || (!inTabs && section !== 'supermarket')) return null;
 
   return <AddPriceButton bottom={inTabs ? 96 : bottom + 16} onPress={() => router.push('/scan')} />;
+}
+
+function PushLifecycle() {
+  const { session } = useAuth();
+  const owner = session?.userId;
+  const router = useRouter();
+  useEffect(() => {
+    if (!owner || !pushSupported()) return;
+    let active = true;
+    let cleanup: (() => void) | undefined;
+    void import('expo-notifications').then(N => {
+      if (!active) return;
+      N.setNotificationHandler({ handleNotification: async () => ({
+        shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false,
+      }) });
+      const open = (response: Awaited<ReturnType<typeof N.getLastNotificationResponseAsync>>) => {
+        if (active && response?.notification.request.content.data?.screen === 'rewards') {
+          router.push('/rewards');
+          void N.clearLastNotificationResponseAsync().catch(() => {});
+        }
+      };
+      const tap = N.addNotificationResponseReceivedListener(open);
+      const token = N.addPushTokenListener(() => { void refreshRotatedToken(owner).catch(() => {}); });
+      void N.getLastNotificationResponseAsync().then(open).catch(() => {});
+      const appState = AppState.addEventListener('change', state => {
+        if (state === 'active') void reconcilePermission(owner).catch(() => {});
+      });
+      void reconcilePermission(owner).catch(() => {});
+      cleanup = () => { tap.remove(); token.remove(); appState.remove(); };
+    }).catch(() => {});
+    return () => { active = false; cleanup?.(); };
+  }, [owner, router]);
+  return null;
 }
 
 export default function RootLayout() {
@@ -130,11 +164,14 @@ export default function RootLayout() {
           <Stack.Screen name="auth/google" />
           <Stack.Screen name="register" />
           <Stack.Screen name="scan" />
+          <Stack.Screen name="rewards" />
+          <Stack.Screen name="notification-settings" />
           <Stack.Screen name="product/[barcode]" />
           <Stack.Screen name="supermarket/[id]" />
           <Stack.Screen name="+not-found" />
         </Stack>
         <GlobalAddPriceButton />
+        <PushLifecycle />
         <StatusBar style="auto" />
         {showBanner && <WarmupBanner status={warmupStatus} />}
       </SupermarketProvider>
