@@ -26,6 +26,7 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
         assert detail in site.text
     assert "Banco da Amazônia" not in site.text
     assert "frame-ancestors 'none'" in site.headers["Content-Security-Policy"]
+    assert site.headers["Referrer-Policy"] == "no-referrer"
     privacy = await client.get("/site/privacidade")
     assert privacy.status_code == 200
     assert "Cleilton Rodrigues" in privacy.text
@@ -71,10 +72,13 @@ async def test_admin_session_privacy_csrf_and_logout(client, engine, monkeypatch
         page = await browser.get("/admin/login")
         assert page.status_code == 200
         assert page.headers["cache-control"] == "no-store"
+        # Browser form navigation must preserve the same-site Origin header.
+        assert page.headers["Referrer-Policy"] == "same-origin"
         csrf = browser.cookies.get(CSRF)
         form = {"username": "test-operator", "password": "test-password-only", "csrf": csrf}
         assert (await browser.post("/admin/login", data={**form, "csrf": "invalid"})).status_code == 403
         assert (await browser.post("/admin/login", data=form, headers={"Origin": "https://other.test"})).status_code == 403
+        assert (await browser.post("/admin/login", data=form, headers={"Origin": "null"})).status_code == 403
         signed = await browser.post("/admin/login", data=form, headers={"Origin": "https://test"})
         assert signed.status_code == 303
         assert any("HttpOnly" in cookie and "Secure" in cookie and "SameSite=strict" in cookie for cookie in signed.headers.get_list("set-cookie"))
@@ -86,11 +90,14 @@ async def test_admin_session_privacy_csrf_and_logout(client, engine, monkeypatch
         dashboard = await browser.get("/admin")
         assert dashboard.status_code == 200
         assert dashboard.headers["cache-control"] == "no-store"
+        assert dashboard.headers["Referrer-Policy"] == "same-origin"
         assert "Usuários cadastrados" in dashboard.text
         assert "&lt;script&gt;alert(1)&lt;/script&gt;" in dashboard.text
         assert "web-private@example.com" not in dashboard.text
         assert "Supermercado 4s" in dashboard.text
-        assert (await browser.get(f"/admin/supermarkets/{duplicate_id}/delete")).status_code == 200
+        delete_page = await browser.get(f"/admin/supermarkets/{duplicate_id}/delete")
+        assert delete_page.status_code == 200
+        assert delete_page.headers["Referrer-Policy"] == "same-origin"
         assert (await browser.post(f"/admin/supermarkets/{duplicate_id}/delete", data={"confirm_name": "4s", "csrf": "invalid"})).status_code == 403
         delete_form = {"confirm_name": "Supermercado 4s", "csrf": browser.cookies.get(CSRF)}
         assert (await browser.post(f"/admin/supermarkets/{retained_id}/delete", data=delete_form)).status_code == 409

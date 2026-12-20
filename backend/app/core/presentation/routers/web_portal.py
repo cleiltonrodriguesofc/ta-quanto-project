@@ -36,7 +36,11 @@ HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
-PRIVATE_HEADERS = {**HEADERS, "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"}
+# HTML form POSTs with no-referrer can send Origin: null even on the same site.
+# same-origin preserves the expected Origin for our own forms, without sending
+# referrer information to other sites. Keep the strict CSRF origin check.
+PRIVATE_HEADERS = {**HEADERS, "Referrer-Policy": "same-origin",
+                   "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"}
 
 
 def utc_now():
