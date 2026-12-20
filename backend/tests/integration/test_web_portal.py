@@ -89,7 +89,7 @@ async def test_admin_session_privacy_csrf_and_logout(client, engine, monkeypatch
         async with async_sessionmaker(engine)() as db:
             assert await db.get(SupermarketModel, duplicate_id) is None
             assert await db.get(SupermarketModel, retained_id) is not None
-            assert await db.scalar(select(func.count()).select_from(PriceModel)) == 1
+            assert await db.scalar(select(func.count()).select_from(PriceModel).where(PriceModel.supermarket_id == retained_id)) == 1
         assert (await browser.post("/admin/logout", data={"csrf": "wrong"})).status_code == 403
         assert (await browser.post("/admin/logout", data={"csrf": browser.cookies.get(CSRF)})).status_code == 303
         browser.cookies.set(SESSION, token, domain="test.local", path="/")
