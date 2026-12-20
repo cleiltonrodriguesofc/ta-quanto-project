@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, func, case, literal
 from app.config import settings
+from app.core.application.gamification import award
 from app.core.infrastructure.image_urls import safe_image_url
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel
@@ -292,13 +293,13 @@ async def register_price(
             user_id=current_user.id, latitude=body.latitude, longitude=body.longitude, created_at=now,
         )
         db.add(price)
-        # Server derives the reward; never accept XP amounts from the client.
-        reward = 20 if new_product and previous is None else (
-            10 if previous is None else 2 if round(previous.price, 2) == round(body.price, 2) else 5
-        )
+        await db.flush()
+        # Credit one event per persisted report, not a client-supplied action.
+        confirmation = previous is not None and previous.user_id != current_user.id and round(previous.price, 2) == round(body.price, 2)
+        kind = "product" if new_product and previous is None else "confirmation" if confirmation else "price"
         current_user.contributions += 1
-        current_user.xp += reward
-        current_user.level = current_user.xp // 50 + 1
+        await award(db, current_user, "price:" + str(price.id), kind, now,
+                    previous.user_id if confirmation else None)
 
     # Seed the shared catalog from each valid community price report.
     if product is None:

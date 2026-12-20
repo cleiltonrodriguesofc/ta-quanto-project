@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { ScanBarcode, Package } from 'lucide-react-native';
+import { ScanBarcode, Package, Trophy, ChevronRight } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { getStoredPrices } from '@/utils/storage';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
@@ -131,6 +131,9 @@ export default function HomeScreen() {
         <Text style={styles.scanButtonText}>{t('scan_product')}</Text>
       </TouchableOpacity>}
 
+      {session && <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/rewards')} style={{marginHorizontal:20,marginTop:16,padding:16,borderRadius:16,backgroundColor:'#EFF6FF',borderWidth:1,borderColor:'#BFDBFE',flexDirection:'row',alignItems:'center',gap:12}}>
+        <Trophy color="#1D4ED8" size={28}/><View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'700',color:'#1E3A8A'}}>Desafios da comunidade</Text><Text style={{color:'#475569',marginTop:4}}>Missões, conquistas e ofertas acompanhadas</Text></View><ChevronRight color="#1D4ED8"/>
+      </TouchableOpacity>}
       <View style={styles.recentActivity}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{t('recent_prices')}</Text>
         {status === 'loading' && (
