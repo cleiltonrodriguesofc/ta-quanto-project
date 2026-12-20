@@ -83,3 +83,18 @@
 @keyframes guide-logo{from{opacity:.8;transform:scale(.92) rotate(-3deg)}to{opacity:1;transform:scale(1) rotate(0)}}
 @keyframes guide-card-reveal{from{opacity:.94;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){.guide-jump a,.guide-start,.guide-cta,.guide-card{transition:none}}
+
+/* Actual app screenshots, framed and annotated without modifying screenshot pixels. */
+.guide-visuals{margin:0 0 28px}.guide-visual-heading{display:flex;justify-content:space-between;align-items:end;gap:15px;margin:2px 0 15px}
+.guide-visual-heading h2{font-size:clamp(23px,3vw,30px);color:#193654;line-height:1.2;margin-bottom:4px}.guide-visual-heading p{color:#586d83;font-size:14px}.guide-swipe{display:none}
+.guide-screen-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.guide-screen-card{margin:0;min-width:0;background:#fff;border:1px solid #dfe7f1;border-radius:18px;padding:18px 14px 16px;display:flex;flex-direction:column;align-items:center}
+.guide-phone{width:min(100%,224px);border:6px solid #20364f;border-radius:23px;padding:0;overflow:hidden;background:#f6f8fb;box-shadow:0 9px 18px #19365423}
+.guide-screen{position:relative;aspect-ratio:691/1454;overflow:hidden;border-radius:16px;background:#f6f8fb}
+.guide-screen img{display:block;width:100%;height:auto;margin-top:-8.68%;object-fit:contain}
+.guide-highlight{position:absolute;left:5%;width:90%;border:2px solid #f8b533;border-radius:9px;box-shadow:0 0 0 2px #ffffffd9,0 0 0 5px #e89c3035;pointer-events:none}
+.guide-screen-home .guide-highlight{top:29.3%;height:7.1%}.guide-screen-products .guide-highlight{top:12.5%;height:5.9%}.guide-screen-markets .guide-highlight{top:19.5%;height:5.4%}
+.guide-screen-card figcaption{align-self:stretch;padding:16px 1px 0}.guide-screen-card figcaption strong{display:block;font-size:17px;color:#203b5b;margin-bottom:5px}.guide-screen-card figcaption p{margin-bottom:10px;color:#52677d;font-size:14px;line-height:1.55}.guide-screen-card figcaption a{font-size:13px;margin-top:auto}
+.guide-visual-note{color:#607184;font-size:12px;margin-top:10px}
+@media(prefers-reduced-motion:no-preference){.guide-highlight{animation:guide-ring 1.8s ease-out 2}@keyframes guide-ring{0%,100%{box-shadow:0 0 0 2px #fff,0 0 0 5px #e89c3035}50%{box-shadow:0 0 0 2px #fff,0 0 0 8px #e89c3066}}}
+@media(max-width:640px){.guide-screen-gallery{display:grid;grid-auto-flow:column;grid-auto-columns:min(82%,285px);grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;gap:11px;padding:3px 3px 11px;scroll-padding-inline:3px}.guide-screen-card{scroll-snap-align:start;padding:15px 12px}.guide-phone{width:min(100%,206px)}.guide-swipe{display:block;white-space:nowrap;text-align:right;font-size:11px!important}.guide-visual-heading{align-items:start;gap:8px}.guide-visual-heading h2{font-size:23px}.guide-visual-heading p{font-size:13px}.guide-visuals{margin-bottom:20px}}
