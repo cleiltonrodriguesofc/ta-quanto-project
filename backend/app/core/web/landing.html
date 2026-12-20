@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "apk_download.html" import download_apk %}
+{% from "apk_download.html" import download_apk, apk_release %}
 {% block title %}TáQuanto? — Compare preços, compre melhor{% endblock %}
 {% block body_class %}landing{% endblock %}
 {% block body %}
@@ -15,7 +15,7 @@
 <h1>Compare preços.<br>Compre <em>melhor.</em></h1>
 <p class="lead">Descubra quanto custa o mesmo produto em diferentes supermercados, compartilhe preços e planeje suas compras com informações da comunidade.</p>
 <div class="hero-actions">{{ download_apk() }}<a class="secondary-button guide-cta" href="/site/como-usar">Como usar o aplicativo <span aria-hidden="true">→</span></a><a class="text-link" href="#historia">Conheça nossa história →</a></div>
-<div class="pilot-note"><span class="status-dot"></span> Versão de testes para Android (.apk)</div>
+<div class="pilot-note"><span class="status-dot"></span> Versão {{ apk_release.version }} · APK Android · Em testes</div>
 </div>
 <div class="hero-visual" aria-label="Exemplo ilustrativo de comparação de preços">
 <div class="phone">
