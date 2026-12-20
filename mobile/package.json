@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "expo start",
     "build:web": "expo export --platform web",
+    "build:apk": "node scripts/build-apk.mjs",
     "lint": "expo lint",
     "test": "jest",
     "test:watch": "jest --watch",
