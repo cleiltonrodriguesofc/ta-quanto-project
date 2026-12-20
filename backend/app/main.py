@@ -8,9 +8,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
 
 from app.config import settings
+from app.core.infrastructure.push_notifications import push_loop
 from scripts.sync_product_catalog import sync_product_catalog_once
 
-from app.core.presentation.routers import packaging_ocr, auth, google_auth, prices, products, users, supermarkets, basket, game
+from app.core.presentation.routers import packaging_ocr, auth, google_auth, prices, products, users, supermarkets, basket, game, notifications
 from app.core.infrastructure.database.session import engine, AsyncSessionLocal
 from app.core.infrastructure.database.models import Base, SupermarketModel, RefreshTokenModel
 
@@ -35,6 +36,7 @@ _DB_PING_CACHE_TTL: float = 24 * 60 * 60  # 24 horas
 
 _heartbeat_task: asyncio.Task | None = None
 _product_catalog_task: asyncio.Task | None = None
+_push_task: asyncio.Task | None = None
 
 
 async def _ping_db_real() -> None:
@@ -118,18 +120,19 @@ app.include_router(users.router)
 app.include_router(supermarkets.router)
 app.include_router(basket.router)
 app.include_router(game.router)
+app.include_router(notifications.router)
 
 
 @app.on_event("startup")
 async def on_startup() -> None:
     """Cria as tabelas e inicia o heartbeat do banco."""
-    global _heartbeat_task, _product_catalog_task
+    global _heartbeat_task, _product_catalog_task, _push_task
 
     # Garante que o schema existe
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         if conn.dialect.name == "postgresql":
-            for table in ("game_events", "game_preferences", "game_watches", "game_views"):
+            for table in ("game_events", "game_preferences", "game_watches", "game_views", "push_subscriptions", "push_watch_states", "push_tickets"):
                 await conn.execute(text(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY'))
 
     # Upgrade historical plaintext refresh tokens without invalidating accounts.
@@ -154,6 +157,9 @@ async def on_startup() -> None:
         "[DB Heartbeat] iniciado — intervalo: %ds", _DB_HEARTBEAT_INTERVAL_SECONDS
     )
 
+    if settings.push_notifications_enabled:
+        _push_task = asyncio.create_task(push_loop(), name="push-notifications")
+
     if settings.product_catalog_sync_enabled:
         _product_catalog_task = asyncio.create_task(
             _product_catalog_sync_loop(),
@@ -169,7 +175,7 @@ async def on_startup() -> None:
 @app.on_event("shutdown")
 async def on_shutdown() -> None:
     """Cancela o heartbeat limpo ao encerrar o servidor."""
-    global _heartbeat_task, _product_catalog_task
+    global _heartbeat_task, _product_catalog_task, _push_task
     if _heartbeat_task and not _heartbeat_task.done():
         _heartbeat_task.cancel()
         try:
@@ -183,6 +189,12 @@ async def on_shutdown() -> None:
         except asyncio.CancelledError:
             pass
     logger.info("[Product Catalog] scheduler stopped.")
+    if _push_task and not _push_task.done():
+        _push_task.cancel()
+        try:
+            await _push_task
+        except asyncio.CancelledError:
+            pass
     logger.info("[DB Heartbeat] encerrado.")
 
 

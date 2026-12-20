@@ -7,7 +7,7 @@ from sqlalchemy import select, func, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.infrastructure.auth.dependencies import get_current_user
 from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.database.models import GameEvent, GamePreferences, GameWatch, GameView, PriceModel, UserModel
+from app.core.infrastructure.database.models import GameEvent, GamePreferences, GameWatch, GameView, PriceModel, UserModel, PushSubscription, PushWatchState
 from app.core.application.gamification import bounds, counts, lock_user, MISSIONS, DAILY_CAP
 
 router = APIRouter(prefix="/api/v1/game", tags=["community"])
@@ -144,6 +144,7 @@ async def watch(body: BarcodeBody, db: AsyncSession = Depends(get_db), user: Use
 @router.delete("/watch/{barcode}")
 async def unwatch(barcode: str, db: AsyncSession = Depends(get_db), user: UserModel = Depends(get_current_user)):
     await lock_user(db, user.id)
+    await db.execute(delete(PushWatchState).where(PushWatchState.barcode == barcode, PushWatchState.token.in_(select(PushSubscription.token).where(PushSubscription.user_id == user.id))))
     await db.execute(delete(GameWatch).where(GameWatch.user_id == user.id, GameWatch.barcode == barcode))
     await db.commit()
     return {"ok": True}

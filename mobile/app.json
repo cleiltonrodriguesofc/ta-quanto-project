@@ -44,7 +44,14 @@
         }
       ],
       "expo-status-bar",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#3A7DE8",
+          "defaultChannel": "community"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

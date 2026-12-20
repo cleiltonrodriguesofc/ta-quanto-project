@@ -46,3 +46,7 @@ Use the PC LAN IP for a physical phone. The local SQLite database begins empty; 
 `cd backend && pytest -q`, `cd mobile && npm run ci:local`.
 
 Before distributing, review the updated privacy notice with pilot participants, collect their voluntary preference for ranking and views, and establish moderation procedures for spam and fabricated prices. Do not deploy to real users until tested.
+
+## Push notification extension
+
+See [push notification setup](push-notifications.md). Delivery is opt-in by device and requires FCM/EAS credentials and a running enabled backend; the default is disabled.
