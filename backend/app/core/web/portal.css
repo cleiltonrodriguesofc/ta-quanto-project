@@ -110,3 +110,14 @@
 .guide-back,.guide-start,.guide-step-number,.guide-card li::marker{color:var(--blue)}
 .guide-contribute .guide-step-number{color:#167044}
 @media(min-width:641px) and (max-width:900px){.guide-screen-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Android pilot download */
+.apk-cta{gap:12px;min-height:56px;padding:0 24px;font-size:16px;white-space:nowrap;box-shadow:0 5px 16px #1d4ed828}
+.apk-cta span{font-size:21px;line-height:1}
+.hero-actions .secondary-button.guide-cta{color:var(--blue);border-color:#c7d7f4;box-shadow:none}
+.hero-actions .secondary-button.guide-cta:hover{background:#edf4ff;border-color:var(--blue)}
+.pilot-actions{display:flex;flex-direction:column;align-items:flex-start;gap:14px;flex-shrink:0}
+.guide-apk-link{display:inline}
+@media(max-width:640px){.hero-actions .apk-cta,.pilot-actions,.pilot-actions .apk-cta{width:100%}.hero-actions .apk-cta{font-size:17px}}
+.pilot-actions .text-link{color:#e4efff}
+.pilot-actions .apk-cta:hover{background:#edf4ff;color:var(--blue)}

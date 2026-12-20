@@ -29,7 +29,7 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     assert "Banco da Amazônia" not in site.text
     assert "frame-ancestors 'none'" in site.headers["Content-Security-Policy"]
     assert site.headers["Referrer-Policy"] == "no-referrer"
-    assert 'class="primary guide-cta" href="/site/como-usar">Como usar o aplicativo' in site.text
+    assert 'class="secondary-button guide-cta" href="/site/como-usar">Como usar o aplicativo' in site.text
     assert 'class="small-button guide-header-link" href="/site/como-usar"' in site.text
     guide = await client.get("/site/como-usar")
     assert guide.status_code == 200
@@ -43,6 +43,11 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
         assert f'href="/web-assets/portal.css?v={css_version}"' in page.text
     assert ".guide-hero" in css_response.text
     assert "prefers-reduced-motion" in css_response.text
+    apk_url = "https://expo.dev/artifacts/eas/9hsCw75a_-K3BPHrzNOzXsm-HCC5KXnddb8i0jUwoRQ.apk"
+    assert site.text.count(f'href="{apk_url}"') == 2
+    assert "Baixar para Android" in site.text
+    assert "Versão de testes para Android (.apk)" in site.text
+    assert f'href="{apk_url}"' in guide.text
     assert "Como usar o" in guide.text
     for anchor in ("conta", "consulta", "contribuir", "compras"):
         assert f'id="{anchor}"' in guide.text
