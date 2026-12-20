@@ -113,6 +113,11 @@ async def landing():
     return render("landing.html")
 
 
+@router.get("/site/como-usar", response_class=HTMLResponse)
+async def usage_guide():
+    return render("guide.html")
+
+
 @router.get("/site/privacidade", response_class=HTMLResponse)
 async def privacy():
     return render("privacy.html")
