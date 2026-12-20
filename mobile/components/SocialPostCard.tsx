@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { brl } from '@/utils/brasil';
 import React from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity } from 'react-native';
@@ -241,13 +242,13 @@ const styles = StyleSheet.create({
     },
     currency: {
         fontSize: 12,
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
         fontWeight: '600',
     },
     priceValue: {
         fontSize: 24,
         fontWeight: 'bold',
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
     },
     promotionOverlay: {
         marginTop: 12,

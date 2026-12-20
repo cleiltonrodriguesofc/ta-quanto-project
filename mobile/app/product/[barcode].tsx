@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
@@ -333,12 +334,12 @@ export default function ProductDetailsScreen() {
                         </View>
 
                         {session && priceStatus === 'ready' && latestPrices.length > 0 && <TouchableOpacity accessibilityRole="button" disabled={watchBusy} onPress={() => { void watchProduct(); }} style={{backgroundColor:'#EFF6FF',marginBottom:12,padding:14,borderRadius:12}}>
-                            <Text style={{color:'#1D4ED8',fontWeight:'700',textAlign:'center'}}>{watchBusy?'Salvando…':'Acompanhar quedas de preço'}</Text>
+                            <Text style={{color:PRIMARY_BLUE,fontWeight:'700',textAlign:'center'}}>{watchBusy?'Salvando…':'Acompanhar quedas de preço'}</Text>
                         </TouchableOpacity>}
                         {isSearching && (
                             <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
                                 <View style={styles.progressRow} accessibilityRole="progressbar">
-                                    <ActivityIndicator color="#1D4ED8" />
+                                    <ActivityIndicator color={PRIMARY_BLUE} />
                                     <Text style={styles.progressMessage}>
                                         {t(catalogStatus === 'loading' && priceStatus === 'loading' ? 'searching_catalog_and_prices' :
                                             catalogStatus === 'loading' ? 'searching_product_sources' : 'searching_registered_prices')}
@@ -391,7 +392,7 @@ export default function ProductDetailsScreen() {
                         {isSavingPrice && (
                             <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
                                 <View style={styles.progressRow} accessibilityRole="progressbar">
-                                    <ActivityIndicator color="#1D4ED8" />
+                                    <ActivityIndicator color={PRIMARY_BLUE} />
                                     <Text style={styles.progressMessage}>{t('saving_price')}</Text>
                                 </View>
                             </View>
@@ -411,7 +412,7 @@ export default function ProductDetailsScreen() {
                                 </View>
                                 <View style={styles.statDivider} />
                                 <View style={styles.statItem}>
-                                    <TrendingUp size={20} color="#1D4ED8" />
+                                    <TrendingUp size={20} color={PRIMARY_BLUE} />
                                     <View>
                                         <Text style={styles.statLabel}>{t('average')}</Text>
                                         <Text style={styles.statValue}>{brl(stats.avg)}</Text>
@@ -489,7 +490,7 @@ const styles = StyleSheet.create({
         paddingTop: 60,
         paddingHorizontal: 20,
         paddingBottom: 20,
-        backgroundColor: '#1D4ED8',
+        backgroundColor: PRIMARY_BLUE,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -697,7 +698,7 @@ const styles = StyleSheet.create({
         borderColor: '#A7F3D0',
     },
     registerProductButton: {
-        backgroundColor: '#1D4ED8',
+        backgroundColor: PRIMARY_BLUE,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -746,7 +747,7 @@ const styles = StyleSheet.create({
         borderColor: 'transparent',
     },
     priceCardSelected: {
-        borderColor: '#1D4ED8',
+        borderColor: PRIMARY_BLUE,
         backgroundColor: '#F0F9FF',
     },
     priceCardBest: {
@@ -787,7 +788,7 @@ const styles = StyleSheet.create({
     price: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#1D4ED8',
+        color: PRIMARY_BLUE,
     },
     priceBest: {
         color: '#059669',
@@ -822,7 +823,7 @@ const styles = StyleSheet.create({
         width: 56,
         height: 56,
         borderRadius: 28,
-        backgroundColor: '#1D4ED8',
+        backgroundColor: PRIMARY_BLUE,
         alignItems: 'center',
         justifyContent: 'center',
         shadowColor: '#000',

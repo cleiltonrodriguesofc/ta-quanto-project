@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
@@ -12,7 +13,7 @@ export default function LandingScreen() {
     if (isLoading) {
         return (
             <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#3A7DE8" />
+                <ActivityIndicator size="large" color={PRIMARY_BLUE} />
             </View>
         );
     }
@@ -53,7 +54,7 @@ export default function LandingScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
     },
     loadingContainer: {
         flex: 1,
@@ -117,11 +118,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         borderRadius: 16,
         paddingVertical: 16,
         elevation: 2,
-        shadowColor: '#3A7DE8',
+        shadowColor: PRIMARY_BLUE,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
@@ -138,6 +139,6 @@ const styles = StyleSheet.create({
     createAccountText: {
         fontSize: 16,
         fontWeight: '600',
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
     },
 });

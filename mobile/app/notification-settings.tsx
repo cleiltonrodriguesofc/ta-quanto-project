@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -56,7 +57,7 @@ export default function NotificationSettings() {
     <View style={[s.header,{paddingTop:insets.top+16}]}><Pressable onPress={()=>router.back()} accessibilityRole="button" accessibilityLabel="Voltar"><ArrowLeft color="#fff"/></Pressable><Bell color="#fff" size={30}/><Text style={s.headerTitle}>Notificações</Text><Text style={s.subtitle}>Receba apenas avisos que te ajudam nas compras.</Text></View>
     <View style={s.body}>
       {!owner && <Text style={s.note}>Entre na tua conta para configurar notificações.</Text>}
-      {loading && <ActivityIndicator color="#1D4ED8"/>}
+      {loading && <ActivityIndicator color={PRIMARY_BLUE}/>}
       {error && <Pressable onPress={()=>{void load();}}><Text style={s.link}>Não foi possível carregar. Tentar novamente.</Text></Pressable>}
       {!supported && <Text style={s.note}>Notificações remotas exigem um APK ou build nativa. Não funcionam no Expo Go para Android.</Text>}
       {!available && !loading && !error && <Text style={s.note}>O servidor ainda não está habilitado para enviar notificações.</Text>}
@@ -68,4 +69,4 @@ export default function NotificationSettings() {
     </View>
   </ScrollView>;
 }
-const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F8FAFC'},header:{backgroundColor:'#1D4ED8',padding:20,gap:12},headerTitle:{fontWeight:'800',fontSize:28,color:'#fff'},subtitle:{color:'#DBEAFE',fontSize:15},body:{padding:16,gap:14},card:{padding:16,borderRadius:16,backgroundColor:'#fff',borderWidth:1,borderColor:'#E2E8F0',flexDirection:'row',gap:12,alignItems:'center'},copy:{flex:1,gap:4},title:{fontSize:16,fontWeight:'700',color:'#0F172A'},note:{color:'#475569',lineHeight:20,fontSize:14},primary:{backgroundColor:'#1D4ED8',borderRadius:12,padding:15,alignItems:'center'},disabled:{opacity:0.45},button:{fontWeight:'700',color:'#fff'},secondary:{backgroundColor:'#fff',borderRadius:12,padding:15,alignItems:'center',borderWidth:1,borderColor:'#E2E8F0'},link:{fontWeight:'700',color:'#1D4ED8'},danger:{fontWeight:'700',color:'#B91C1C'}});
+const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F8FAFC'},header:{backgroundColor:PRIMARY_BLUE,padding:20,gap:12},headerTitle:{fontWeight:'800',fontSize:28,color:'#fff'},subtitle:{color:'#DBEAFE',fontSize:15},body:{padding:16,gap:14},card:{padding:16,borderRadius:16,backgroundColor:'#fff',borderWidth:1,borderColor:'#E2E8F0',flexDirection:'row',gap:12,alignItems:'center'},copy:{flex:1,gap:4},title:{fontSize:16,fontWeight:'700',color:'#0F172A'},note:{color:'#475569',lineHeight:20,fontSize:14},primary:{backgroundColor:PRIMARY_BLUE,borderRadius:12,padding:15,alignItems:'center'},disabled:{opacity:0.45},button:{fontWeight:'700',color:'#fff'},secondary:{backgroundColor:'#fff',borderRadius:12,padding:15,alignItems:'center',borderWidth:1,borderColor:'#E2E8F0'},link:{fontWeight:'700',color:PRIMARY_BLUE},danger:{fontWeight:'700',color:'#B91C1C'}});

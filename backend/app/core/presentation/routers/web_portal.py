@@ -136,7 +136,7 @@ async def stylesheet():
 @router.get("/web-assets/guide/{name}")
 async def guide_image(name: str):
     # Serve only known public documentation assets, never arbitrary file paths.
-    if name not in {"inicio.webp", "produtos.webp", "supermercados.webp"}:
+    if name not in {"inicio.webp", "produtos.webp", "supermercados.webp", "comparacao.webp", "ilustracoes.webp"}:
         raise HTTPException(404, "Imagem não encontrada")
     return FileResponse(ROOT / "guide" / name, media_type="image/webp",
                         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache"})

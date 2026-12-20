@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, TextInput,
@@ -17,7 +18,7 @@ import { launchImageLibraryAsync } from 'expo-image-picker';
 import { inviteFriends } from '@/utils/inviteFriends';
 
 const COLORS: Record<string, string> = {
-  avatar1: '#3A7DE8', avatar2: '#10B981', avatar3: '#8B5CF6',
+  avatar1: PRIMARY_BLUE, avatar2: '#10B981', avatar3: '#8B5CF6',
   avatar4: '#F59E0B', avatar5: '#EC4899', avatar6: '#6B7280',
 };
 const isRemoteAvatar = (id: string) => /^(https?:\/\/|data:image\/jpeg;base64,)/i.test(id);
@@ -182,7 +183,7 @@ export default function ProfileScreen() {
   const money = (value: number) => value.toLocaleString(locale, { style: 'currency', currency: 'BRL' });
 
   if (authLoading || !userId || (loading && !current)) {
-    return <View style={styles.center} accessibilityLiveRegion="polite"><ActivityIndicator color="#3A7DE8" size="large" /><Text style={styles.muted}>{t('profile_loading')}</Text></View>;
+    return <View style={styles.center} accessibilityLiveRegion="polite"><ActivityIndicator color={PRIMARY_BLUE} size="large" /><Text style={styles.muted}>{t('profile_loading')}</Text></View>;
   }
 
   if (!current) {
@@ -238,15 +239,15 @@ export default function ProfileScreen() {
   }
 
   const metrics = [
-    { label: 'profile_prices', value: stats?.pricesShared, icon: Tag, color: '#2563EB', bg: '#EFF6FF' },
+    { label: 'profile_prices', value: stats?.pricesShared, icon: Tag, color: PRIMARY_BLUE, bg: '#EFF6FF' },
     { label: 'profile_products', value: stats?.productsContributed, icon: Package, color: '#059669', bg: '#ECFDF5' },
     { label: 'profile_stores', value: stats?.supermarketsContributed, icon: Store, color: '#7C3AED', bg: '#F5F3FF' },
     { label: 'profile_streak', value: stats?.streakDays, icon: Flame, color: '#D97706', bg: '#FFFBEB' },
   ];
 
   return <View style={styles.container}>
-    <ScrollView refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { void loadProfile(); }} colors={['#3A7DE8']} />} contentContainerStyle={{ paddingBottom: 120 }}>
-      <LinearGradient colors={['#3A7DE8', '#1E40AF']} style={styles.header}>
+    <ScrollView refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { void loadProfile(); }} colors={[PRIMARY_BLUE]} />} contentContainerStyle={{ paddingBottom: 120 }}>
+      <LinearGradient colors={[PRIMARY_BLUE, '#1E40AF']} style={styles.header}>
         <View style={styles.headerTop}>
           <Text style={styles.headerTitle}>{t('profile')}</Text>
           <TouchableOpacity style={styles.headerButton} onPress={startEdit} disabled={!!busy || loading} accessibilityLabel={t('edit_profile')} accessibilityRole="button"><Edit2 size={20} color="#FFFFFF" /></TouchableOpacity>
@@ -264,7 +265,7 @@ export default function ProfileScreen() {
         </View>
       </LinearGradient>
       <View style={styles.body}>
-        {loading && <View style={styles.status} accessibilityLiveRegion="polite"><ActivityIndicator color="#2563EB" /><Text style={styles.statusText}>{t('profile_loading')}</Text></View>}
+        {loading && <View style={styles.status} accessibilityLiveRegion="polite"><ActivityIndicator color={PRIMARY_BLUE} /><Text style={styles.statusText}>{t('profile_loading')}</Text></View>}
         {source !== 'server' && <View style={styles.warning}><Text style={styles.statusText}>{t('profile_cached')}</Text><TouchableOpacity disabled={loading || !!busy} onPress={() => { void loadProfile(); }}><Text style={styles.link}>{t('retry_lookup')}</Text></TouchableOpacity></View>}
         <TouchableOpacity style={styles.primary} onPress={() => router.push('/rewards')} accessibilityRole="button"><Award color="#FFFFFF" size={20}/><Text style={styles.primaryText}>Missões, ranking e conquistas</Text></TouchableOpacity>
         <TouchableOpacity style={styles.secondary} onPress={() => { void inviteFriends().catch(() => Alert.alert('Não foi possível compartilhar')); }} accessibilityRole="button"><Text style={styles.link}>Convidar amigos</Text></TouchableOpacity>
@@ -299,14 +300,14 @@ export default function ProfileScreen() {
           </View>
         </View>
         <TouchableOpacity style={styles.spaceRow} onPress={() => setShowActivity(value => !value)} accessibilityRole="button" accessibilityState={{ expanded: showActivity }}>
-          <View style={styles.inline}><History size={20} color="#2563EB" /><Text style={styles.sectionTitle}>{t('recent_activity')}</Text></View>
+          <View style={styles.inline}><History size={20} color={PRIMARY_BLUE} /><Text style={styles.sectionTitle}>{t('recent_activity')}</Text></View>
           <Text style={styles.link}>{t(showActivity ? 'profile_hide' : 'profile_show')}</Text>
         </TouchableOpacity>
         {showActivity && <View style={styles.card}>
           {current.recentActivity === undefined ? <Text style={styles.muted}>{t('profile_activity_unavailable')}</Text> :
             current.recentActivity.length === 0 ? <Text style={styles.muted}>{t('no_contributions')}</Text> :
               current.recentActivity.map((item, index) => <View key={item.id} style={[styles.activity, index > 0 && styles.divider]}>
-                <View style={styles.activityIcon}><Tag size={19} color="#2563EB" /></View>
+                <View style={styles.activityIcon}><Tag size={19} color={PRIMARY_BLUE} /></View>
                 <View style={styles.activityInfo}><Text numberOfLines={2} style={styles.activityName}>{item.productName}</Text><Text style={styles.metricLabel}>{item.supermarket} · {dateLabel(item.timestamp)}</Text></View>
                 <Text style={styles.price}>{money(item.price)}</Text>
               </View>)}
@@ -373,12 +374,12 @@ const styles = StyleSheet.create({
   menuText: { fontSize: 15, color: '#334155', fontWeight: '500', flex: 1 },
   danger: { fontSize: 15, color: '#DC2626', fontWeight: '600' },
   muted: { color: '#64748B', fontSize: 14, textAlign: 'center' },
-  link: { color: '#2563EB', fontWeight: '600', fontSize: 13 },
-  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 48, padding: 12, backgroundColor: '#3A7DE8', borderRadius: 10 },
+  link: { color: PRIMARY_BLUE, fontWeight: '600', fontSize: 13 },
+  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 48, padding: 12, backgroundColor: PRIMARY_BLUE, borderRadius: 10 },
   primaryText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
   disabled: { opacity: 0.65 },
   secondary: { alignItems: 'center', padding: 12 },
-  editHeader: { paddingTop: 54, paddingHorizontal: 20, paddingBottom: 18, backgroundColor: '#3A7DE8', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  editHeader: { paddingTop: 54, paddingHorizontal: 20, paddingBottom: 18, backgroundColor: PRIMARY_BLUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editTitle: { flex: 1, textAlign: 'center', color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   avatarEdit: { alignItems: 'center', padding: 14 },
   avatarOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center', marginBottom: 12 },

@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -416,7 +417,7 @@ export default function ShopScreen() {
                             updateBasketQuantity(item.id, -1);
                         }}
                     >
-                        <Minus size={20} color="#3A7DE8" />
+                        <Minus size={20} color={PRIMARY_BLUE} />
                     </TouchableOpacity>
 
                     {editingId === item.id ? (
@@ -442,7 +443,7 @@ export default function ShopScreen() {
                             updateBasketQuantity(item.id, 1);
                         }}
                     >
-                        <Plus size={20} color="#3A7DE8" />
+                        <Plus size={20} color={PRIMARY_BLUE} />
                     </TouchableOpacity>
                 </View>
 
@@ -472,7 +473,7 @@ export default function ShopScreen() {
                 </View>
                 <View style={styles.selectionContainer}>
                     <View style={styles.emptyIconContainer}>
-                        <Store size={64} color="#3A7DE8" />
+                        <Store size={64} color={PRIMARY_BLUE} />
                     </View>
                     <Text style={styles.emptyTitle}>{t('where_shopping')}</Text>
                     <Text style={styles.emptySubtitle}>{t('select_supermarket_session_desc')}</Text>
@@ -532,7 +533,7 @@ export default function ShopScreen() {
 
                 {isLoadingLookup ? (
                     <View style={styles.emptyContainer}>
-                        <ActivityIndicator size="large" color="#3A7DE8" />
+                        <ActivityIndicator size="large" color={PRIMARY_BLUE} />
                     </View>
                 ) : (
                     <>
@@ -558,7 +559,7 @@ export default function ShopScreen() {
                                                 style={styles.qtyButtonSmall}
                                                 onPress={() => updateLookupQuantity(item.barcode || '', -1)}
                                             >
-                                                <Minus size={16} color="#3A7DE8" />
+                                                <Minus size={16} color={PRIMARY_BLUE} />
                                             </TouchableOpacity>
 
                                             {editingLookupBarcode === item.barcode ? (
@@ -585,7 +586,7 @@ export default function ShopScreen() {
                                                 accessibilityLabel={t('increase_quantity', { defaultValue: '+' })}
                                                 onPress={() => updateLookupQuantity(item.barcode || '', 1)}
                                             >
-                                                <Plus size={16} color="#3A7DE8" />
+                                                <Plus size={16} color={PRIMARY_BLUE} />
                                             </TouchableOpacity>
                                         </View>
 
@@ -614,7 +615,7 @@ export default function ShopScreen() {
                                     setCurrentStep('BASKET');
                                 }}
                             >
-                                <ShoppingCart size={20} color="#3A7DE8" />
+                                <ShoppingCart size={20} color={PRIMARY_BLUE} />
                                 <Text style={styles.secondarySmallButtonText}>{t('view_basket')}</Text>
                             </TouchableOpacity>
                         </View>
@@ -639,7 +640,7 @@ export default function ShopScreen() {
 
                 {isLoadingSaved ? (
                     <View style={styles.emptyContainer}>
-                        <ActivityIndicator size="large" color="#3A7DE8" />
+                        <ActivityIndicator size="large" color={PRIMARY_BLUE} />
                     </View>
                 ) : (
                     <FlatList
@@ -653,7 +654,7 @@ export default function ShopScreen() {
                                     onPress={() => handleLoadSavedBasket(item)}
                                 >
                                     <View style={styles.placeholderImage}>
-                                        <List size={24} color="#3A7DE8" />
+                                        <List size={24} color={PRIMARY_BLUE} />
                                     </View>
                                     <View style={styles.itemDetails}>
                                         <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
@@ -664,7 +665,7 @@ export default function ShopScreen() {
 
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                                     <TouchableOpacity testID={`btn-load-list-${item.id}`} onPress={() => handleLoadSavedBasket(item)} style={{ padding: 6 }}>
-                                        <RotateCw size={20} color="#3A7DE8" />
+                                        <RotateCw size={20} color={PRIMARY_BLUE} />
                                     </TouchableOpacity>
                                     <TouchableOpacity testID={`btn-rename-list-${item.id}`} onPress={() => handleRenameList(item.id, item.name)} style={{ padding: 6 }}>
                                         <Pencil size={20} color="#F59E0B" />
@@ -835,10 +836,10 @@ export default function ShopScreen() {
                         disabled={isSaving}
                     >
                         {isSaving ? (
-                            <ActivityIndicator size="small" color="#3A7DE8" />
+                            <ActivityIndicator size="small" color={PRIMARY_BLUE} />
                         ) : (
                             <>
-                                <Save size={20} color="#3A7DE8" />
+                                <Save size={20} color={PRIMARY_BLUE} />
                                 <Text style={styles.saveButtonText}>{t('save_list')}</Text>
                             </>
                         )}
@@ -916,7 +917,7 @@ const styles = StyleSheet.create({
         paddingTop: 60,
         paddingHorizontal: 20,
         paddingBottom: 20,
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -1053,7 +1054,7 @@ const styles = StyleSheet.create({
     qtyInput: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
         minWidth: 30,
         textAlign: 'center',
         padding: 0,
@@ -1091,7 +1092,7 @@ const styles = StyleSheet.create({
         lineHeight: 24,
     },
     addFirstButton: {
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         paddingHorizontal: 24,
         paddingVertical: 12,
         borderRadius: 8,
@@ -1111,10 +1112,10 @@ const styles = StyleSheet.create({
         gap: 8,
         marginTop: 12,
         borderWidth: 1,
-        borderColor: '#3A7DE8',
+        borderColor: PRIMARY_BLUE,
     },
     secondaryLargeButtonText: {
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
         fontSize: 16,
         fontWeight: '600',
     },
@@ -1133,7 +1134,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         paddingVertical: 12,
         borderRadius: 8,
         gap: 8,
@@ -1153,10 +1154,10 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         gap: 8,
         borderWidth: 1,
-        borderColor: '#3A7DE8',
+        borderColor: PRIMARY_BLUE,
     },
     secondarySmallButtonText: {
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
         fontSize: 14,
         fontWeight: '600',
     },
@@ -1187,7 +1188,7 @@ const styles = StyleSheet.create({
         color: '#1F2937',
     },
     finishButton: {
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -1211,7 +1212,7 @@ const styles = StyleSheet.create({
         marginTop: 12,
     },
     saveButtonText: {
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
         fontSize: 16,
         fontWeight: '600',
     },
@@ -1332,7 +1333,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: 8,
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
     },
     modalSaveButtonDisabled: {
         backgroundColor: '#CBD5E1',
@@ -1346,7 +1347,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         margin: 16,
         padding: 12,
         borderRadius: 8,

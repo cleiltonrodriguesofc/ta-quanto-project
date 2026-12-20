@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState, useRef, useCallback } from 'react';
 import {
   View,
@@ -197,7 +198,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   permissionButton: {
-    backgroundColor: '#3A7DE8',
+    backgroundColor: PRIMARY_BLUE,
     borderRadius: 12,
     paddingHorizontal: 24,
     paddingVertical: 12,
@@ -220,7 +221,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   secondaryAction: {
-    color: '#2563EB',
+    color: PRIMARY_BLUE,
     paddingTop: 16,
     fontWeight: '600',
   },
@@ -258,7 +259,7 @@ const styles = StyleSheet.create({
     width: SCAN_SIZE,
     height: SCAN_SIZE,
     borderWidth: 2,
-    borderColor: '#3A7DE8',
+    borderColor: PRIMARY_BLUE,
     borderRadius: 20,
     backgroundColor: 'transparent',
   },

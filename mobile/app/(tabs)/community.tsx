@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -104,7 +105,7 @@ export default function CommunityScreen() {
             <Text style={styles.timestamp}>{formatTimeAgo(new Date(item.timestamp))}</Text>
             {item.userId === userProfile?.id && (
               <View style={styles.myContributionTag}>
-                <User size={12} color="#3A7DE8" />
+                <User size={12} color={PRIMARY_BLUE} />
                 <Text style={styles.myContributionText}>{t('me')}</Text>
               </View>
             )}
@@ -218,7 +219,7 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingHorizontal: 20,
     paddingBottom: 20,
-    backgroundColor: '#3A7DE8',
+    backgroundColor: PRIMARY_BLUE,
   },
   title: {
     fontSize: 28,
@@ -278,8 +279,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sortButtonActive: {
-    backgroundColor: '#3A7DE8',
-    borderColor: '#3A7DE8',
+    backgroundColor: PRIMARY_BLUE,
+    borderColor: PRIMARY_BLUE,
   },
   sortButtonText: {
     fontSize: 14,
@@ -352,7 +353,7 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#3A7DE8',
+    color: PRIMARY_BLUE,
   },
   priceDetails: {
     flexDirection: 'row',
@@ -400,7 +401,7 @@ const styles = StyleSheet.create({
   myContributionText: {
     fontSize: 10,
     fontWeight: 'bold',
-    color: '#3A7DE8',
+    color: PRIMARY_BLUE,
   },
   emptyState: {
     alignItems: 'center',
@@ -425,13 +426,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 24,
     right: 24,
-    backgroundColor: '#3A7DE8',
+    backgroundColor: PRIMARY_BLUE,
     width: 56,
     height: 56,
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#3A7DE8',
+    shadowColor: PRIMARY_BLUE,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 6,

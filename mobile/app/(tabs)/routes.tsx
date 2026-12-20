@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -197,7 +198,7 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingHorizontal: 20,
     paddingBottom: 20,
-    backgroundColor: '#3A7DE8',
+    backgroundColor: PRIMARY_BLUE,
   },
   headerTop: {
     flexDirection: 'row',
@@ -275,7 +276,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: '#3A7DE8',
+    backgroundColor: PRIMARY_BLUE,
     alignItems: 'center',
     justifyContent: 'center',
   },

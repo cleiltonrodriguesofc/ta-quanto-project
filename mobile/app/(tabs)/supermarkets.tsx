@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useCallback, useState } from 'react';
 import {
     View,
@@ -82,7 +83,7 @@ export default function SupermarketsScreen() {
                 })
             }>
             <View style={styles.iconContainer}>
-                <Store size={24} color="#3A7DE8" />
+                <Store size={24} color={PRIMARY_BLUE} />
             </View>
             <View style={styles.infoContainer}>
                 <Text style={styles.name}>{item.name}</Text>
@@ -166,7 +167,7 @@ export default function SupermarketsScreen() {
 
             {loading ? (
                 <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color="#3A7DE8" />
+                    <ActivityIndicator size="large" color={PRIMARY_BLUE} />
                 </View>
             ) : (
                 <FlatList
@@ -195,7 +196,7 @@ const styles = StyleSheet.create({
         paddingTop: 60,
         paddingHorizontal: 20,
         paddingBottom: 20,
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
     },
     title: {
         fontSize: 28,
@@ -214,7 +215,7 @@ const styles = StyleSheet.create({
     },
     registerButton: {
         alignItems: 'center',
-        backgroundColor: '#2563EB',
+        backgroundColor: PRIMARY_BLUE,
         borderRadius: 8,
         padding: 12,
     },
@@ -227,7 +228,7 @@ const styles = StyleSheet.create({
     },
     cancelText: {
         textAlign: 'center',
-        color: '#2563EB',
+        color: PRIMARY_BLUE,
         padding: 8,
     },
     searchContainer: {

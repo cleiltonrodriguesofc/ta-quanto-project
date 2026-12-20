@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React from 'react';
 import { ScrollView, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -22,5 +23,5 @@ const styles = StyleSheet.create({
   content: { padding: 24, paddingTop: 60, paddingBottom: 48, gap: 16, backgroundColor: '#fff' },
   heading: { color: '#222', fontSize: 23, fontWeight: 'bold' },
   body: { color: '#333', fontSize: 16, lineHeight: 25 },
-  link: { color: '#3A7DE8', fontWeight: '600', fontSize: 16 },
+  link: { color: PRIMARY_BLUE, fontWeight: '600', fontSize: 16 },
 });
