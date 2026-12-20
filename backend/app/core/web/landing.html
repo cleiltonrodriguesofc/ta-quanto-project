@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}TáQuanto? — Compare preços, compre melhor{% endblock %}
+{% block body_class %}landing{% endblock %}
+{% block body %}
+<header class="site-header wrap">
+<a class="brand" href="/site"><img src="/web-assets/icon.png" alt="" width="38" height="38"><span>TáQuanto?</span></a>
+<nav aria-label="Navegação principal"><a href="#historia">Nossa história</a><a href="#como-funciona">Como funciona</a><a href="#desenvolvedor">Desenvolvedor</a></nav>
+<a class="small-button" href="#piloto">Conheça o piloto</a>
+</header>
+<main>
+<section class="hero wrap">
+<div class="hero-text">
+<p class="eyebrow">Economia que começa na comunidade</p>
+<h1>Compare preços.<br>Compre <em>melhor.</em></h1>
+<p class="lead">Descubra quanto custa o mesmo produto em diferentes supermercados, compartilhe preços e planeje suas compras com informações da comunidade.</p>
+<div class="hero-actions"><a class="primary" href="#como-funciona">Veja como funciona</a><a class="text-link" href="#historia">Conheça nossa história →</a></div>
+<div class="pilot-note"><span class="status-dot"></span> Projeto em fase de testes com usuários Android</div>
+</div>
+<div class="hero-visual" aria-label="Exemplo ilustrativo de comparação de preços">
+<div class="phone">
+<div class="phone-top"><span>TáQuanto?</span><span>⌕</span></div>
+<p class="phone-label">Compare os preços</p>
+<div class="product"><div class="product-art"><span>CAFÉ</span><small>500 g</small></div><div><strong>Café torrado e moído</strong><p>500 g · Exemplo ilustrativo</p></div></div>
+<div class="price-row best"><div><strong>Supermercado A</strong><small>Preço informado</small></div><b>R$ 18,90</b></div>
+<div class="price-row"><div><strong>Supermercado B</strong><small>Preço informado</small></div><b>R$ 21,50</b></div>
+<div class="price-row"><div><strong>Supermercado C</strong><small>Preço informado</small></div><b>R$ 23,90</b></div>
+<div class="phone-button">Adicionar à lista</div>
+</div>
+<div class="floating-saving"><span>Diferença entre os preços</span><strong>R$ 5,00</strong><small>Exemplo ilustrativo</small></div>
+</div>
+</section>
+<section class="story section wrap" id="historia">
+<div><p class="eyebrow">Nossa história</p><h2>Por que pesquisar preços precisa ser tão difícil?</h2></div>
+<div class="story-copy"><p>Quem faz compras de supermercado conhece o desafio: os preços mudam, as ofertas nem sempre estão disponíveis e comparar vários estabelecimentos pode exigir tempo e deslocamento.</p><p>O TáQuanto? nasce dessa necessidade cotidiana. A proposta é transformar informações individuais de preços em um catálogo colaborativo que ajude outras pessoas a fazer escolhas mais conscientes.</p><p>O aplicativo também é parte de um projeto de pesquisa aplicada no curso de Sistemas de Informação da Universidade Federal do Piauí (UFPI), com Buriticupu, no Maranhão, como cidade-piloto planejada.</p></div>
+</section>
+<section class="features section" id="como-funciona"><div class="wrap"><p class="eyebrow">Como funciona</p><h2>Da prateleira à economia.</h2>
+<div class="feature-grid">
+<article class="feature"><span class="feature-icon">▥</span><h3>Escaneie ou pesquise</h3><p>Use o código de barras para localizar um produto e consultar as informações disponíveis.</p></article>
+<article class="feature"><span class="feature-icon">≋</span><h3>Compare preços</h3><p>Veja os registros de preços por supermercado e confira quando foram informados.</p></article>
+<article class="feature"><span class="feature-icon">＋</span><h3>Contribua</h3><p>Cadastre um produto ou atualize o preço que encontrou. Sua informação ajuda a comunidade.</p></article>
+<article class="feature"><span class="feature-icon">☷</span><h3>Planeje suas compras</h3><p>Organize listas e acompanhe os itens e o valor da compra no aplicativo.</p></article>
+</div><p class="muted footnote">Os preços são compartilhados pelos participantes e podem mudar. Confirme o valor no estabelecimento.</p></div></section>
+<section class="section wrap audience"><div><p class="eyebrow">Para quem foi pensado</p><h2>Para quem quer cuidar do orçamento.</h2><p class="lead">Famílias, consumidores e qualquer pessoa que deseje pesquisar preços e fazer compras com mais informação. Não é preciso ter conhecimentos de tecnologia.</p></div><div class="audience-card"><h3>Uma informação ajuda muitas pessoas.</h3><p>Quanto mais a comunidade participa, maior pode ser a cobertura dos produtos e a atualização das informações.</p></div></section>
+<section class="section wrap developer" id="desenvolvedor"><div class="developer-mark" aria-hidden="true">CR</div><div><p class="eyebrow">Quem desenvolve</p><h2>Cleilton Rodrigues dos Santos</h2><p>Estudante de Sistemas de Informação da UFPI e desenvolvedor do TáQuanto?. O projeto reúne tecnologia e pesquisa aplicada a um problema real dos consumidores: o acesso a informações de preços de supermercados.</p><a class="text-link" rel="noopener" href="https://github.com/cleiltonrodriguesofc">Perfil no GitHub →</a></div></section>
+<section id="piloto" class="pilot"><div class="wrap"><div><p class="eyebrow">Primeira etapa</p><h2>Estamos construindo junto com quem usa.</h2><p>O aplicativo está em fase de testes controlados no Android. O feedback dos participantes ajudará a aperfeiçoar o funcionamento e a experiência de compra antes de uma liberação mais ampla.</p></div><a class="primary" href="/site/privacidade">Como tratamos seus dados</a></div></section>
+</main>
+<footer class="wrap site-footer"><a class="brand" href="/site" aria-label="TáQuanto?"><img class="brand-lockup" src="/web-assets/logo.png" alt="TáQuanto?" width="110" height="110"></a><span>Projeto independente · Pesquisa e desenvolvimento</span><a href="/site/privacidade">Privacidade</a></footer>
+{% endblock %}

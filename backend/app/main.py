@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
 
 from app.config import settings
+from app.core.presentation.routers import web_portal, activity
 from app.core.infrastructure.push_notifications import push_loop
 from scripts.sync_product_catalog import sync_product_catalog_once
 
@@ -121,6 +122,8 @@ app.include_router(supermarkets.router)
 app.include_router(basket.router)
 app.include_router(game.router)
 app.include_router(notifications.router)
+app.include_router(activity.router)
+app.include_router(web_portal.router)
 
 
 @app.on_event("startup")
@@ -132,7 +135,7 @@ async def on_startup() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         if conn.dialect.name == "postgresql":
-            for table in ("game_events", "game_preferences", "game_watches", "game_views", "push_subscriptions", "push_watch_states", "push_tickets"):
+            for table in ("game_events", "game_preferences", "game_watches", "game_views", "push_subscriptions", "push_watch_states", "push_tickets", "user_presence", "admin_web_sessions"):
                 await conn.execute(text(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY'))
 
     # Upgrade historical plaintext refresh tokens without invalidating accounts.

@@ -28,3 +28,6 @@ pytest-asyncio>=0.23.0
 aiosqlite>=0.20.0  # banco em memória para integration tests (sem PostgreSQL)
 
 Pillow>=11.3.0
+
+# Server-rendered web portal (autoescaped HTML templates)
+Jinja2>=3.1.6

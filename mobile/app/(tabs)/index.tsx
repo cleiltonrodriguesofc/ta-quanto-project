@@ -105,7 +105,10 @@ export default function HomeScreen() {
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>Tá Quanto aí?</Text>
+        <View style={styles.brandHeader}>
+          <Text accessibilityRole="header" style={styles.title}>Tá Quanto aí?</Text>
+          <Image source={require('../../assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" accessible={false} />
+        </View>
         <Text style={styles.subtitle}>{t('home_welcome')}</Text>
       </View>
 
@@ -202,7 +205,10 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     backgroundColor: '#1D4ED8',
   },
+  brandHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  headerLogo: { width: 48, height: 48, borderRadius: 12, backgroundColor: '#FFFFFF' },
   title: {
+    flexShrink: 1,
     fontSize: 32,
     fontWeight: 'bold',
     color: '#FFFFFF',
