@@ -43,7 +43,7 @@
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
-    "i18next": "^25.6.3",
+    "i18next": "~26.3.4",
     "jwt-decode": "^4.0.0",
     "lucide-react-native": "^1.91.0",
     "react": "19.3.0",
@@ -63,7 +63,6 @@
   "devDependencies": {
     "@babel/core": "^7.29.0",
     "@react-native/jest-preset": "0.88.1",
-    "@testing-library/jest-native": "^5.4.3",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
@@ -74,5 +73,8 @@
     "jest": "~30.5.2",
     "jest-expo": "~58.0.17",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "brace-expansion@^1.1.0": "^1.1.21"
   }
 }
