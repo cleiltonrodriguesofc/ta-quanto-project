@@ -49,3 +49,7 @@
 .guide-total{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;color:#166b4a}.guide-total strong{font-size:23px;white-space:nowrap}
 .guide-support{padding:35px 0 60px;border-top:1px solid var(--line)}.guide-support details{border-bottom:1px solid var(--line);padding:16px 0}.guide-support summary{cursor:pointer;color:#244b78;font-weight:750}.guide-support details p{color:#536276;margin-top:9px;max-width:800px}
 @media(max-width:760px){.guide-intro,.guide-step{grid-template-columns:1fr;gap:20px}.guide-intro{padding:32px 0}.guide-step{padding:30px 0}.guide-step ol{font-size:16px}.guide-demo{justify-self:start}.guide-mission{padding:20px}.guide-links a{font-size:13px}}
+
+/* Prominent guide access for first-time visitors. */
+.hero-actions .guide-cta{min-height:56px;padding:0 24px;font-size:16px;gap:14px;box-shadow:0 5px 16px #2264d528}.guide-cta span{font-size:21px;line-height:1}.site-header .guide-header-link{min-height:44px;white-space:nowrap}
+@media(max-width:640px){.hero-actions .guide-cta{width:100%;min-height:56px;font-size:17px}.hero-actions{align-items:flex-start;flex-direction:column}.site-header .guide-header-link{padding:0 15px;font-size:14px}}
