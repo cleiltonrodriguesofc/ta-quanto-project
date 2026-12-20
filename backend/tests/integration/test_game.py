@@ -3,6 +3,21 @@ import io
 import pytest
 from PIL import Image
 from tests.conftest import _register_user
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import StaticPool
+from app.core.infrastructure.database.session import Base
+
+@pytest_asyncio.fixture
+async def engine():
+    # Isolate new scenario records from the legacy session-scoped test engine.
+    engine = create_async_engine('sqlite+aiosqlite:///:memory:', poolclass=StaticPool)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
 
 @pytest.mark.asyncio
 async def test_rewards_missions_ranking_invites_and_views(client):
@@ -74,3 +89,22 @@ async def test_avatar_private_validated_and_replaceable(client):
     assert (await client.get("/api/v1/users/me", headers=hb)).json()["avatar_url"] is None
     assert (await client.put("/api/v1/users/me", headers=ha, json={"avatar_url": "avatar1"})).status_code == 200
     assert (await client.get("/api/v1/users/me", headers=ha)).json()["avatar_url"] == "avatar1"
+
+@pytest.mark.asyncio
+async def test_store_dedup_and_daily_xp_cap(client):
+    auth = await _register_user(client, "game-cap@example.com")
+    headers = {"Authorization": "Bearer " + auth["access_token"]}
+    store = {"name": "Mercado Teste", "address": "Rua Teste 100"}
+    a = await client.post("/api/v1/supermarkets/", headers=headers, json=store)
+    b = await client.post("/api/v1/supermarkets/", headers=headers, json={"name": " MERCADO TESTE ", "address": "rua teste 100"})
+    assert a.status_code == b.status_code == 201
+    assert a.json()["id"] == b.json()["id"]
+    for n in range(8):
+        r = await client.post("/api/v1/prices/", headers=headers, json={
+            "product_name": "Produto cap " + str(n), "barcode": "78999990000" + str(n).zfill(2),
+            "supermarket": "Mercado Teste", "price": 10})
+        assert r.status_code == 201, r.text
+    r = await client.get("/api/v1/game/me", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["xp"] == 300  # 150 base cap + 50 price mission + 100 discovery mission
+    assert r.json()["impact"]["stores"] == 1
