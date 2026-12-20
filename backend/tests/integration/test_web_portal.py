@@ -16,10 +16,17 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     monkeypatch.setattr(settings, "admin_web_password_hash", "")
     site = await client.get("/site")
     assert site.status_code == 200
-    assert "Cleilton Rodrigues dos Santos" in site.text
+    assert "Cleilton Rodrigues" in site.text
+    assert "Cleilton Rodrigues dos Santos" not in site.text
+    assert "antitranspirante" in site.text
+    assert "R$ 18,00" in site.text and "R$ 16,00" in site.text
+    assert "deslocamento" in site.text
     assert "Compare preços" in site.text
     assert "frame-ancestors 'none'" in site.headers["Content-Security-Policy"]
-    assert (await client.get("/site/privacidade")).status_code == 200
+    privacy = await client.get("/site/privacidade")
+    assert privacy.status_code == 200
+    assert "Cleilton Rodrigues" in privacy.text
+    assert "Cleilton Rodrigues dos Santos" not in privacy.text
     for path in ("/web-assets/icon.png", "/web-assets/logo.png"):
         asset = await client.get(path)
         assert asset.status_code == 200
