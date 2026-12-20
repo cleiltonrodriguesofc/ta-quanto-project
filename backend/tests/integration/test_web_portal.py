@@ -20,7 +20,7 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     assert "Cleilton Rodrigues dos Santos" not in site.text
     assert "antitranspirante" in site.text
     assert "R$ 18,00" in site.text and "R$ 16,00" in site.text
-    assert "deslocamento" in site.text
+    assert "economizar tempo e dinheiro" in site.text
     assert "Compare preços" in site.text
     assert "frame-ancestors 'none'" in site.headers["Content-Security-Policy"]
     privacy = await client.get("/site/privacidade")
