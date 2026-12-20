@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState } from 'react';
 import {
     View,
@@ -79,7 +80,7 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
                             <Text style={styles.badgeText}>{t('near_you')}</Text>
                         </View>
                     )}
-                    {isSelected && !isNearest && <Check size={20} color="#3A7DE8" />}
+                    {isSelected && !isNearest && <Check size={20} color={PRIMARY_BLUE} />}
                 </View>
             </TouchableOpacity>
         );
@@ -141,7 +142,7 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
 
                         {isLoading ? (
                             <View style={styles.loadingContainer}>
-                                <ActivityIndicator size="large" color="#3A7DE8" />
+                                <ActivityIndicator size="large" color={PRIMARY_BLUE} />
                             </View>
                         ) : (
                             <FlatList
@@ -277,7 +278,7 @@ const styles = StyleSheet.create({
     },
     itemSelected: {
         backgroundColor: '#EFF6FF',
-        borderColor: '#3A7DE8',
+        borderColor: PRIMARY_BLUE,
     },
     itemNearest: {
         borderColor: '#10B981',
@@ -298,7 +299,7 @@ const styles = StyleSheet.create({
         marginBottom: 4,
     },
     itemNameSelected: {
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
     },
     itemDetails: {
         fontSize: 12,
@@ -322,7 +323,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         padding: 16,
         borderRadius: 12,
         marginTop: 12,

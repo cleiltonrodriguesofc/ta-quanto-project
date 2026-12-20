@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Image, Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -166,7 +167,7 @@ const styles = StyleSheet.create({
         color: '#000000',
     },
     loginButton: {
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         borderRadius: 12,
         height: 56,
         justifyContent: 'center',
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
     },
     registerLinkText: {
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
         fontSize: 14,
         fontWeight: 'bold',
     },

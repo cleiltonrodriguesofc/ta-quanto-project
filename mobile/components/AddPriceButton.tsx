@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +25,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#3A7DE8',
+    backgroundColor: PRIMARY_BLUE,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 8,

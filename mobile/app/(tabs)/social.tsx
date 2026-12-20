@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -88,10 +89,10 @@ const styles = StyleSheet.create({
         width: 56,
         height: 56,
         borderRadius: 28,
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#3A7DE8',
+        shadowColor: PRIMARY_BLUE,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,

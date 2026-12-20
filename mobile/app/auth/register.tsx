@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Image, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -115,7 +116,7 @@ export default function RegisterScreen() {
                         <Text style={styles.registerLinkText}>{showPassword ? 'Ocultar senhas' : 'Mostrar senhas'}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: accepted }} onPress={() => setAccepted(value => !value)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                        <Ionicons name={accepted ? 'checkbox' : 'square-outline'} size={24} color="#3A7DE8" />
+                        <Ionicons name={accepted ? 'checkbox' : 'square-outline'} size={24} color={PRIMARY_BLUE} />
                         <Text style={{ flex: 1, color: '#000000' }}>Aceito os termos de uso e li o aviso de privacidade.</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => router.push('/auth/policy')} accessibilityRole="link">
@@ -200,7 +201,7 @@ const styles = StyleSheet.create({
         color: '#000000',
     },
     loginButton: {
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         borderRadius: 12,
         height: 56,
         justifyContent: 'center',
@@ -226,7 +227,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
     },
     registerLinkText: {
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
         fontSize: 14,
         fontWeight: 'bold',
     },

@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useEffect, useState, useRef } from 'react';
@@ -132,14 +133,14 @@ export default function ProductsScreen() {
 
             {loading ? (
                 <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color="#3A7DE8" />
+                    <ActivityIndicator size="large" color={PRIMARY_BLUE} />
                 </View>
             ) : (
                 <FlatList
                     data={products}
                     onEndReached={() => { void loadData(searchQuery, true); }}
                     onEndReachedThreshold={0.4}
-                    ListFooterComponent={fetching ? <ActivityIndicator color="#3A7DE8" accessibilityLabel={t('loading')} /> : undefined}
+                    ListFooterComponent={fetching ? <ActivityIndicator color={PRIMARY_BLUE} accessibilityLabel={t('loading')} /> : undefined}
                     renderItem={renderItem}
                     keyExtractor={(item) => item.barcode}
                     contentContainerStyle={styles.list}
@@ -164,7 +165,7 @@ const styles = StyleSheet.create({
         paddingTop: 60,
         paddingHorizontal: 20,
         paddingBottom: 20,
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
     },
     title: {
         fontSize: 28,

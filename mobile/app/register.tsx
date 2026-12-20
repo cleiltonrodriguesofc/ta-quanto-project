@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { prepareProductPhoto } from '@/utils/productPhoto';
 import { maskPrice, priceNumber } from '@/utils/brasil';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
@@ -375,7 +376,7 @@ export default function RegisterScreen() {
           {priceFirst && priceFields}
           {isLookingUp && (
             <View style={styles.lookupStatus} accessibilityLiveRegion="polite" accessibilityRole="progressbar">
-              <ActivityIndicator size="small" color="#1D4ED8" />
+              <ActivityIndicator size="small" color={PRIMARY_BLUE} />
               <Text style={styles.lookupStatusText}>{t('searching_product_sources')}</Text>
             </View>
           )}
@@ -402,7 +403,7 @@ export default function RegisterScreen() {
               </TouchableOpacity>
             ) : (
               <TouchableOpacity accessibilityRole="button" disabled={reading || isLookingUp || isLoading} style={styles.placeholderImage} onPress={handleTakePhoto}>
-                <Camera size={40} color="#1D4ED8" />
+                <Camera size={40} color={PRIMARY_BLUE} />
                 <Text style={styles.placeholderText}>{t('take_photo')}</Text>
               </TouchableOpacity>
             )}
@@ -513,10 +514,10 @@ const styles = StyleSheet.create({
   savedCard: { backgroundColor: 'white', padding: 24, borderRadius: 24, gap: 14, minWidth: 248 },
   tick: { alignSelf: 'center', backgroundColor: '#047857', color: 'white', width: 60, lineHeight: 60, fontSize: 34, borderRadius: 30, overflow: 'hidden', textAlign: 'center' },
   savedText: { color: '#065F46', textAlign: 'center', fontSize: 20, fontWeight: '700' },
-  basketLink: { color: '#1D4ED8', fontSize: 16, textAlign: 'center', flex: 1, padding: 12 },
+  basketLink: { color: PRIMARY_BLUE, fontSize: 16, textAlign: 'center', flex: 1, padding: 12 },
   keyRow: { flexDirection: 'row', gap: 6 },
   keyboardAccessory: { backgroundColor: '#F3F4F6', alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 8 },
-  keyboardDone: { color: '#1D4ED8', fontSize: 16, fontWeight: '600', padding: 4 },
+  keyboardDone: { color: PRIMARY_BLUE, fontSize: 16, fontWeight: '600', padding: 4 },
   knownProductName: { color: '#374151', fontSize: 16, fontWeight: '600', marginBottom: 16, textAlign: 'center' },
   saveFooter: { backgroundColor: '#FFFFFF', paddingTop: 12, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: '#E5E7EB' },
   brandQuestion: { fontSize: 29, fontWeight: '800', color: '#1E3A8A', letterSpacing: -0.7, marginBottom: 10, textAlign: 'center' },
@@ -549,7 +550,7 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingHorizontal: 20,
     paddingBottom: 20,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: PRIMARY_BLUE,
   },
   backButton: {
     padding: 8,
@@ -593,7 +594,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -8,
     right: -8,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: PRIMARY_BLUE,
     padding: 8,
     borderRadius: 20,
     borderWidth: 2,
@@ -613,7 +614,7 @@ const styles = StyleSheet.create({
   placeholderText: {
     marginTop: 8,
     fontSize: 14,
-    color: '#1D4ED8',
+    color: PRIMARY_BLUE,
     fontWeight: '500',
   },
   inputGroup: {
@@ -701,7 +702,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 16,
     gap: 8,
-    shadowColor: '#1D4ED8',
+    shadowColor: PRIMARY_BLUE,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,

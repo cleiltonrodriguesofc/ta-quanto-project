@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { Tabs } from 'expo-router';
 import { Home, Users, MapPin, User, Tag, Store, Package, ShoppingCart } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +10,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#3A7DE8',
+        tabBarActiveTintColor: PRIMARY_BLUE,
         tabBarInactiveTintColor: '#9CA3AF',
         tabBarStyle: {
           backgroundColor: '#FFFFFF',

@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useEffect, useState, useCallback } from 'react';
@@ -105,7 +106,7 @@ export default function SupermarketDetailScreen() {
 
             {loading ? (
                 <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color="#3A7DE8" />
+                    <ActivityIndicator size="large" color={PRIMARY_BLUE} />
                 </View>
             ) : (
                 <FlatList
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
         paddingTop: 60,
         paddingHorizontal: 20,
         paddingBottom: 20,
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 16,
@@ -214,7 +215,7 @@ const styles = StyleSheet.create({
     price: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
     },
     footer: {
         flexDirection: 'row',

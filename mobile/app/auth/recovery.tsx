@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -83,8 +84,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 30, fontWeight: 'bold', color: '#333' },
   subtitle: { color: '#666', fontSize: 16 },
   input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, minHeight: 56, paddingHorizontal: 16, color: '#000000', backgroundColor: '#fff' },
-  link: { color: '#3A7DE8', fontWeight: '600', fontSize: 16 },
+  link: { color: PRIMARY_BLUE, fontWeight: '600', fontSize: 16 },
   secondary: { paddingVertical: 10 },
-  primary: { borderRadius: 12, backgroundColor: '#3A7DE8', padding: 16, alignItems: 'center' },
+  primary: { borderRadius: 12, backgroundColor: PRIMARY_BLUE, padding: 16, alignItems: 'center' },
   primaryText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
 });

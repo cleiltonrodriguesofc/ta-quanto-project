@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { maskPrice } from '@/utils/brasil';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView } from 'react-native';
@@ -119,7 +120,7 @@ const styles = StyleSheet.create({
     postButton: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#3A7DE8',
+        color: PRIMARY_BLUE,
     },
     postButtonDisabled: {
         color: '#9CA3AF',
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     typeButtonActive: {
-        backgroundColor: '#3A7DE8',
+        backgroundColor: PRIMARY_BLUE,
     },
     typeText: {
         fontSize: 14,

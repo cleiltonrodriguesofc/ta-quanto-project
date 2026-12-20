@@ -50,13 +50,20 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     assert "Vamos testar?" in guide.text
     assert "cinco produtos" in guide.text
     assert "Conheça as telas do app" in guide.text
-    for name in ("inicio.webp", "produtos.webp", "supermercados.webp"):
+    for name in ("inicio.webp", "produtos.webp", "supermercados.webp", "comparacao.webp"):
         image_path = f"/web-assets/guide/{name}"
         assert f'src="{image_path}"' in guide.text
         image = await client.get(image_path)
         assert image.status_code == 200
         assert image.headers["content-type"] == "image/webp"
         assert image.content[:4] == b"RIFF" and image.content[8:12] == b"WEBP"
+    assert "ilustrações genéricas" in guide.text
+    assert "/web-assets/guide/ilustracoes.webp" in css_response.text
+    illustration = await client.get("/web-assets/guide/ilustracoes.webp")
+    assert illustration.status_code == 200
+    assert illustration.headers["content-type"] == "image/webp"
+    assert illustration.content[:4] == b"RIFF" and illustration.content[8:12] == b"WEBP"
+    assert "--blue:#1d4ed8" in css_response.text
     assert (await client.get("/web-assets/guide/other.webp")).status_code == 404
     assert guide.headers["Referrer-Policy"] == "no-referrer"
     assert "set-cookie" not in guide.headers

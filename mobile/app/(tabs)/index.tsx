@@ -1,3 +1,4 @@
+import { PRIMARY_BLUE } from '@/constants/colors';
 import { brl } from '@/utils/brasil';
 import React, { useState, useCallback } from 'react';
 import {
@@ -125,7 +126,7 @@ export default function HomeScreen() {
 
       {statsStatus !== 'ready' && (
         <View style={styles.statsFeedback} accessibilityLiveRegion="polite">
-          {statsStatus === 'loading' && <ActivityIndicator size="small" color="#1D4ED8" />}
+          {statsStatus === 'loading' && <ActivityIndicator size="small" color={PRIMARY_BLUE} />}
           <Text style={styles.feedbackText}>{t(statsStatus === 'loading' ? 'home_stats_loading' : 'home_stats_unavailable')}</Text>
         </View>
       )}
@@ -135,13 +136,13 @@ export default function HomeScreen() {
       </TouchableOpacity>}
 
       {session && <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/rewards')} style={{marginHorizontal:20,marginTop:16,padding:16,borderRadius:16,backgroundColor:'#EFF6FF',borderWidth:1,borderColor:'#BFDBFE',flexDirection:'row',alignItems:'center',gap:12}}>
-        <Trophy color="#1D4ED8" size={28}/><View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'700',color:'#1E3A8A'}}>Desafios da comunidade</Text><Text style={{color:'#475569',marginTop:4}}>Missões, conquistas e ofertas acompanhadas</Text></View><ChevronRight color="#1D4ED8"/>
+        <Trophy color={PRIMARY_BLUE} size={28}/><View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'700',color:'#1E3A8A'}}>Desafios da comunidade</Text><Text style={{color:'#475569',marginTop:4}}>Missões, conquistas e ofertas acompanhadas</Text></View><ChevronRight color={PRIMARY_BLUE}/>
       </TouchableOpacity>}
       <View style={styles.recentActivity}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{t('recent_prices')}</Text>
         {status === 'loading' && (
           <View style={styles.feedback} accessibilityLiveRegion="polite">
-            <ActivityIndicator size="small" color="#1D4ED8" />
+            <ActivityIndicator size="small" color={PRIMARY_BLUE} />
             <Text style={styles.feedbackText}>{t('loading')}</Text>
           </View>
         )}
@@ -203,7 +204,7 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingHorizontal: 20,
     paddingBottom: 24,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: PRIMARY_BLUE,
   },
   brandHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   headerLogo: { width: 48, height: 48, borderRadius: 12, backgroundColor: '#FFFFFF' },
@@ -241,7 +242,7 @@ const styles = StyleSheet.create({
   scanButton: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     marginHorizontal: 20, marginTop: 16, minHeight: 58, borderRadius: 12,
-    backgroundColor: '#1D4ED8', gap: 10, padding: 14,
+    backgroundColor: PRIMARY_BLUE, gap: 10, padding: 14,
   },
   scanButtonText: { fontSize: 17, color: '#FFFFFF', fontWeight: '700' },
   statsFeedback: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginTop: 8 },
