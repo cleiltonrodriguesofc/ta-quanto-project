@@ -27,6 +27,17 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     assert "Banco da Amazônia" not in site.text
     assert "frame-ancestors 'none'" in site.headers["Content-Security-Policy"]
     assert site.headers["Referrer-Policy"] == "no-referrer"
+    assert 'href="/site/como-usar"' in site.text
+    guide = await client.get("/site/como-usar")
+    assert guide.status_code == 200
+    assert "Como usar o" in guide.text
+    for anchor in ("conta", "consulta", "contribuir", "compras"):
+        assert f'id="{anchor}"' in guide.text
+    assert "Registrar preço" in guide.text
+    assert "Valores fictícios" in guide.text
+    assert guide.headers["Referrer-Policy"] == "no-referrer"
+    assert "set-cookie" not in guide.headers
+    assert 'href="/site"' in guide.text
     privacy = await client.get("/site/privacidade")
     assert privacy.status_code == 200
     assert "Cleilton Rodrigues" in privacy.text
