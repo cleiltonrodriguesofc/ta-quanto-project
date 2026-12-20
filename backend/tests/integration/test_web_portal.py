@@ -22,6 +22,9 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     assert "R$ 18,00" in site.text and "R$ 16,00" in site.text
     assert "economizar tempo e dinheiro" in site.text
     assert "Compare preços" in site.text
+    for detail in ("ProGrãos", "IPSEMB", "Comitê de Investimentos", "C PRO-I", "SigRU", "Mangá Digital"):
+        assert detail in site.text
+    assert "Banco da Amazônia" not in site.text
     assert "frame-ancestors 'none'" in site.headers["Content-Security-Policy"]
     privacy = await client.get("/site/privacidade")
     assert privacy.status_code == 200
