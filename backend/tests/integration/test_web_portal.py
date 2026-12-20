@@ -1,3 +1,5 @@
+import hashlib
+
 import bcrypt
 import pytest
 from httpx import AsyncClient, ASGITransport
@@ -31,6 +33,16 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     assert 'class="small-button guide-header-link" href="/site/como-usar"' in site.text
     guide = await client.get("/site/como-usar")
     assert guide.status_code == 200
+    css_response = await client.get("/web-assets/portal.css")
+    assert css_response.status_code == 200
+    assert css_response.headers["content-type"].startswith("text/css")
+    assert css_response.headers["cache-control"] == "no-cache"
+    assert guide.headers["cache-control"] == "no-cache"
+    css_version = hashlib.sha256(css_response.content).hexdigest()[:16]
+    for page in (site, guide):
+        assert f'href="/web-assets/portal.css?v={css_version}"' in page.text
+    assert ".guide-hero" in css_response.text
+    assert "prefers-reduced-motion" in css_response.text
     assert "Como usar o" in guide.text
     for anchor in ("conta", "consulta", "contribuir", "compras"):
         assert f'id="{anchor}"' in guide.text

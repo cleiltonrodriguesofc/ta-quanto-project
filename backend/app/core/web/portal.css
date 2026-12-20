@@ -64,3 +64,22 @@
 /* Prominent guide access for first-time visitors. */
 .hero-actions .guide-cta{min-height:56px;padding:0 24px;font-size:16px;gap:14px;box-shadow:0 5px 16px #2264d528}.guide-cta span{font-size:21px;line-height:1}.site-header .guide-header-link{min-height:44px;white-space:nowrap}
 @media(max-width:640px){.hero-actions .guide-cta{width:100%;min-height:56px;font-size:17px}.hero-actions{align-items:flex-start;flex-direction:column}.site-header .guide-header-link{padding:0 15px;font-size:14px}}
+
+/* Motion is optional: no content hidden before scripts or scroll events. */
+.guide-jump a,.guide-start,.guide-cta,.guide-card{transition:background-color .2s,border-color .2s,box-shadow .2s,transform .2s}
+.guide-card:target{border-color:#2264d5;box-shadow:0 0 0 3px #2264d51a}
+.guide-start:active,.guide-jump a:active,.guide-cta:active{transform:scale(.98)}
+@media (hover:hover){.guide-card:hover{box-shadow:0 7px 20px #16335813}.guide-start:hover,.guide-cta:hover{transform:translateY(-2px)}}
+@media (prefers-reduced-motion:no-preference){
+  html:has(.guide-page){scroll-behavior:smooth}
+  .guide-hero{animation:guide-enter .45s ease-out both}
+  .guide-hero-logo{animation:guide-logo .65s cubic-bezier(.2,.75,.3,1) both}
+  .guide-jump{animation:guide-enter .45s .07s ease-out both}
+  @supports (animation-timeline:view()){
+    .guide-card{animation:guide-card-reveal linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+  }
+}
+@keyframes guide-enter{from{opacity:.7;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes guide-logo{from{opacity:.8;transform:scale(.92) rotate(-3deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+@keyframes guide-card-reveal{from{opacity:.94;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.guide-jump a,.guide-start,.guide-cta,.guide-card{transition:none}}
