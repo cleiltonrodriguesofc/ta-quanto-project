@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Image, Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { VerificationRequiredError } from '@/src/infrastructure/api/ApiAuthService';
 import { useAuth } from '@/context/AuthContext';
@@ -44,9 +44,12 @@ export default function LoginScreen() {
 
     return (
         <View style={styles.container}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-                <Ionicons name="arrow-back" size={24} color="#333" />
-            </TouchableOpacity>
+            <View style={styles.brandBar}>
+                <TouchableOpacity accessibilityLabel="Voltar" hitSlop={12} onPress={() => router.back()}>
+                    <Ionicons name="arrow-back" size={24} color="#333" />
+                </TouchableOpacity>
+                <Image source={require('../../assets/images/icon.png')} style={styles.authLogo} resizeMode="contain" accessible={false} />
+            </View>
 
             <View style={styles.header}>
                 <Text style={styles.title}>Que bom te ver de novo!</Text>
@@ -119,10 +122,14 @@ const styles = StyleSheet.create({
         backgroundColor: '#fff',
         padding: 20,
     },
-    backButton: {
+    brandBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
         marginTop: 40,
-        marginBottom: 20,
+        marginBottom: 8,
     },
+    authLogo: { width: 36, height: 36, borderRadius: 10 },
     header: {
         marginBottom: 40,
     },

@@ -40,7 +40,7 @@
           "image": "./assets/images/splash.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#3A7DE8"
+          "backgroundColor": "#FFFFFF"
         }
       ],
       "expo-status-bar",

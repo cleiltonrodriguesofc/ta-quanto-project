@@ -54,6 +54,31 @@ function WarmupBanner({ status }: { status: string }) {
   return null;
 }
 
+// Send a minimal, authenticated presence signal while the app is in the foreground.
+function ActivityPresence() {
+  const { session } = useAuth();
+  const userId = session?.userId;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    let lastSent = 0;
+    const send = () => {
+      if (!active || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+      const now = Date.now();
+      if (now - lastSent < 60_000) return;
+      lastSent = now;
+      void import('@/src/infrastructure/api/apiClient').then(({ apiClient }) => {
+        if (active) return apiClient.post('/api/v1/activity/heartbeat');
+      }).catch(() => undefined);
+    };
+    send();
+    const timer = setInterval(send, 5 * 60_000);
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') send(); });
+    return () => { active = false; clearInterval(timer); subscription.remove(); };
+  }, [userId]);
+  return null;
+}
+
 function GlobalAddPriceButton() {
   const { session } = useAuth();
   const segments: readonly string[] = useSegments();
@@ -170,6 +195,7 @@ export default function RootLayout() {
           <Stack.Screen name="supermarket/[id]" />
           <Stack.Screen name="+not-found" />
         </Stack>
+        <ActivityPresence />
         <GlobalAddPriceButton />
         <PushLifecycle />
         <StatusBar style="auto" />

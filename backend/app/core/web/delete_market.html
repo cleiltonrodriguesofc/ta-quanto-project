@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Excluir supermercado — TáQuanto?{% endblock %}
+{% block body_class %}admin-login{% endblock %}
+{% block body %}
+<main class="login-shell"><section class="login-box"><a class="brand" href="/admin"><img src="/web-assets/icon.png" width="38" height="38" alt="">TáQuanto?</a><h1>Excluir supermercado</h1><p>Confirme a exclusão de <strong>{{ market.name }}</strong>.</p><p class="muted">{{ market.address or "Endereço não informado" }}</p><p class="note">Apenas cadastros sem preços ou listas vinculados podem ser excluídos. Esta ação não poderá ser desfeita.</p><form method="post" action="/admin/supermarkets/{{ market.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><label for="confirm-name">Digite o nome exato</label><input id="confirm-name" name="confirm_name" required maxlength="255" autocomplete="off"><button class="danger-button" type="submit">Excluir supermercado</button></form><a class="text-link" href="/admin#supermercados">Cancelar e voltar</a></section></main>
+{% endblock %}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,10 +24,7 @@ export default function LandingScreen() {
     return (
         <View style={styles.container}>
             <View style={styles.heroSection}>
-                <View style={styles.iconContainer}>
-                    <Ionicons name="cart" size={64} color="#FFFFFF" />
-                </View>
-                <Text style={styles.appName}>TáQuanto?</Text>
+                <Image source={require('../assets/images/logo.png')} style={styles.brandLogo} resizeMode="contain" accessibilityLabel="TáQuanto?" />
                 <Text style={styles.tagline}>
                     Compare preços e acompanhe as melhores ofertas para economizar.
                 </Text>
@@ -70,20 +67,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: 30,
     },
-    iconContainer: {
-        width: 120,
-        height: 120,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-        borderRadius: 60,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: 24,
-    },
-    appName: {
-        fontSize: 42,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
-        marginBottom: 16,
+    brandLogo: {
+        width: 190,
+        height: 190,
+        borderRadius: 24,
+        backgroundColor: '#FFFFFF',
+        marginBottom: 22,
     },
     tagline: {
         fontSize: 18,
