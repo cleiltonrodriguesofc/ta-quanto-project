@@ -25,6 +25,9 @@ from app.core.infrastructure.database.session import get_db
 router = APIRouter(include_in_schema=False)
 ROOT = Path(__file__).resolve().parents[2] / "web"
 templates = Environment(loader=FileSystemLoader(ROOT), autoescape=select_autoescape(["html"]))
+# HTML and stylesheet releases must stay in sync across browser/deploy caches.
+PORTAL_CSS = ROOT / "portal.css"
+templates.globals["portal_css_version"] = hashlib.sha256(PORTAL_CSS.read_bytes()).hexdigest()[:16]
 SESSION = "__Host-taquanto_admin"
 CSRF = "__Host-taquanto_admin_csrf"
 MAX_SESSION_SECONDS = 8 * 3600
@@ -32,6 +35,7 @@ TZ = ZoneInfo("America/Sao_Paulo")
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-cache",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
@@ -125,7 +129,8 @@ async def privacy():
 
 @router.get("/web-assets/portal.css")
 async def stylesheet():
-    return FileResponse(ROOT / "portal.css", media_type="text/css", headers={"X-Content-Type-Options": "nosniff"})
+    return FileResponse(PORTAL_CSS, media_type="text/css",
+                        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache"})
 
 
 @router.get("/web-assets/logo.png")
