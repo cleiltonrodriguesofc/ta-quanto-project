@@ -154,7 +154,16 @@ export default function ProductDetailsScreen() {
     const showRegisterPrice = !isSearching && !!productInfo.productName &&
         (currentStore ? !currentSupermarketPrice : latestPrices.length === 0);
     const missingPrice = showRegisterPrice && priceStatus === 'ready';
-    const hideEmptyPriceList = missingPrice && latestPrices.length === 0;
+    // Only an explicitly selected shopping supermarket belongs in the prominent card.
+    // Outside shopping mode, keep the full comparison list and its selection behavior.
+    const highlightedStorePrice = currentStore && !isSearching && productInfo.productName
+        ? currentSupermarketPrice : undefined;
+    const listedPrices = highlightedStorePrice
+        ? latestPrices.filter(price => price.id !== highlightedStorePrice.id)
+        : latestPrices;
+    const hideEmptyPriceList = (missingPrice && latestPrices.length === 0) ||
+        (!!highlightedStorePrice && listedPrices.length === 0);
+
     const showPriceActions = !isSearching && !isSavingPrice && !!productInfo.productName;
     const retryLookup = () => {
         setCatalogStatus('loading');
@@ -265,6 +274,7 @@ export default function ProductDetailsScreen() {
                     isSelected && styles.priceCardSelected,
                     isBestPrice && styles.priceCardBest
                 ]}
+                testID={`supermarket-price-${item.id}`}
                 onPress={() => setSelectedPriceStore(item.supermarket)}
                 activeOpacity={0.7}
             >
@@ -303,6 +313,59 @@ export default function ProductDetailsScreen() {
         );
     };
 
+    const verificationCard = !isSearching && productInfo.productName && currentSupermarketPrice ? (
+        <View style={[
+            styles.verificationCard,
+            highlightedStorePrice || alreadyReported ? styles.cardUpdated : styles.cardVerify
+        ]} testID={highlightedStorePrice ? 'current-supermarket-price-card' : 'selected-price-verification-card'}>
+            {highlightedStorePrice && <Text style={styles.currentPriceLabel}>{t('price_at_current_store')}</Text>}
+            <Text style={[styles.verificationTitle, highlightedStorePrice && styles.currentPriceTitle]}>{currentSupermarketPrice.supermarket}</Text>
+            {highlightedStorePrice ? (
+                <>
+                    <Text style={styles.currentPriceValue}>{brl(highlightedStorePrice.price)}</Text>
+                    <View style={styles.currentPriceDetails}>
+                        <Clock size={14} color="#047857" />
+                        <Text style={styles.currentPriceDetailText}>{formatTimeAgo(new Date(highlightedStorePrice.timestamp))}</Text>
+                    </View>
+                    {highlightedStorePrice.location && (
+                        <View style={styles.currentPriceDetails}>
+                            <MapPin size={14} color="#047857" />
+                            <Text style={styles.currentPriceDetailText}>{formatLocationDisplay(highlightedStorePrice.location)}</Text>
+                        </View>
+                    )}
+                </>
+            ) : !alreadyReported && <Text style={styles.verificationTitle}>{t('verify_price')}</Text>}
+            <Text style={[styles.verificationText, highlightedStorePrice && styles.currentPriceQuestion]}>
+                {alreadyReported
+                    ? t(samePriceToday ? 'own_price_today' : 'already_reported_today')
+                    : highlightedStorePrice ? t('is_price_unchanged') : t('is_price_still', { price: brl(currentSupermarketPrice.price) })
+                }
+            </Text>
+            {alreadyReported && !isSavingPrice && (
+                <View style={styles.verificationButtons}>
+                    <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonNo]} onPress={handleUpdatePrice}>
+                        <Text style={styles.verifyButtonText}>{t('edit_store_price')}</Text>
+                    </TouchableOpacity>
+                    {isFromBasket && <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonYes]} onPress={handleConfirmPrice}>
+                        <Text style={styles.verifyButtonText}>{t('add_to_basket')}</Text>
+                    </TouchableOpacity>}
+                </View>
+            )}
+            {!alreadyReported && !isSavingPrice && (
+                <View style={styles.verificationButtons}>
+                    <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonNo]} onPress={handleUpdatePrice}>
+                        <X size={20} color="#EF4444" />
+                        <Text style={styles.verifyButtonText}>{t(highlightedStorePrice ? 'change_current_price' : 'no')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonYes]} onPress={() => { void handleConfirmPrice(); }}>
+                        <Check size={20} color="#10B981" />
+                        <Text style={styles.verifyButtonText}>{isFromBasket ? t('confirm_and_add') : t(highlightedStorePrice ? 'confirm_current_price' : 'yes')}</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
+        </View>
+    ) : null;
+
     return (
         <View style={styles.container}>
             <View style={styles.header}>
@@ -314,7 +377,7 @@ export default function ProductDetailsScreen() {
             </View>
 
             <FlatList
-                data={latestPrices}
+                data={listedPrices}
                 renderItem={renderPriceItem}
                 keyExtractor={item => item.id}
                 contentContainerStyle={styles.listContent}
@@ -333,9 +396,6 @@ export default function ProductDetailsScreen() {
                             </View>
                         </View>
 
-                        {session && priceStatus === 'ready' && latestPrices.length > 0 && <TouchableOpacity accessibilityRole="button" disabled={watchBusy} onPress={() => { void watchProduct(); }} style={{backgroundColor:'#EFF6FF',marginBottom:12,padding:14,borderRadius:12}}>
-                            <Text style={{color:PRIMARY_BLUE,fontWeight:'700',textAlign:'center'}}>{watchBusy?'Salvando…':'Acompanhar quedas de preço'}</Text>
-                        </TouchableOpacity>}
                         {isSearching && (
                             <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
                                 <View style={styles.progressRow} accessibilityRole="progressbar">
@@ -389,6 +449,8 @@ export default function ProductDetailsScreen() {
                             </View>
                         )}
 
+                        {!!highlightedStorePrice && verificationCard}
+
                         {isSavingPrice && (
                             <View style={styles.registerProductCard} accessibilityLiveRegion="polite">
                                 <View style={styles.progressRow} accessibilityRole="progressbar">
@@ -397,6 +459,10 @@ export default function ProductDetailsScreen() {
                                 </View>
                             </View>
                         )}
+
+                        {session && priceStatus === 'ready' && latestPrices.length > 0 && <TouchableOpacity accessibilityRole="button" disabled={watchBusy} onPress={() => { void watchProduct(); }} style={{backgroundColor:'#EFF6FF',marginBottom:12,padding:14,borderRadius:12}}>
+                            <Text style={{color:PRIMARY_BLUE,fontWeight:'700',textAlign:'center'}}>{watchBusy?'Salvando…':'Acompanhar quedas de preço'}</Text>
+                        </TouchableOpacity>}
 
                         {stats && (
                             <View style={styles.statsContainer}>
@@ -421,45 +487,9 @@ export default function ProductDetailsScreen() {
                             </View>
                         )}
 
-                        {!isSearching && productInfo.productName && currentSupermarketPrice && (
-                            <View style={[
-                                styles.verificationCard,
-                                alreadyReported ? styles.cardUpdated : styles.cardVerify
-                            ]}>
-                                <Text style={styles.verificationTitle}>{currentSupermarketPrice.supermarket}</Text>
-                                {!alreadyReported && <Text style={styles.verificationTitle}>{t('verify_price')}</Text>}
-                                <Text style={styles.verificationText}>
-                                    {alreadyReported
-                                        ? t(samePriceToday ? 'own_price_today' : 'already_reported_today')
-                                        : t('is_price_still', { price: brl(currentSupermarketPrice.price) })
-                                    }
-                                </Text>
-                                {alreadyReported && !isSavingPrice && (
-                                    <View style={styles.verificationButtons}>
-                                        <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonNo]} onPress={handleUpdatePrice}>
-                                            <Text style={styles.verifyButtonText}>{t('edit_store_price')}</Text>
-                                        </TouchableOpacity>
-                                        {isFromBasket && <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonYes]} onPress={handleConfirmPrice}>
-                                            <Text style={styles.verifyButtonText}>{t('add_to_basket')}</Text>
-                                        </TouchableOpacity>}
-                                    </View>
-                                )}
-                                {!alreadyReported && !isSavingPrice && (
-                                    <View style={styles.verificationButtons}>
-                                        <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonNo]} onPress={handleUpdatePrice}>
-                                            <X size={20} color="#EF4444" />
-                                            <Text style={styles.verifyButtonText}>{t('no')}</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonYes]} onPress={() => { void handleConfirmPrice(); }}>
-                                            <Check size={20} color="#10B981" />
-                                            <Text style={styles.verifyButtonText}>{isFromBasket ? t('confirm_and_add') : t('yes')}</Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                )}
-                            </View>
-                        )}
+                        {!highlightedStorePrice && verificationCard}
 
-                        {!hideEmptyPriceList && <Text style={styles.sectionTitle}>{t('supermarket_prices')}</Text>}
+                        {!hideEmptyPriceList && <Text style={styles.sectionTitle}>{t(highlightedStorePrice ? 'other_supermarket_prices' : 'supermarket_prices')}</Text>}
 
                     </>
                 }
@@ -662,6 +692,7 @@ const styles = StyleSheet.create({
     verificationTitle: {
         fontSize: 16,
         fontWeight: 'bold',
+        color: '#1F2937',
         marginBottom: 8,
     },
     textVerify: { color: '#1E40AF' },
@@ -672,8 +703,34 @@ const styles = StyleSheet.create({
         color: '#1E3A8A',
         marginBottom: 12,
     },
-    verificationPrice: {
-        fontWeight: 'bold',
+    currentPriceLabel: {
+        fontSize: 13,
+        color: '#047857',
+        marginBottom: 4,
+    },
+    currentPriceTitle: {
+        color: '#065F46',
+    },
+    currentPriceValue: {
+        fontSize: 32,
+        fontWeight: '700',
+        color: '#065F46',
+        marginBottom: 8,
+    },
+    currentPriceDetails: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 6,
+    },
+    currentPriceDetailText: {
+        flex: 1,
+        fontSize: 13,
+        color: '#047857',
+    },
+    currentPriceQuestion: {
+        color: '#065F46',
+        marginTop: 12,
     },
     verificationButtons: {
         flexDirection: 'row',
@@ -711,6 +768,7 @@ const styles = StyleSheet.create({
     verifyButtonText: {
         fontSize: 14,
         fontWeight: '600',
+        color: '#1F2937',
     },
     verifyButtonTextWhite: {
         fontSize: 14,
