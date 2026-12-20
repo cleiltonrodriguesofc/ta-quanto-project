@@ -316,7 +316,8 @@ export default function ProductDetailsScreen() {
     const verificationCard = !isSearching && productInfo.productName && currentSupermarketPrice ? (
         <View style={[
             styles.verificationCard,
-            highlightedStorePrice || alreadyReported ? styles.cardUpdated : styles.cardVerify
+            highlightedStorePrice || alreadyReported ? styles.cardUpdated : styles.cardVerify,
+            highlightedStorePrice && styles.currentPriceCard
         ]} testID={highlightedStorePrice ? 'current-supermarket-price-card' : 'selected-price-verification-card'}>
             {highlightedStorePrice && <Text style={styles.currentPriceLabel}>{t('price_at_current_store')}</Text>}
             <Text style={[styles.verificationTitle, highlightedStorePrice && styles.currentPriceTitle]}>{currentSupermarketPrice.supermarket}</Text>
@@ -703,35 +704,51 @@ const styles = StyleSheet.create({
         color: '#1E3A8A',
         marginBottom: 12,
     },
+    currentPriceCard: {
+        padding: 12,
+        marginBottom: 14,
+    },
     currentPriceLabel: {
         fontSize: 13,
+        lineHeight: 17,
+        includeFontPadding: false,
         color: '#047857',
-        marginBottom: 4,
+        marginBottom: 2,
     },
     currentPriceTitle: {
         color: '#065F46',
+        lineHeight: 20,
+        includeFontPadding: false,
+        marginBottom: 2,
     },
     currentPriceValue: {
-        fontSize: 24,
+        fontSize: 28,
+        lineHeight: 33,
+        includeFontPadding: false,
         textAlign: 'center',
         fontWeight: '700',
         color: '#065F46',
-        marginBottom: 8,
+        marginBottom: 4,
     },
     currentPriceDetails: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        marginBottom: 6,
+        marginBottom: 2,
     },
     currentPriceDetailText: {
         flex: 1,
         fontSize: 13,
+        lineHeight: 17,
+        includeFontPadding: false,
         color: '#047857',
     },
     currentPriceQuestion: {
         color: '#065F46',
-        marginTop: 12,
+        lineHeight: 20,
+        includeFontPadding: false,
+        marginTop: 6,
+        marginBottom: 8,
     },
     verificationButtons: {
         flexDirection: 'row',
