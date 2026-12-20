@@ -1,4 +1,4 @@
-import '@testing-library/jest-native/extend-expect';
+// React Native Testing Library provides its own Jest matchers.
 
 // Decorative icon components are not part of the behavior under test.
 // Mocking the ESM package keeps Jest's CommonJS test runtime compatible.

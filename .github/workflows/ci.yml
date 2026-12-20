@@ -26,6 +26,9 @@ jobs:
       - name: Install mobile dependencies
         run: npm ci
 
+      - name: Audit mobile dependencies (high and critical)
+        run: npm audit --audit-level=high
+
       - name: Lint mobile app
         run: npm run lint
 
