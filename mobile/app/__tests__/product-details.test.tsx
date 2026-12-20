@@ -1,15 +1,18 @@
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import ProductDetailsScreen from '../product/[barcode]';
 import * as storage from '@/utils/storage';
 import { Product } from '@/src/domain/entities';
+import { brl } from '@/utils/brasil';
 
 const mockPush = jest.fn();
 const mockBarcode = '7891032014621';
+let mockSelectedStore: string | undefined = 'Mercado';
+let mockFromBasket = 'true';
 
 jest.mock('expo-router', () => ({
     useRouter: () => ({ push: mockPush, back: jest.fn() }),
-    useLocalSearchParams: () => ({ barcode: mockBarcode, fromBasket: 'true' }),
+    useLocalSearchParams: () => ({ barcode: mockBarcode, fromBasket: mockFromBasket }),
     useFocusEffect: (callback: () => void | (() => void)) => {
         const React = jest.requireActual('react');
         React.useEffect(callback, [callback]);
@@ -21,7 +24,7 @@ jest.mock('@/context/AuthContext', () => ({
     useAuth: () => ({ session: { userId: 'test-user-id' } }),
 }));
 jest.mock('@/context/SupermarketContext', () => ({
-    useSupermarketSession: () => ({ selectedSupermarket: 'Mercado', addToBasket: jest.fn() }),
+    useSupermarketSession: () => ({ selectedSupermarket: mockSelectedStore, addToBasket: jest.fn() }),
 }));
 
 const mockStorage = storage as jest.Mocked<typeof storage>;
@@ -37,6 +40,8 @@ const existingPrice = {
 describe('ProductDetailsScreen registration and feedback', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockSelectedStore = 'Mercado';
+        mockFromBasket = 'true';
         mockStorage.getLocalPrices.mockResolvedValue([]);
         mockStorage.refreshPricesByBarcode.mockResolvedValue([]);
         mockStorage.getProductByBarcode.mockResolvedValue(null);
@@ -157,7 +162,7 @@ describe('ProductDetailsScreen registration and feedback', () => {
         expect(screen.getByText('Café')).toBeTruthy();
         expect(screen.queryByText('register_product_and_price')).toBeNull();
         expect(screen.queryByText('register_price')).toBeNull();
-        expect(screen.getByText('verify_price')).toBeTruthy();
+        expect(screen.getByText('is_price_unchanged')).toBeTruthy();
     });
 
     it('offers price registration when only other stores have prices', async () => {
@@ -169,6 +174,77 @@ describe('ProductDetailsScreen registration and feedback', () => {
         expect(screen.getByText('supermarket_prices')).toBeTruthy();
         expect(screen.getAllByText('Outro mercado').length).toBeGreaterThan(0);
         expect(screen.queryByText('register_product_and_price')).toBeNull();
+    });
+
+
+    it('highlights the latest price at the shopping store, lists other stores only and preserves the full comparison', async () => {
+        mockSelectedStore = ' mercado ';
+        mockStorage.refreshPricesByBarcode.mockResolvedValue([
+            { ...existingPrice, id: 'old', price: 10, timestamp: '2024-01-01T12:00:00.000Z' },
+            existingPrice,
+            { ...existingPrice, id: 'other', supermarket: 'Outro mercado', price: 17.5 },
+        ]);
+
+        const screen = await render(<ProductDetailsScreen />);
+        await waitFor(() => expect(screen.getByTestId('current-supermarket-price-card')).toBeTruthy());
+        const card = within(screen.getByTestId('current-supermarket-price-card'));
+        expect(card.getByText('Mercado')).toBeTruthy();
+        expect(card.getByText(brl(12.5))).toBeTruthy();
+        expect(card.getByText('confirm_and_add')).toBeTruthy();
+        expect(card.getByText('change_current_price')).toBeTruthy();
+        expect(screen.queryByTestId('supermarket-price-price-1')).toBeNull();
+        expect(screen.queryByTestId('supermarket-price-old')).toBeNull();
+        expect(within(screen.getByTestId('supermarket-price-other')).getByText(brl(17.5))).toBeTruthy();
+        expect(screen.getByText('other_supermarket_prices')).toBeTruthy();
+        expect(screen.getByText(brl(15))).toBeTruthy(); // average includes the shopping store
+        await fireEvent.press(card.getByText('change_current_price'));
+        expect(mockPush).toHaveBeenCalledWith({
+            pathname: '/register',
+            params: expect.objectContaining({ initialStore: 'Mercado', registrationKind: 'price' }),
+        });
+    });
+
+    it('does not show an empty-price message or comparison heading when the shopping store is the only price', async () => {
+        mockStorage.refreshPricesByBarcode.mockResolvedValue([existingPrice]);
+        const screen = await render(<ProductDetailsScreen />);
+        await waitFor(() => expect(screen.getByTestId('current-supermarket-price-card')).toBeTruthy());
+        expect(within(screen.getByTestId('current-supermarket-price-card')).getByText(brl(12.5))).toBeTruthy();
+        expect(screen.queryByText('no_prices_recorded')).toBeNull();
+        expect(screen.queryByText('supermarket_prices')).toBeNull();
+        expect(screen.queryByText('other_supermarket_prices')).toBeNull();
+        expect(screen.queryByTestId('supermarket-price-price-1')).toBeNull();
+    });
+
+    it('keeps all supermarket prices in the comparison when no shopping store is selected', async () => {
+        mockSelectedStore = undefined;
+        mockFromBasket = 'false';
+        mockStorage.refreshPricesByBarcode.mockResolvedValue([
+            existingPrice,
+            { ...existingPrice, id: 'other', supermarket: 'Outro mercado', price: 17.5 },
+        ]);
+        const screen = await render(<ProductDetailsScreen />);
+        await waitFor(() => expect(screen.getByTestId('supermarket-price-price-1')).toBeTruthy());
+        expect(screen.getByTestId('supermarket-price-other')).toBeTruthy();
+        expect(screen.getByText('supermarket_prices')).toBeTruthy();
+        expect(screen.queryByTestId('current-supermarket-price-card')).toBeNull();
+        await fireEvent.press(screen.getByTestId('supermarket-price-other'));
+        const card = within(screen.getByTestId('selected-price-verification-card'));
+        expect(card.getByText('Outro mercado')).toBeTruthy();
+        expect(card.getByText('yes')).toBeTruthy();
+    });
+
+    it('shows the prominent price even after the user already reported today', async () => {
+        mockFromBasket = 'false';
+        mockStorage.refreshPricesByBarcode.mockResolvedValue([
+            { ...existingPrice, userId: 'test-user-id', timestamp: new Date().toISOString() },
+        ]);
+        const screen = await render(<ProductDetailsScreen />);
+        await waitFor(() => expect(screen.getByTestId('current-supermarket-price-card')).toBeTruthy());
+        const card = within(screen.getByTestId('current-supermarket-price-card'));
+        expect(card.getByText(brl(12.5))).toBeTruthy();
+        expect(card.getByText('own_price_today')).toBeTruthy();
+        expect(card.getByText('edit_store_price')).toBeTruthy();
+        expect(card.queryByText('confirm_current_price')).toBeNull();
     });
 
     it('shows error and retry rather than claiming a failed product lookup was a definitive miss', async () => {
