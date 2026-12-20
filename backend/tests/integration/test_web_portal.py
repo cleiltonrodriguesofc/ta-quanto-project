@@ -35,7 +35,8 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     for anchor in ("conta", "consulta", "contribuir", "compras"):
         assert f'id="{anchor}"' in guide.text
     assert "Registrar preço" in guide.text
-    assert "Valores fictícios" in guide.text
+    assert "Vamos testar?" in guide.text
+    assert "cinco produtos" in guide.text
     assert guide.headers["Referrer-Policy"] == "no-referrer"
     assert "set-cookie" not in guide.headers
     assert 'href="/site"' in guide.text

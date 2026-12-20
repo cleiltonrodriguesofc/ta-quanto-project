@@ -4,39 +4,43 @@
 {% block body %}
 <header class="site-header wrap">
 <a class="brand" href="/site"><img src="/web-assets/icon.png" alt="" width="38" height="38"><span>TáQuanto?</span></a>
-<nav aria-label="Navegação principal"><a href="/site#historia">Nossa história</a><a href="/site#como-funciona">Como funciona</a><a href="/site/como-usar" aria-current="page">Como usar</a></nav>
-<a class="small-button" href="/site">Voltar ao site</a>
+<a class="guide-back" href="/site">← Voltar ao site</a>
 </header>
-<main>
-<section class="guide-intro wrap">
-<div><h1>Como usar o <em>TáQuanto?</em></h1><p class="lead">Aprenda a comparar preços, contribuir com a comunidade e organizar suas compras em poucos passos.</p>
-<nav class="guide-links" aria-label="Ir para uma etapa"><a href="#conta">Cadastro</a><a href="#consulta">Consultar</a><a href="#contribuir">Registrar preço</a><a href="#compras">Modo compra</a></nav></div>
-<aside class="guide-mission"><h2>Seu primeiro teste</h2><p>Na próxima ida ao supermercado, escolha cinco produtos que você já compraria e registre os preços. Não é preciso fazer uma compra extra.</p><a class="text-link" href="#contribuir">Veja como registrar →</a></aside>
+<main class="guide-main wrap">
+<section class="guide-hero">
+<div><h1>Como usar o TáQuanto?</h1><p>Da primeira consulta à sua próxima compra, descubra como comparar preços e ajudar outras pessoas a economizar.</p><a class="guide-start" href="#conta">Começar agora <span aria-hidden="true">↓</span></a></div>
+<img src="/web-assets/icon.png" width="132" height="132" alt="" class="guide-hero-logo">
 </section>
-<div class="guide-content wrap">
-<section class="guide-step" id="conta">
-<div class="guide-step-copy"><h2>Crie sua conta</h2><ol><li>Abra o aplicativo Android disponibilizado no grupo de testes.</li><li>Na tela de acesso, toque na opção de cadastro.</li><li>Preencha seu nome, e-mail e uma senha de pelo menos oito caracteres. Leia e aceite os termos de uso e o aviso de privacidade.</li><li>Toque em <strong>Criar conta</strong>. Se já tiver cadastro, toque em <strong>Entrar</strong>.</li></ol></div>
-<div class="guide-demo"><p class="guide-demo-label">Exemplo de cadastro</p><div class="guide-demo-title">Criar sua conta</div><div class="guide-field">Nome</div><div class="guide-field">E-mail</div><div class="guide-field">Senha</div><div class="guide-field">Confirme a senha</div><div class="guide-demo-action">Criar conta</div></div>
+<nav class="guide-jump" aria-label="Etapas do guia">
+<a href="#conta"><span>01</span> Cadastro</a><a href="#consulta"><span>02</span> Consultar</a><a href="#contribuir"><span>03</span> Registrar preço</a><a href="#compras"><span>04</span> Modo compra</a>
+</nav>
+<section class="guide-cards" aria-label="Passo a passo">
+<article class="guide-card" id="conta">
+<div class="guide-card-head"><span class="guide-step-number" aria-hidden="true">01</span><h2>Crie sua conta</h2></div>
+<ol><li>Abra o aplicativo recebido no grupo de testes.</li><li>Toque na opção de cadastro e informe nome, e-mail e senha (mínimo de 8 caracteres).</li><li>Leia e aceite os termos e o aviso de privacidade. Toque em <strong>Criar conta</strong>.</li></ol>
+</article>
+<article class="guide-card" id="consulta">
+<div class="guide-card-head"><span class="guide-step-number" aria-hidden="true">02</span><h2>Consulte e compare</h2></div>
+<ol><li>Procure o produto ou escaneie o código de barras. Permita o uso da câmera quando solicitado.</li><li>Confira os preços por supermercado e a data de cada registro.</li><li>Compare a mesma marca e tamanho da embalagem.</li></ol>
+<p class="guide-callout"><strong>Lembre-se:</strong> os preços são informados pela comunidade e podem mudar.</p>
+</article>
+<article class="guide-card guide-contribute" id="contribuir">
+<div class="guide-card-head"><span class="guide-step-number" aria-hidden="true">03</span><h2>Registre um preço</h2></div>
+<ol><li>Selecione o supermercado e encontre o produto pelo código de barras.</li><li>Toque em <strong>Adicionar preço</strong> e informe o valor observado na prateleira. Se não tiver cadastro do produto, complete os dados solicitados.</li><li>Salve. Se o preço já estiver registrado, confirme ou informe o novo valor.</li></ol>
+<p class="guide-callout"><strong>Uma contribuição faz diferença:</strong> registre apenas valores que realmente encontrou.</p>
+</article>
+<article class="guide-card" id="compras">
+<div class="guide-card-head"><span class="guide-step-number" aria-hidden="true">04</span><h2>Use o modo compra</h2></div>
+<ol><li>Abra o <strong>Modo compra</strong> e selecione o supermercado.</li><li>Adicione produtos ao carrinho e ajuste as quantidades. Se faltar um produto, registre-o.</li><li>Confira o total estimado e, se desejar, salve a lista para consultar depois.</li></ol>
+</article>
 </section>
-<section class="guide-step" id="consulta">
-<div class="guide-step-copy"><h2>Encontre um produto e compare</h2><ol><li>Abra a busca de produtos ou o leitor de código de barras.</li><li>Se usar a câmera, permita o acesso quando solicitado e aponte para o código na embalagem. Também é possível digitar o código.</li><li>Confira o produto encontrado, os preços registrados em cada supermercado e as datas.</li></ol><p class="guide-tip">Compare sempre a mesma marca e tamanho da embalagem. O preço exibido é o último registro disponível, não uma garantia do preço atual na loja.</p></div>
-<div class="guide-demo"><p class="guide-demo-label">Exemplo de comparação</p><div class="guide-demo-title">Café 500 g</div><div class="guide-demo-prices"><div class="price-row best"><div><strong>Supermercado A</strong><small>Menor preço registrado</small></div><b>R$ 18,90</b></div><div class="price-row"><div><strong>Supermercado B</strong><small>Último preço informado</small></div><b>R$ 21,50</b></div><div class="price-row"><div><strong>Supermercado C</strong><small>Último preço informado</small></div><b>R$ 23,90</b></div></div><p class="guide-small">Valores fictícios para ilustrar a comparação.</p></div>
-</section>
-<section class="guide-step" id="contribuir">
-<div class="guide-step-copy"><h2>Registre ou confirme um preço</h2><ol><li>Selecione o supermercado onde está fazendo compras. Se não encontrar o estabelecimento, confira a lista antes de cadastrá-lo.</li><li>Escaneie ou procure o produto. Se não houver preço para essa loja, toque em <strong>Adicionar preço</strong>.</li><li>Informe o valor da prateleira e salve. Se o produto não for encontrado após a busca, complete o cadastro com nome, código de barras e, se quiser, uma foto.</li><li>Se já houver um preço, confirme quando estiver correto ou registre o novo valor se tiver mudado.</li></ol><p class="guide-tip">Informe somente preços que realmente observou. Uma informação correta pode ajudar muitas outras pessoas.</p></div>
-<div class="guide-demo"><p class="guide-demo-label">Exemplo de registro</p><div class="guide-demo-title">Tá Quanto aí?</div><div class="guide-demo-caption">Preço em reais</div><div class="guide-value">R$ 18,90</div><div class="guide-field">Supermercado A</div><div class="guide-demo-action">Salvar</div><div class="guide-done">Salvo com sucesso.</div><p class="guide-small">Exemplo ilustrativo, não é um formulário real.</p></div>
-</section>
-<section class="guide-step" id="compras">
-<div class="guide-step-copy"><h2>Organize sua compra</h2><ol><li>Abra o <strong>Modo compra</strong> e escolha o supermercado.</li><li>Pesquise os produtos que pretende comprar, informe as quantidades e adicione ao carrinho.</li><li>Se um item ainda não estiver na lista do supermercado, use a opção de registrar produto e preço.</li><li>Confira os itens e o total estimado. Salve a lista para consultar depois, se desejar.</li></ol><p class="guide-tip">Confira os valores na loja antes de pagar; o total do aplicativo é uma estimativa.</p></div>
-<div class="guide-demo"><p class="guide-demo-label">Exemplo de lista</p><div class="guide-demo-title">Minha compra</div><div class="price-row"><div><strong>Café 500 g</strong><small>2 unidades</small></div><b>R$ 37,80</b></div><div class="price-row"><div><strong>Arroz 1 kg</strong><small>1 unidade</small></div><b>R$ 6,50</b></div><div class="guide-total"><span>Total estimado</span><strong>R$ 44,30</strong></div><div class="guide-demo-action">Salvar lista</div><p class="guide-small">Exemplo ilustrativo.</p></div>
-</section>
-</div>
-<section class="guide-support wrap">
+<section class="guide-mission"><div><h2>Vamos testar?</h2><p>Na sua próxima compra, registre o preço de cinco produtos que você já compraria. Depois, conte no grupo como foi a experiência.</p></div><a href="#contribuir" class="guide-mission-link">Registrar preços →</a></section>
+<section class="guide-support">
 <h2>Precisa de ajuda?</h2>
-<details><summary>O produto não apareceu. O que faço?</summary><p>Aguarde a busca terminar. Se não houver correspondência, confira o código de barras e use o cadastro manual. Você pode completar os dados e registrar o preço.</p></details>
-<details><summary>O preço está diferente do que aparece na prateleira.</summary><p>Confira a embalagem e o supermercado. Se o valor mudou, registre o preço que você acabou de observar.</p></details>
-<details><summary>O aplicativo está demorando ou não salvou?</summary><p>Verifique a internet, aguarde a busca ou o envio e confira a mensagem exibida pelo aplicativo. Caso a dificuldade continue, compartilhe o problema no grupo de testes, sem enviar senhas ou dados pessoais.</p></details>
+<details><summary>Não encontrei um produto.</summary><p>Aguarde a busca terminar e confira o código de barras. Se não houver correspondência, complete o cadastro manual e registre o preço.</p></details>
+<details><summary>O preço na prateleira está diferente.</summary><p>Confira se é a mesma apresentação e o supermercado correto. Registre o valor que acabou de observar.</p></details>
+<details><summary>O aplicativo está demorando ou não salvou.</summary><p>Confira sua conexão e a mensagem exibida. Se o problema continuar, relate no grupo de testes, sem compartilhar senhas ou dados pessoais.</p></details>
 </section>
 </main>
-<footer class="wrap site-footer"><a class="brand" href="/site"><img src="/web-assets/icon.png" width="38" height="38" alt="">TáQuanto?</a><a href="/site">Página inicial</a><a href="/site/privacidade">Privacidade</a></footer>
+<footer class="site-footer wrap"><a class="brand" href="/site"><img src="/web-assets/icon.png" width="38" height="38" alt="">TáQuanto?</a><a href="/site/privacidade">Privacidade</a></footer>
 {% endblock %}
