@@ -712,7 +712,8 @@ const styles = StyleSheet.create({
         color: '#065F46',
     },
     currentPriceValue: {
-        fontSize: 32,
+        fontSize: 24,
+        textAlign: 'center',
         fontWeight: '700',
         color: '#065F46',
         marginBottom: 8,
