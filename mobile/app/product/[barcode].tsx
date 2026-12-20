@@ -343,23 +343,23 @@ export default function ProductDetailsScreen() {
             </Text>
             {alreadyReported && !isSavingPrice && (
                 <View style={styles.verificationButtons}>
-                    <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonNo]} onPress={handleUpdatePrice}>
-                        <Text style={styles.verifyButtonText}>{t('edit_store_price')}</Text>
+                    <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonEdit]} onPress={handleUpdatePrice}>
+                        <Text style={[styles.verifyButtonText, styles.verifyButtonTextWhite]}>{t('edit_store_price')}</Text>
                     </TouchableOpacity>
                     {isFromBasket && <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonYes]} onPress={handleConfirmPrice}>
-                        <Text style={styles.verifyButtonText}>{t('add_to_basket')}</Text>
+                        <Text style={[styles.verifyButtonText, styles.verifyButtonConfirmText]}>{t('add_to_basket')}</Text>
                     </TouchableOpacity>}
                 </View>
             )}
             {!alreadyReported && !isSavingPrice && (
                 <View style={styles.verificationButtons}>
-                    <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonNo]} onPress={handleUpdatePrice}>
-                        <X size={20} color="#EF4444" />
-                        <Text style={styles.verifyButtonText}>{t(highlightedStorePrice ? 'change_current_price' : 'no')}</Text>
+                    <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonEdit]} onPress={handleUpdatePrice}>
+                        <X size={20} color="#FFFFFF" />
+                        <Text style={[styles.verifyButtonText, styles.verifyButtonTextWhite]}>{t(highlightedStorePrice ? 'change_current_price' : 'no')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[styles.verifyButton, styles.verifyButtonYes]} onPress={() => { void handleConfirmPrice(); }}>
                         <Check size={20} color="#10B981" />
-                        <Text style={styles.verifyButtonText}>{isFromBasket ? t('confirm_and_add') : t(highlightedStorePrice ? 'confirm_current_price' : 'yes')}</Text>
+                        <Text style={[styles.verifyButtonText, styles.verifyButtonConfirmText]}>{isFromBasket ? t('confirm_and_add') : t(highlightedStorePrice ? 'confirm_current_price' : 'yes')}</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -746,9 +746,9 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         gap: 6,
     },
-    verifyButtonNo: {
-        backgroundColor: '#FEF2F2',
-        borderColor: '#FECACA',
+    verifyButtonEdit: {
+        backgroundColor: PRIMARY_BLUE,
+        borderColor: PRIMARY_BLUE,
     },
     verifyButtonYes: {
         backgroundColor: '#ECFDF5',
@@ -769,6 +769,9 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
         color: '#1F2937',
+    },
+    verifyButtonConfirmText: {
+        color: '#065F46',
     },
     verifyButtonTextWhite: {
         fontSize: 14,

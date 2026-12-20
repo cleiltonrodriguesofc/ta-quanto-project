@@ -272,10 +272,10 @@ Create a public-read `product-photos` Storage bucket restricted to JPEG and a ma
 Once the API changes are deployed, the internal Android APK can be built from `mobile/` using the preview profile:
 
 ```bash
-npx eas-cli build --platform android --profile preview
+npm run build:apk
 ```
 
-An Expo/EAS account and project configuration are required. The APK has not yet been built or validated on a physical device.
+The command requires Node.js, curl, the EAS CLI on PATH, an authenticated Expo/EAS account, and existing Android signing credentials. It uses the cloud preview profile and downloads the completed APK to `mobile/dist/apk/taquanto_vMAJOR.MINOR.PATCH.apk` (for example, `taquanto_v1.0.1.apk`). The filename is derived from `expo.version` in `mobile/app.json`; bump that value for each release. EAS increments the Android build code remotely. The Expo-hosted artifact URL still uses its generated filename. For interactive credential setup or a build without the local download, use `eas build --platform android --profile preview`. Physical-device validation is still required for each release.
 
 ### Field-pilot performance targets (not measured results)
 
