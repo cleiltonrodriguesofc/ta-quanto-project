@@ -27,7 +27,8 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     assert "Banco da Amazônia" not in site.text
     assert "frame-ancestors 'none'" in site.headers["Content-Security-Policy"]
     assert site.headers["Referrer-Policy"] == "no-referrer"
-    assert 'href="/site/como-usar"' in site.text
+    assert 'class="primary guide-cta" href="/site/como-usar">Como usar o aplicativo' in site.text
+    assert 'class="small-button guide-header-link" href="/site/como-usar"' in site.text
     guide = await client.get("/site/como-usar")
     assert guide.status_code == 200
     assert "Como usar o" in guide.text
