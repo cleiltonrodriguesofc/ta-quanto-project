@@ -477,6 +477,7 @@ export default function ShopScreen() {
                     </View>
                     <Text style={styles.emptyTitle}>{t('where_shopping')}</Text>
                     <Text style={styles.emptySubtitle}>{t('select_supermarket_session_desc')}</Text>
+                    <TouchableOpacity onPress={() => router.push('/smart-shopping')} style={{padding:14,marginBottom:12,backgroundColor:'#ECFDF5',borderRadius:12}}><Text style={{color:'#065F46',fontWeight:'700'}}>Comparar lista em vários supermercados</Text></TouchableOpacity>
                     <View style={{ width: '100%', paddingHorizontal: 20 }}>
                         <SupermarketSelector
                             selectedSupermarket={selectedSupermarket || ''}
@@ -914,7 +915,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#F8FAFC',
     },
     header: {
-        paddingTop: 60,
+        paddingTop: 16,
         paddingHorizontal: 20,
         paddingBottom: 20,
         backgroundColor: PRIMARY_BLUE,

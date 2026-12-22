@@ -11,7 +11,8 @@ import bcrypt
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, FileResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from sqlalchemy import delete, distinct, func, literal, select, union_all
+from sqlalchemy import delete, distinct, func, literal, select, union_all, update
+from app.core.application.regions import city_key
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -290,7 +291,7 @@ async def dashboard(request: Request, db: AsyncSession = Depends(get_db)):
               "count": daily.get((start + timedelta(days=i)).date().isoformat(), 0)} for i in range(7)]
     # HTML <meter> uses numeric attributes, not inline CSS; CSP remains strict.
     max_count = max(1, *(item["count"] for item in chart))
-    markets = (await db.execute(select(SupermarketModel.id, SupermarketModel.name, SupermarketModel.address,
+    markets = (await db.execute(select(SupermarketModel.id, SupermarketModel.name, SupermarketModel.address, SupermarketModel.city_name, SupermarketModel.state_code,
         (select(func.count()).where((PriceModel.supermarket_id == SupermarketModel.id) |
              (func.lower(func.trim(PriceModel.supermarket)) == func.lower(func.trim(SupermarketModel.name))))
              .correlate(SupermarketModel).scalar_subquery()).label("prices"),
@@ -342,4 +343,37 @@ async def market_delete(market_id: UUID, request: Request, confirm_name: str = F
         raise HTTPException(409, "Este supermercado possui preços ou listas. Use uma futura operação de mesclagem.")
     await db.delete(market)
     await db.commit()
+    return redirect("/admin#supermercados")
+
+
+
+@router.post("/admin/supermarkets/{market_id}/city")
+async def market_city(market_id: UUID, request: Request, city: str = Form(max_length=120),
+                      state: str = Form(max_length=2), csrf: str = Form(max_length=128),
+                      migrate_legacy: bool = Form(False), db: AsyncSession = Depends(get_db)):
+    require_enabled()
+    if not await session_record(request, db):
+        return redirect("/admin/login")
+    check_csrf(request, csrf)
+    market = await db.get(SupermarketModel, str(market_id), with_for_update=True)
+    if not market:
+        raise HTTPException(404, "Supermercado não encontrado")
+    try:
+        region = city_key(city, state)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    name = market.name.strip().lower()
+    if migrate_legacy:
+        count = await db.scalar(select(func.count()).select_from(SupermarketModel).where(
+            func.lower(func.trim(SupermarketModel.name)) == name))
+        if count != 1:
+            raise HTTPException(409, "Nome duplicado: não é seguro vincular preços antigos automaticamente.")
+        await db.execute(update(PriceModel).where(PriceModel.supermarket_id.is_(None),
+            func.lower(func.trim(PriceModel.supermarket)) == name).values(supermarket_id=market.id))
+    market.city_key = region
+    market.city_name = city.strip()
+    market.state_code = state.strip().upper()
+    await db.commit()
+    from app.core.presentation.routers.prices import _invalidate_stats
+    _invalidate_stats()
     return redirect("/admin#supermercados")

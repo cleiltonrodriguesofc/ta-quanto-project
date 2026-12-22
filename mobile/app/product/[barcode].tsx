@@ -115,7 +115,7 @@ export default function ProductDetailsScreen() {
         const byStore = new Map<string, PriceEntry>();
         let mostRecent: PriceEntry | undefined;
         for (const price of prices) {
-            const storeKey = price.supermarket.trim().toLowerCase();
+            const storeKey = price.supermarketId || price.supermarket.trim().toLowerCase();
             const previous = byStore.get(storeKey);
             if (!previous || Date.parse(price.timestamp) > Date.parse(previous.timestamp)) {
                 byStore.set(storeKey, price);

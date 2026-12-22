@@ -68,6 +68,10 @@ class SupermarketModel(Base):
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
+    city_key: Mapped[str | None] = mapped_column(String(130), nullable=True, index=True)
+    city_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    state_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+
     prices: Mapped[list["PriceModel"]] = relationship(back_populates="supermarket_ref")
 
 
@@ -133,6 +137,7 @@ class SavedBasketModel(Base):
     user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     supermarket: Mapped[str] = mapped_column(String(255), nullable=False)
+    city_key: Mapped[str | None] = mapped_column(String(130), nullable=True)
     total_amount: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -282,3 +287,25 @@ class AdminWebSession(Base):
 
     digest: Mapped[str] = mapped_column(String(64), primary_key=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+
+
+
+class ShoppingQuoteModel(Base):
+    """Immutable reference snapshot used to measure actual paid totals."""
+    __tablename__ = "shopping_quotes"
+    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    city_key: Mapped[str] = mapped_column(String(130))
+    payload: Mapped[str] = mapped_column(Text)
+    reference_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ShoppingPurchaseModel(Base):
+    __tablename__ = "shopping_purchases"
+    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    quote_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("shopping_quotes.id", ondelete="CASCADE"), unique=True)
+    paid_cents: Mapped[int] = mapped_column(Integer)
+    reference_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

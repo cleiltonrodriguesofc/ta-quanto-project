@@ -6,6 +6,9 @@ export interface SupermarketLocation {
 export interface Supermarket {
   id: number | string;
   name: string;
+  cityKey?: string;
+  cityName?: string;
+  stateCode?: string;
   type?: string;
   address?: string;
   location?: SupermarketLocation;

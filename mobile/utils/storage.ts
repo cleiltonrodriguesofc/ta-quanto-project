@@ -1,3 +1,4 @@
+import { getActiveRegion, inActiveRegion, basketOwnerKey } from '@/utils/region';
 import { PriceEntry } from '@/types/price';
 import { UserProfile } from '@/types/user';
 import {
@@ -17,17 +18,17 @@ const PRODUCT_CACHE_KEY = 'taquanto_products';
 
 export async function getStoredPrices(barcode?: string): Promise<PriceEntry[]> {
   const prices = await asyncStoragePriceRepository.getAll(barcode);
-  return prices as unknown as PriceEntry[];
+  return prices.filter(inActiveRegion) as unknown as PriceEntry[];
 }
 export const getLocalPrices = getStoredPrices;
 export const getPricesByBarcode = async (barcode: string): Promise<PriceEntry[]> => {
   const prices = await getPricesByBarcodeUseCase.execute(barcode);
-  return prices as unknown as PriceEntry[];
+  return prices.filter(inActiveRegion) as unknown as PriceEntry[];
 };
 
 export const refreshPricesByBarcode = async (barcode: string): Promise<PriceEntry[]> => {
   const prices = await getPricesByBarcodeUseCase.refresh(barcode);
-  return prices as unknown as PriceEntry[];
+  return prices.filter(inActiveRegion) as unknown as PriceEntry[];
 };
 
 export async function storePrice(price: Partial<PriceEntry>): Promise<PriceEntry> {
@@ -38,6 +39,8 @@ export async function storePrice(price: Partial<PriceEntry>): Promise<PriceEntry
     productName: price.productName || '',
     price: price.price || 0,
     supermarket: price.supermarket || '',
+    supermarketId: price.supermarketId,
+    cityKey: price.cityKey || getActiveRegion()?.key,
     brand: price.brand,
     imageUrl: price.imageUrl,
     userId: owner,
@@ -69,7 +72,7 @@ export const saveLocalProfile = storeProfile;
 export const saveUserProfile = storeProfile;
 
 export async function getStoredSupermarkets(): Promise<Supermarket[]> {
-  return asyncStorageSupermarketRepository.getAll();
+  return (await asyncStorageSupermarketRepository.getAll()).filter(inActiveRegion);
 }
 export const getLocalSupermarkets = getStoredSupermarkets;
 
@@ -150,11 +153,11 @@ const findOrFetchProductByBarcode = async (barcode: string): Promise<Product | n
 };
 
 export async function getStoredBasket(): Promise<any[]> {
-  return asyncStorageBasketRepository.getItems(await getAuthenticatedUserId());
+  return asyncStorageBasketRepository.getItems(basketOwnerKey(await getAuthenticatedUserId()));
 }
 
 export async function storeBasket(basket: any[]): Promise<void> {
-  await asyncStorageBasketRepository.saveAll(basket, await getAuthenticatedUserId());
+  await asyncStorageBasketRepository.saveAll(basket, basketOwnerKey(await getAuthenticatedUserId()));
 }
 
 export async function clearStoredPrices(): Promise<void> {

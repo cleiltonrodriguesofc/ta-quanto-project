@@ -1,3 +1,4 @@
+import { inActiveRegion } from '@/utils/region';
 import { IPriceRepository } from '@/src/domain/repositories';
 import { Price } from '@/src/domain/entities';
 
@@ -22,6 +23,6 @@ export class GetCommunityPricesUseCase {
       console.warn('[GetCommunityPricesUseCase] Remote fetch failed, falling back to local:', error);
     }
 
-    return this.localPriceRepo.getAll(barcode);
+    return (await this.localPriceRepo.getAll(barcode)).filter(inActiveRegion);
   }
 }

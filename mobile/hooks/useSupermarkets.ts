@@ -1,9 +1,11 @@
+import { useRegion } from '@/context/RegionContext';
 import { useState, useEffect } from 'react';
 import { getSupermarketsUseCase, getNearestSupermarketUseCase } from '@/src/application';
 import { createSupermarket } from '@/utils/supermarketService';
 import { Supermarket } from '@/types/supermarket';
 
 export function useSupermarkets() {
+  const { city } = useRegion();
   const [supermarkets, setSupermarkets] = useState<Supermarket[]>([]);
   const [nearestSupermarket, setNearestSupermarket] = useState<Supermarket | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -14,7 +16,7 @@ export function useSupermarkets() {
       try {
         const data = await getSupermarketsUseCase.execute();
         setSupermarkets(data as unknown as Supermarket[]);
-        if (data.length > 0) setNearestSupermarket(data[0] as unknown as Supermarket);
+        setNearestSupermarket(null);
       } catch (err: any) {
         setError(err.message || 'Failed to fetch supermarkets');
       } finally {
@@ -22,7 +24,7 @@ export function useSupermarkets() {
       }
     }
     loadSupermarkets();
-  }, []);
+  }, [city?.key]);
 
   const addSupermarket = async (name: string) => {
     const newMarket = await createSupermarket(name);

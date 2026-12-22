@@ -1,3 +1,4 @@
+import { getActiveRegion } from '@/utils/region';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
 import { lookupProductUseCase } from '@/src/application';
 import { Product } from '@/types/product';
@@ -53,6 +54,7 @@ export const getProducts = async (query = '', offset = 0): Promise<Product[]> =>
     const lower = query.trim().toLowerCase();
     return products.filter(p => p.name.toLowerCase().includes(lower) ||
       p.brand?.toLowerCase().includes(lower) || p.barcode.includes(lower))
-      .slice(offset, offset + PRODUCT_PAGE_SIZE);
+      .slice(offset, offset + PRODUCT_PAGE_SIZE)
+      .map(p => getActiveRegion() ? {...p, bestPrice: undefined, supermarket: undefined, avgPrice: undefined} : p);
   }
 };
