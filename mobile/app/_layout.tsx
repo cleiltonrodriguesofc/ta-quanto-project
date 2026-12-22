@@ -15,7 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View, Text, StyleSheet, Animated, AppState } from 'react-native';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { useBackendWarmup } from '@/hooks/useBackendWarmup';
-import { RegionProvider } from '@/context/RegionContext';
+import { RegionProvider, useRegion } from '@/context/RegionContext';
 import { SupermarketProvider } from '@/context/SupermarketContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddPriceButton } from '@/components/AddPriceButton';
@@ -82,6 +82,7 @@ function ActivityPresence() {
 
 function GlobalAddPriceButton() {
   const { session } = useAuth();
+  const { city } = useRegion();
   const segments: readonly string[] = useSegments();
   const [section, tab] = segments;
   const router = useRouter();
@@ -89,7 +90,7 @@ function GlobalAddPriceButton() {
   const inTabs = section === '(tabs)';
 
   const inHome = inTabs && (!tab || tab === 'index');
-  if (!session || inHome || (!inTabs && section !== 'supermarket')) return null;
+  if (!session || !city || inHome || (!inTabs && section !== 'supermarket')) return null;
 
   return <AddPriceButton bottom={inTabs ? 96 : bottom + 16} onPress={() => router.push('/scan')} />;
 }
