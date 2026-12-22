@@ -6,6 +6,7 @@ type AuthContextType = {
   session: AuthSession | null;
   isLoading: boolean;
   signOut: () => Promise<void>;
+  deleteAccount: (expectedOwner: string) => Promise<boolean>;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string, name?: string, acceptedPolicy?: boolean) => Promise<void>;
@@ -16,6 +17,7 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   isLoading: true,
   signOut: async () => {},
+  deleteAccount: async () => { throw new Error('Sessão indisponível'); },
   signInWithGoogle: async () => {},
   signInWithEmail: async () => {},
   signUpWithEmail: async () => {},
@@ -62,12 +64,34 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setSession(null);
   };
 
+  const deleteAccount = async (expectedOwner: string): Promise<boolean> => {
+    if (!session || session.userId !== expectedOwner) throw new Error('A conta mudou.');
+    const { apiClient } = await import('@/src/infrastructure/api/apiClient');
+    await apiClient.post('/api/v1/users/me/delete', { expected_user_id: expectedOwner, confirmation: 'EXCLUIR' });
+    // The server has committed the deletion. Never keep the screen signed in even if local cleanup fails.
+    setSession(null);
+    let cleaned = true;
+    try {
+      const { sessionStorage } = await import('@/src/infrastructure/api/sessionStorage');
+      const results = await Promise.allSettled([
+        sessionStorage.removeItem('@auth_access_token'), sessionStorage.removeItem('@auth_refresh_token'),
+      ]);
+      if (results.some(result => result.status === 'rejected')) cleaned = false;
+    } catch { cleaned = false; }
+    try {
+      const { deleteAccountCache } = await import('@/utils/deleteAccountCache');
+      await deleteAccountCache(expectedOwner);
+    } catch { cleaned = false; }
+    return cleaned;
+  };
+
   return (
     <AuthContext.Provider
       value={{
         session,
         isLoading,
         signOut,
+        deleteAccount,
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,

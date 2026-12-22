@@ -47,6 +47,7 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
         if (await getAuthenticatedUserId() !== owner) break;
         try {
           const saved = await apiPriceRepository.add(price);
+          if (await getAuthenticatedUserId() !== owner) break;
           const localIds = group.map(item => item.id);
           if (isLocalProductPhoto(price.imageUrl)) {
             await asyncStoragePriceRepository.queuePhoto({ id: saved.id, uri: price.imageUrl!, localIds, owner });
@@ -88,6 +89,7 @@ async function syncPhotos(owner: string): Promise<void> {
       if (await getAuthenticatedUserId() !== owner) break;
       try {
         const shared = await apiPriceRepository.attachPhoto(photo.id, photo.uri);
+        if (await getAuthenticatedUserId() !== owner) break;
         if (shared.imageUrl) await asyncStoragePriceRepository.markPhotoSynced(photo, shared.imageUrl);
       } catch {
         // Retry the durable photo queue on a later sync.

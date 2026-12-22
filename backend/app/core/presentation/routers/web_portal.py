@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.infrastructure.auth.rate_limit import limit_auth
+from app.core.application.use_cases.users.delete_account import delete_account
+from app.core.presentation.routers.auth import find_user, normalize_email, password_matches
 from app.core.infrastructure.database.models import (
     AdminWebSession, AuthSessionModel, PriceModel, ProductModel,
     SavedBasketModel, UserModel, UserPresenceModel, SupermarketModel,
@@ -124,7 +126,48 @@ async def usage_guide():
 
 @router.get("/site/privacidade", response_class=HTMLResponse)
 async def privacy():
-    return render("privacy.html")
+    return render("privacy.html", support_email=settings.taquanto_support_email)
+
+
+ACCOUNT_CSRF = "__Host-taquanto_delete_csrf"
+
+
+def account_delete_form(request, *, error=None, status=200, done=False):
+    csrf = secrets.token_urlsafe(32)
+    response = render("delete_account.html", private=True, status=status, csrf=csrf, error=error, done=done, support_email=settings.taquanto_support_email)
+    if done:
+        response.delete_cookie(ACCOUNT_CSRF, path="/", secure=True, httponly=True, samesite="strict")
+    else:
+        set_secure_cookie(response, ACCOUNT_CSRF, csrf, age=900)
+    return response
+
+
+@router.get("/site/excluir-conta", response_class=HTMLResponse)
+async def account_delete_page(request: Request):
+    return account_delete_form(request)
+
+
+@router.post("/site/excluir-conta", response_class=HTMLResponse)
+async def account_delete_submit(request: Request, email: str = Form(max_length=255),
+                                password: str = Form(max_length=255),
+                                confirmation: str = Form(max_length=20),
+                                csrf: str = Form(max_length=128),
+                                db: AsyncSession = Depends(get_db)):
+    expected = request.cookies.get(ACCOUNT_CSRF, "")
+    origin = request.headers.get("origin")
+    if (not expected or not expected.isascii() or not csrf.isascii()
+            or not hmac.compare_digest(expected, csrf)
+            or (origin and origin != settings.admin_web_origin.rstrip("/"))):
+        raise HTTPException(403, "Formulário expirado ou origem inválida")
+    address = normalize_email(email)
+    limit_auth(request, "web-account-delete", address, 5)
+    if confirmation != "EXCLUIR":
+        return account_delete_form(request, error="Digite EXCLUIR para confirmar.", status=400)
+    user = await find_user(db, address, lock=True)
+    if not user or not password_matches(password, user.hashed_password):
+        return account_delete_form(request, error="Credenciais inválidas.", status=401)
+    await delete_account(db, user)
+    return account_delete_form(request, done=True)
 
 
 @router.get("/web-assets/portal.css")
