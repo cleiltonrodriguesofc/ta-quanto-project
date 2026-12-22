@@ -38,14 +38,14 @@ function Avatar({ id, name, size = 88 }: { id: string; name: string; size?: numb
 export default function ProfileScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { session, isLoading: authLoading, signOut, deleteAccount } = useAuth();
+  const { session, isLoading: authLoading, signOut } = useAuth();
   const userId = session?.userId;
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [source, setSource] = useState<'server' | 'cache' | 'unavailable'>('unavailable');
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<number | null>(null);
   const [legacyPending, setLegacyPending] = useState(false);
-  const [busy, setBusy] = useState<'save' | 'sync' | 'logout' | 'photo' | 'delete' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'sync' | 'logout' | 'photo' | null>(null);
   const operation = useRef(false);
   const requestId = useRef(0);
   const [editing, setEditing] = useState(false);
@@ -175,26 +175,6 @@ export default function ProfileScreen() {
     },
   ]);
 
-  const confirmDelete = () => Alert.alert('Excluir conta definitivamente?',
-    'Seu perfil, listas, sessões, histórico de preços e progresso serão excluídos. Esta ação não pode ser desfeita. Dados compartilhados não pessoais do catálogo podem permanecer.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Excluir minha conta', style: 'destructive', onPress: () => { void (async () => {
-        if (operation.current || !userId) return;
-        operation.current = true;
-        requestId.current += 1;
-        setBusy('delete');
-        try {
-          const cleaned = await deleteAccount(userId);
-          setProfile(null);
-          router.replace('/auth/login');
-          Alert.alert('Conta excluída', cleaned ? 'Sua conta foi excluída e todas as sessões encerradas.' :
-            'Sua conta foi excluída no servidor. Não foi possível limpar todos os dados locais; limpe os dados do aplicativo nas configurações do aparelho.');
-        } catch {
-          Alert.alert('Não foi possível confirmar a exclusão', 'Confira sua conexão e tente novamente. Se a conta já tiver sido apagada, não será possível entrar novamente.');
-        } finally { operation.current = false; setBusy(null); }
-      })(); } },
-    ]);
-
   const locale = 'pt-BR';
   const dateLabel = (value?: string) => {
     const date = value ? new Date(value) : null;
@@ -212,7 +192,6 @@ export default function ProfileScreen() {
       <Text style={styles.sectionTitle}>{t('profile_unavailable')}</Text>
       <Text style={styles.muted}>{t('profile_unavailable_hint')}</Text>
       <TouchableOpacity style={styles.primary} onPress={() => { void loadProfile(); }} accessibilityRole="button"><Text style={styles.primaryText}>{t('retry_lookup')}</Text></TouchableOpacity>
-      <TouchableOpacity onPress={confirmDelete} disabled={!!busy} accessibilityRole="button"><Text style={styles.danger}>{busy === 'delete' ? 'Excluindo…' : 'Excluir conta'}</Text></TouchableOpacity>
       <TouchableOpacity onPress={logout} disabled={!!busy} accessibilityRole="button"><Text style={styles.danger}>{busy === 'logout' ? t('profile_signing_out') : t('logout')}</Text></TouchableOpacity>
     </View>;
   }
@@ -338,14 +317,10 @@ export default function ProfileScreen() {
         <View style={styles.card}>
           <TouchableOpacity style={styles.menu} onPress={() => router.push('/(tabs)/shop')} accessibilityRole="button"><List size={21} color="#475569" /><Text style={styles.menuText}>{t('profile_shopping_lists')}</Text><ChevronRight size={20} color="#94A3B8" /></TouchableOpacity>
           <TouchableOpacity style={[styles.menu, styles.divider]} onPress={startEdit} disabled={!!busy || loading} accessibilityRole="button"><Edit2 size={21} color="#475569" /><Text style={styles.menuText}>{t('edit_profile')}</Text><ChevronRight size={20} color="#94A3B8" /></TouchableOpacity>
-          <TouchableOpacity style={[styles.menu, styles.divider]} onPress={() => router.push('/auth/policy')} accessibilityRole="button"><Shield size={21} color="#475569" /><Text style={styles.menuText}>{t('privacy')}</Text><ChevronRight size={20} color="#94A3B8" /></TouchableOpacity>
+          <TouchableOpacity style={[styles.menu, styles.divider]} onPress={() => Alert.alert(t('privacy'), t('profile_privacy_info'))} accessibilityRole="button"><Shield size={21} color="#475569" /><Text style={styles.menuText}>{t('privacy')}</Text><ChevronRight size={20} color="#94A3B8" /></TouchableOpacity>
           <TouchableOpacity style={[styles.menu, styles.divider]} onPress={logout} disabled={!!busy} accessibilityRole="button">
             {busy === 'logout' ? <ActivityIndicator color="#DC2626" /> : <LogOut size={21} color="#DC2626" />}
             <Text style={styles.danger}>{t(busy === 'logout' ? 'profile_signing_out' : 'logout')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.menu, styles.divider]} onPress={confirmDelete} disabled={!!busy} accessibilityRole="button">
-            {busy === 'delete' ? <ActivityIndicator color="#DC2626" /> : <UserRound size={21} color="#DC2626" />}
-            <Text style={styles.danger}>{busy === 'delete' ? 'Excluindo…' : 'Excluir conta'}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -356,7 +331,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 24, backgroundColor: '#F8FAFC' },
-  header: { paddingTop: 54, paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
+  header: { paddingTop: 16, paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
   headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerTitle: { fontSize: 23, fontWeight: '700', color: '#FFFFFF' },
   headerButton: { padding: 11, borderRadius: 12, backgroundColor: '#FFFFFF25' },
@@ -404,7 +379,7 @@ const styles = StyleSheet.create({
   primaryText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
   disabled: { opacity: 0.65 },
   secondary: { alignItems: 'center', padding: 12 },
-  editHeader: { paddingTop: 54, paddingHorizontal: 20, paddingBottom: 18, backgroundColor: PRIMARY_BLUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  editHeader: { paddingTop: 16, paddingHorizontal: 20, paddingBottom: 18, backgroundColor: PRIMARY_BLUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editTitle: { flex: 1, textAlign: 'center', color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   avatarEdit: { alignItems: 'center', padding: 14 },
   avatarOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center', marginBottom: 12 },

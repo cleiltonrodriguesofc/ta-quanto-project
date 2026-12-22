@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { jwtDecode } from 'jwt-decode';
+import { getActiveRegion } from '@/utils/region';
 import { sessionStorage } from './sessionStorage';
 
 // URL do FastAPI (pode ser o IP local durante o desenvolvimento, ex: http://192.168.1.100:8000)
@@ -29,6 +30,13 @@ export function accessTokenOwner(token: string | null | undefined): string | und
 apiClient.interceptors.request.use(
   async (config) => {
     const request = config as typeof config & { _authOwner?: string };
+    const city = getActiveRegion();
+    if (city && config.method === 'get' && /^\/api\/v1\/(saved-baskets\/?$|supermarkets\/?$|products\/(?!catalog$)[^/]+$|prices\/(?:$|stats$|recent-products$|current-products$|barcode\/))/.test(config.url || '')) {
+      config.params = { ...config.params, city: config.params?.city ?? city.key };
+    }
+    if (city && config.method === 'post' && /^\/api\/v1\/saved-baskets\/?$/.test(config.url || '') && typeof config.data === 'object') {
+      config.data = {...config.data, city_key: config.data.city_key ?? city.key};
+    }
     const token = await sessionStorage.getItem('@auth_access_token').catch(() => null);
     const owner = accessTokenOwner(token);
     if (request._authOwner && request._authOwner !== owner) {

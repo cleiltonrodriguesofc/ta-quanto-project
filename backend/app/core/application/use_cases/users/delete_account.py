@@ -25,7 +25,7 @@ async def delete_account(db: AsyncSession, user: m.UserModel) -> None:
         (m.GameView.viewer_id == owner) | (m.GameView.author_id == owner)))
     await db.execute(update(m.GameEvent).where(m.GameEvent.helped_user_id == owner).values(helped_user_id=None))
     # Product catalog facts are shared independently; remove the entire account's price history.
-    for model in (m.PushSubscription, m.AuthEmailChallenge, m.AuthAccountState,
+    for model in (m.ShoppingPurchaseModel, m.ShoppingQuoteModel, m.PushSubscription, m.AuthEmailChallenge, m.AuthAccountState,
                   m.RefreshTokenModel, m.GoogleIdentity, m.GameEvent, m.GamePreferences,
                   m.GameWatch, m.UserPresenceModel, m.SavedBasketModel, m.PriceModel, m.AuthSessionModel):
         await db.execute(delete(model).where(model.user_id == owner))

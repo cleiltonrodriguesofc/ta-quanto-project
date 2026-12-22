@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View, Text, StyleSheet, Animated, AppState } from 'react-native';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { useBackendWarmup } from '@/hooks/useBackendWarmup';
+import { RegionProvider } from '@/context/RegionContext';
 import { SupermarketProvider } from '@/context/SupermarketContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddPriceButton } from '@/components/AddPriceButton';
@@ -179,7 +180,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <SupermarketProvider>
+      <RegionProvider><SupermarketProvider>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="auth/login" />
@@ -188,6 +189,7 @@ export default function RootLayout() {
           <Stack.Screen name="auth/policy" />
           <Stack.Screen name="auth/google" />
           <Stack.Screen name="register" />
+          <Stack.Screen name="smart-shopping" />
           <Stack.Screen name="scan" />
           <Stack.Screen name="rewards" />
           <Stack.Screen name="notification-settings" />
@@ -200,7 +202,7 @@ export default function RootLayout() {
         <PushLifecycle />
         <StatusBar style="auto" />
         {showBanner && <WarmupBanner status={warmupStatus} />}
-      </SupermarketProvider>
+      </SupermarketProvider></RegionProvider>
     </AuthProvider>
   );
 }

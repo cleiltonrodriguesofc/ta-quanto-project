@@ -3,10 +3,11 @@ Saved baskets router — listas de compras salvas por usuário.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from app.core.application.regions import REGION_PATTERN
 from sqlalchemy.orm import selectinload
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.models import SavedBasketModel, SavedBasketItemModel, UserModel
@@ -53,6 +54,7 @@ class _BasketItemsRequest(BaseModel):
 
 
 class CreateBasketRequest(_BasketItemsRequest):
+    city_key: str | None = Field(default=None, max_length=130, pattern=REGION_PATTERN)
     name: str = Field(min_length=1, max_length=255)
     supermarket: str = Field(min_length=1, max_length=255)
 
@@ -76,6 +78,7 @@ class BasketItemOut(BaseModel):
 
 
 class BasketOut(BaseModel):
+    city_key: str | None = None
     id: str
     name: str
     supermarket: str
@@ -87,6 +90,7 @@ class BasketOut(BaseModel):
 
 @router.get("/", response_model=list[BasketOut])
 async def get_my_baskets(
+    city: str | None = Query(None, max_length=130, pattern=REGION_PATTERN),
     db: AsyncSession = Depends(get_db),
     current_user: UserModel = Depends(get_current_user),
 ):
@@ -95,7 +99,7 @@ async def get_my_baskets(
         .where(SavedBasketModel.user_id == current_user.id)
         .options(selectinload(SavedBasketModel.items))
     )
-    return [_basket_to_out(b) for b in result.scalars().all()]
+    return [_basket_to_out(b) for b in result.scalars().all() if city is None or b.city_key == city]
 
 
 @router.post("/", response_model=BasketOut, status_code=status.HTTP_201_CREATED)
@@ -108,6 +112,7 @@ async def create_basket(
         user_id=current_user.id,
         name=body.name,
         supermarket=body.supermarket,
+        city_key=body.city_key,
         total_amount=body.total_amount,
     )
     db.add(basket)
@@ -235,6 +240,7 @@ def _basket_to_out(b: SavedBasketModel) -> BasketOut:
         id=str(b.id),
         name=b.name,
         supermarket=b.supermarket,
+        city_key=b.city_key,
         total_amount=b.total_amount,
         created_at=b.created_at.isoformat(),
         updated_at=b.updated_at.isoformat(),

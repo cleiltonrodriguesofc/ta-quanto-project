@@ -10,6 +10,8 @@ export interface Price {
   productName: string;
   price: number;
   supermarket: string;
+  supermarketId?: string;
+  cityKey?: string;
   /** e.g. "1kg", "500ml" */
   quantity?: string;
   timestamp: string;

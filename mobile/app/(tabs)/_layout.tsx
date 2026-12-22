@@ -1,3 +1,8 @@
+import React, { useState } from 'react';
+import { ActivityIndicator, View, Text, TouchableOpacity, Modal } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRegion } from '@/context/RegionContext';
+import { CityPicker } from '@/components/CityPicker';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { Tabs } from 'expo-router';
 import { Home, Users, MapPin, User, Tag, Store, Package, ShoppingCart } from 'lucide-react-native';
@@ -5,9 +10,18 @@ import { useTranslation } from 'react-i18next';
 
 export default function TabLayout() {
   const { t } = useTranslation();
-
+  const { city, ready } = useRegion();
+  const [editing, setEditing] = useState(false);
+  const insets = useSafeAreaInsets();
+  if (!ready) return <View style={{flex:1,justifyContent:'center'}}><ActivityIndicator color={PRIMARY_BLUE}/></View>;
+  if (!city) return <CityPicker/>;
   return (
-    <Tabs
+    <View style={{flex:1,backgroundColor:PRIMARY_BLUE}}>
+    <TouchableOpacity onPress={() => setEditing(true)} accessibilityRole="button" style={{paddingTop:insets.top+6,paddingHorizontal:20,paddingBottom:8,flexDirection:'row',alignItems:'center',gap:8}}>
+      <MapPin size={17} color="#fff"/><Text style={{color:'#fff',fontWeight:'700',flex:1}}>{city.name}, {city.uf} · Alterar cidade</Text>
+    </TouchableOpacity>
+    <Modal visible={editing} animationType="slide" onRequestClose={() => setEditing(false)}><CityPicker onClose={() => setEditing(false)}/></Modal>
+    <Tabs key={city.key}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: PRIMARY_BLUE,
@@ -106,5 +120,6 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+    </View>
   );
 }

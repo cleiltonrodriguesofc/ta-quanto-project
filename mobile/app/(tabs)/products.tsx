@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#F8FAFC',
     },
     header: {
-        paddingTop: 60,
+        paddingTop: 16,
         paddingHorizontal: 20,
         paddingBottom: 20,
         backgroundColor: PRIMARY_BLUE,

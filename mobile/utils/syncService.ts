@@ -37,7 +37,7 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
       // Storage returns newest first. Never overwrite a correction with the earlier amount.
       const groups = new Map<string, typeof offlinePrices>();
       for (const price of offlinePrices) {
-        const key = JSON.stringify([price.barcode, price.supermarket.trim().toLowerCase()]);
+        const key = JSON.stringify([price.barcode, price.cityKey, price.supermarketId || price.supermarket.trim().toLowerCase()]);
         const group = groups.get(key);
         if (group) group.push(price);
         else groups.set(key, [price]);
@@ -109,7 +109,7 @@ export const hydrateLocalCache = async (): Promise<void> => {
     const supermarkets = await getSupermarketsUseCase.execute().catch(() => []);
     if (supermarkets.length > 0) {
       // Converte para o formato esperado pelo storage
-      const raw = supermarkets.map((s: any) => ({ id: s.id, name: s.name, address: s.address }));
+      const raw = supermarkets.map((s: any) => ({ id: s.id, name: s.name, address: s.address, cityKey: s.cityKey, cityName: s.cityName, stateCode: s.stateCode, location: s.location }));
       await saveLocalSupermarkets(raw as any);
     }
     console.log('[syncService] Cache local hidratado com sucesso');
