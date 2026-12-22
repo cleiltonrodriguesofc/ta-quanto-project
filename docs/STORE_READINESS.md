@@ -39,3 +39,6 @@ Official references:
 - https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/
 - https://developer.apple.com/app-store/review/guidelines/
 - https://docs.expo.dev/tutorial/eas/manage-app-versions/
+
+### CI finding during this change
+The dependency audit reported 16 high-severity and 22 moderate findings on the existing lockfile (including plist and parse5 dependency chains). Do not use `npm audit fix --force` to downgrade Expo/Jest. Keep the audit failing as a release gate while lint/typecheck/tests run independently; resolve compatible patched versions and regenerate the lockfile in an environment with npm registry access.
