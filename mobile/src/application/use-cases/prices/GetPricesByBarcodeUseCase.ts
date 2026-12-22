@@ -1,3 +1,4 @@
+import { inActiveRegion } from '@/utils/region';
 import { IPriceRepository } from '@/src/domain/repositories';
 import { Price } from '@/src/domain/entities';
 
@@ -18,7 +19,7 @@ export class GetPricesByBarcodeUseCase {
   }
 
   async execute(barcode: string): Promise<Price[]> {
-    const cachedPrices = await this.localPriceRepo.getAll(barcode);
+    const cachedPrices = (await this.localPriceRepo.getAll(barcode)).filter(inActiveRegion);
     const refresh = this.refresh(barcode).catch(error => {
       console.warn('[GetPricesByBarcodeUseCase] Remote error:', error);
       return cachedPrices;

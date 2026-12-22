@@ -23,7 +23,8 @@ export default function SmartShopping() {
   const owner=session?.userId;
   const key='taquanto_smart_list:'+owner;
   const [items,setItems]=useState<Item[]>([]);
-  const [loaded,setLoaded]=useState(false);
+  const [loadedOwner,setLoadedOwner]=useState<string|undefined>(undefined);
+  const loaded=!!owner && loadedOwner===owner;
   const [search,setSearch]=useState(''); const [results,setResults]=useState<Product[]>([]);
   const [searching,setSearching]=useState(false); const [searchError,setSearchError]=useState(false);
   const [age,setAge]=useState(7); const [quote,setQuote]=useState<Quote|null>(null);
@@ -31,9 +32,9 @@ export default function SmartShopping() {
   const [paid,setPaid]=useState(''); const [history,setHistory]=useState<History|null>(null);
   const [error,setError]=useState('');
   const refreshHistory=()=>apiClient.get<History>('/api/v1/shopping/history').then(r=>setHistory(r.data)).catch(()=>{});
-  useEffect(()=>{let active=true; setLoaded(false);setItems([]);setQuote(null);setHistory(null);
+  useEffect(()=>{let active=true; setLoadedOwner(undefined);setItems([]);setQuote(null);setHistory(null);
     if(!owner)return;
-    AsyncStorage.getItem(key).then(v=>{if(active && v){const data=JSON.parse(v);if(Array.isArray(data))setItems(data.slice(0,30));}}).catch(()=>{}).finally(()=>{if(active)setLoaded(true);});
+    AsyncStorage.getItem(key).then(v=>{if(active && v){const data=JSON.parse(v);if(Array.isArray(data))setItems(data.slice(0,30));}}).catch(()=>{}).finally(()=>{if(active)setLoadedOwner(owner);});
     apiClient.get<History>('/api/v1/shopping/history').then(r=>{if(active)setHistory(r.data);}).catch(()=>{});
     return()=>{active=false;};
   },[owner,key]);

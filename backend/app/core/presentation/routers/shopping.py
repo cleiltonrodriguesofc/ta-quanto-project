@@ -108,6 +108,10 @@ async def compare(body: ComparisonRequest, db: AsyncSession = Depends(get_db),
     if any(plan and plan["total_cents"] > 100_000_000 for plan in plans.values()):
         raise HTTPException(422, "Valor de cesta fora do limite permitido.")
     user = await lock_user(db, user.id)
+    recent_count = await db.scalar(select(func.count()).select_from(ShoppingQuoteModel).where(
+        ShoppingQuoteModel.user_id == user.id, ShoppingQuoteModel.created_at >= now - timedelta(hours=1)))
+    if recent_count >= 60:
+        raise HTTPException(429, "Limite de comparações por hora atingido. Tente novamente mais tarde.")
     quote = ShoppingQuoteModel(user_id=user.id, city_key=body.city, payload=json.dumps(plans),
                                reference_cents=reference, created_at=now)
     db.add(quote)
