@@ -41,4 +41,4 @@ Official references:
 - https://docs.expo.dev/tutorial/eas/manage-app-versions/
 
 ### CI finding during this change
-The dependency audit reported 16 high-severity and 22 moderate findings on the existing lockfile (including plist and parse5 dependency chains). Do not use `npm audit fix --force` to downgrade Expo/Jest. Keep the audit failing as a release gate while lint/typecheck/tests run independently; resolve compatible patched versions and regenerate the lockfile in an environment with npm registry access.
+The dependency audit reported 16 high-severity and 22 moderate findings on the existing lockfile (including plist and parse5 dependency chains). Do not use `npm audit fix --force` to downgrade Expo/Jest. Pinned patched transitive dependencies `plist` 5.0.1 and `parse5` 8.1.1 without downgrading Expo. Local `npm ci`, high-severity audit, plist roundtrip and Expo config introspection passed; 23 moderate findings remain for separate review. The audit remains a mandatory CI gate; real signed native builds remain mandatory before release.
