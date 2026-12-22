@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Excluir conta — TáQuanto?{% endblock %}
+{% block body_class %}admin-login{% endblock %}
+{% block body %}
+<main class="login-shell"><div class="login-box">
+<a class="brand" href="/site"><img src="/web-assets/icon.png" width="40" height="40" alt="">TáQuanto?</a>
+<h1>Excluir conta</h1>
+{% if done %}
+<p role="status">Sua conta foi excluída. Todas as sessões foram encerradas.</p>
+{% else %}
+<p>Esta ação é permanente. Serão excluídos seu perfil, sessões, listas, histórico de preços, progresso e preferências. Dados não pessoais do catálogo compartilhado podem permanecer.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/site/excluir-conta">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="email">E-mail da conta</label><input id="email" name="email" type="email" required autocomplete="username" maxlength="255">
+<label for="password">Senha</label><input id="password" name="password" type="password" required autocomplete="current-password" maxlength="255">
+<label for="confirmation">Digite EXCLUIR</label><input id="confirmation" name="confirmation" required autocomplete="off" maxlength="20">
+<button type="submit" class="primary">Excluir minha conta definitivamente</button>
+</form>
+<p>Se não lembra a senha, use a recuperação de senha no aplicativo. Contas conectadas pelo Google também podem iniciar a exclusão pelo perfil no aplicativo.</p>{% if support_email %}<p>Se não conseguir acessar sua conta, solicite ajuda em <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>{% endif %}
+{% endif %}
+<a class="text-link" href="/site/privacidade">Política de privacidade</a>
+<a class="text-link" href="/site">Voltar ao site</a>
+</div></main>
+{% endblock %}

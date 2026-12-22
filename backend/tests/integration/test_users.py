@@ -93,3 +93,43 @@ async def test_profile_validation_and_account_guard(client: AsyncClient):
     assert data["joined_date"]
     assert data["recent_contributions"] == []
     assert data["badges"] == []
+
+
+@pytest.mark.asyncio
+async def test_delete_account_removes_user_data_and_revokes_all_sessions(client, engine):
+    from sqlalchemy import select, func
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.core.infrastructure.database import models as m
+    tokens = await _register_user(client, "delete-account@example.com")
+    other = await _register_user(client, "delete-account-other@example.com")
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    other_headers = {"Authorization": f"Bearer {other['access_token']}"}
+    uid = (await client.get("/api/v1/users/me", headers=headers)).json()["id"]
+    other_id = (await client.get("/api/v1/users/me", headers=other_headers)).json()["id"]
+    second = (await client.post("/api/v1/auth/login", json={"email":"delete-account@example.com","password":"Senha@123"})).json()
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as db:
+        db.add(m.PriceModel(product_name="Teste", barcode="account-delete-one", price=5, supermarket="Mercado", user_id=uid))
+        db.add(m.PriceModel(product_name="Teste", barcode="account-delete-one", price=6, supermarket="Mercado", user_id=other_id))
+        basket = m.SavedBasketModel(user_id=uid, name="Privada", supermarket="Mercado")
+        db.add(basket)
+        await db.flush()
+        basket_id = basket.id
+        db.add(m.SavedBasketItemModel(basket_id=basket_id, barcode="account-delete-one", product_name="Teste", price=5, quantity=1))
+        await db.commit()
+    body = {"expected_user_id": uid, "confirmation": "EXCLUIR"}
+    assert (await client.post("/api/v1/users/me/delete", json=body)).status_code in (401, 403)
+    assert (await client.post("/api/v1/users/me/delete", json=body, headers=other_headers)).status_code == 409
+    assert (await client.post("/api/v1/users/me/delete", json={**body,"confirmation":"cancel"}, headers=headers)).status_code == 422
+    assert (await client.post("/api/v1/users/me/delete", json=body, headers=headers)).status_code == 204
+    for access in (tokens["access_token"], second["access_token"]):
+        assert (await client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {access}"})).status_code == 401
+    assert (await client.post("/api/v1/auth/refresh", json={"refresh_token": second["refresh_token"]})).status_code == 401
+    assert (await client.get("/api/v1/users/me", headers=other_headers)).status_code == 200
+    async with factory() as db:
+        assert await db.get(m.UserModel, uid) is None
+        assert await db.get(m.SavedBasketModel, basket_id) is None
+        assert await db.scalar(select(func.count()).select_from(m.SavedBasketItemModel).where(m.SavedBasketItemModel.basket_id == basket_id)) == 0
+        for model in (m.PriceModel, m.AuthSessionModel, m.RefreshTokenModel, m.AuthAccountState):
+            assert await db.scalar(select(func.count()).select_from(model).where(model.user_id == uid)) == 0
+        assert await db.scalar(select(func.count()).select_from(m.PriceModel).where(m.PriceModel.user_id == other_id)) == 1

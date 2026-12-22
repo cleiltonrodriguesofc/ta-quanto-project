@@ -8,7 +8,7 @@ from PIL import Image, ImageOps
 from app.core.application.gamification import lock_user
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.models import PriceModel, UserModel
 from app.core.infrastructure.auth.dependencies import get_current_user
+from app.core.infrastructure.auth.rate_limit import limit_auth
+from app.core.application.use_cases.users.delete_account import delete_account
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
 AVATAR_PRESETS = {f"avatar{i}" for i in range(1, 7)}
@@ -69,6 +71,24 @@ class UpdateProfileRequest(BaseModel):
         if value is not None and value not in AVATAR_PRESETS and not value.startswith(("https://", "http://")):
             raise ValueError("Use a preset or an HTTP(S) avatar URL")
         return value
+
+
+class DeleteAccountRequest(BaseModel):
+    expected_user_id: str
+    confirmation: str = Field(pattern="^EXCLUIR$")
+
+
+@router.post("/me/delete", status_code=204)
+async def remove_my_account(
+    body: DeleteAccountRequest, request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
+    if body.expected_user_id != str(current_user.id):
+        raise HTTPException(409, "A conta mudou. Entre novamente.")
+    limit_auth(request, "delete-account", str(current_user.id), 5)
+    await delete_account(db, current_user)
+    return Response(status_code=204)
 
 
 @router.get("/me", response_model=UserProfileOut)

@@ -88,6 +88,25 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
     });
   }
 
+  /** Remove only the deleted account's offline records; preserve other accounts. */
+  deleteOwned(owner: string): Promise<string[]> {
+    return this.write(async () => {
+      const prices = await this.getAll();
+      const photos = await this.getPendingPhotos();
+      const removed = prices.filter(price => price.userId === owner);
+      const remaining = prices.filter(price => price.userId !== owner);
+      const removedIds = new Set(removed.map(price => price.id));
+      const remainingPhotos = photos.filter(photo => photo.owner !== owner);
+      const keptUris = new Set([...remaining.map(price => price.imageUrl), ...remainingPhotos.map(photo => photo.uri)]);
+      const uris = [...removed.map(price => price.imageUrl), ...photos.filter(photo => photo.owner === owner).map(photo => photo.uri)]
+        .filter((uri): uri is string => !!uri && !keptUris.has(uri));
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(remaining));
+      await AsyncStorage.setItem(PENDING_KEY, JSON.stringify((await this.getPendingIds()).filter(id => !removedIds.has(id))));
+      await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(remainingPhotos));
+      return [...new Set(uris)];
+    });
+  }
+
   clear(): Promise<void> {
     return this.write(async () => {
       await AsyncStorage.removeItem(STORAGE_KEY);

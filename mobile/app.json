@@ -8,8 +8,13 @@
     "scheme": "taquanto",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.taquanto.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.taquanto.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Use a câmera para ler códigos de barras e fotografar produtos.",
+        "NSPhotoLibraryUsageDescription": "Escolha uma foto de perfil ou de produto para compartilhar.",
+        "NSLocationWhenInUseUsageDescription": "Use sua localização enquanto utiliza o aplicativo para encontrar supermercados próximos."
+      }
     },
     "android": {
       "package": "com.taquanto.app",
@@ -21,6 +26,9 @@
         "CAMERA",
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -49,6 +57,27 @@
         {
           "color": "#1D4ED8",
           "defaultChannel": "community"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Use a câmera para ler códigos de barras e fotografar produtos.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Escolha uma foto de perfil ou de produto.",
+          "cameraPermission": "Fotografe os produtos para compartilhar preços.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Use sua localização para encontrar supermercados próximos."
         }
       ]
     ],
