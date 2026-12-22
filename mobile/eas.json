@@ -19,8 +19,15 @@
             }
         },
         "production": {
+            "distribution": "store",
+            "environment": "production",
+            "autoIncrement": true,
             "android": {
                 "buildType": "app-bundle"
+            },
+            "env": {
+                "EXPO_PUBLIC_API_URL": "https://taquanto-jv0e.onrender.com",
+                "EXPO_PUBLIC_GOOGLE_SIGN_IN_ENABLED": "false"
             }
         }
     },

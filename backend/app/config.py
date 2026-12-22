@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     product_catalog_country: str = "en:brazil"
     product_catalog_categories: str = "en:rice,en:beans,en:sugars,en:coffee,en:soybean-oils,en:salts,en:pasta,en:cassava-flours,en:milks,en:wheat-flours,en:margarines,en:tomato-pastes,en:corn-flours,en:powdered-milks"
     product_catalog_prodbr_enabled: bool = True
+    taquanto_support_email: str = ""
     taquanto_contact_url: str = "https://github.com/cleiltonrodriguesofc/ta-quanto-project"
     cosmos_api_url: str = "https://api.cosmos.bluesoft.com.br/gtins"
     host: str = "0.0.0.0"
