@@ -28,7 +28,8 @@
         "ACCESS_COARSE_LOCATION"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "web": {
@@ -51,7 +52,12 @@
         }
       ],
       "expo-status-bar",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       [
         "expo-notifications",
         {
@@ -63,7 +69,8 @@
         "expo-camera",
         {
           "cameraPermission": "Use a câmera para ler códigos de barras e fotografar produtos.",
-          "recordAudioAndroid": false
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ],
       [
@@ -77,7 +84,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Use sua localização para encontrar supermercados próximos."
+          "locationWhenInUsePermission": "Use sua localização para encontrar supermercados próximos.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false,
+          "isAndroidMotionActivityEnabled": false
         }
       ]
     ],
