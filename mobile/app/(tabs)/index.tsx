@@ -1,6 +1,7 @@
+import { subscribePhotoPublished } from '@/utils/photoEvents';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { brl } from '@/utils/brasil';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -34,6 +35,7 @@ export default function HomeScreen() {
   const [stats, setStats] = useState<{ prices_count: number; potential_savings: number } | null>(null);
   const [statsStatus, setStatsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [recentPrices, setRecentPrices] = useState<PriceEntry[]>([]);
+  useEffect(()=>subscribePhotoPublished((barcode,uri)=>setRecentPrices(old=>old.map(p=>p.barcode===barcode?{...p,imageUrl:uri}:p))),[]);
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
