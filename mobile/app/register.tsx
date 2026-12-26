@@ -494,6 +494,7 @@ export default function RegisterScreen() {
             <View style={styles.savedCard} accessibilityRole="alert" accessibilityLiveRegion="polite">
               <Text style={styles.tick}>✓</Text>
               <Text style={styles.savedText}>Salvo com sucesso.</Text>
+              {/^file:\/\//i.test(imageUrl) && <Text style={{textAlign:'center',color:'#475569'}}>Foto salva no aparelho. O envio será concluído em segundo plano.</Text>}
               {basketActions && <>
                 <TouchableOpacity accessibilityRole="button" style={styles.saveButton} onPress={() => router.replace('/scan?fromBasket=true')}>
                   <Text style={styles.saveButtonText}>{t('add_more')}</Text>

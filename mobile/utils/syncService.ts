@@ -1,3 +1,4 @@
+import { publishPhoto } from './photoEvents';
 import { isLocalProductPhoto } from './productPhoto';
 import { getAuthenticatedUserId } from './authenticatedUser';
 import { saveLocalSupermarkets } from './storage';
@@ -49,8 +50,9 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
           const saved = await apiPriceRepository.add(price);
           if (await getAuthenticatedUserId() !== owner) break;
           const localIds = group.map(item => item.id);
-          if (isLocalProductPhoto(price.imageUrl)) {
-            await asyncStoragePriceRepository.queuePhoto({ id: saved.id, uri: price.imageUrl!, localIds, owner });
+          const withPhoto = group.find(item=>isLocalProductPhoto(item.imageUrl));
+          if (withPhoto) {
+            await asyncStoragePriceRepository.queuePhoto({ id: saved.id, uri: withPhoto.imageUrl!, localIds, owner });
           }
           await asyncStoragePriceRepository.markSynced(localIds);
           syncedCount += 1;
@@ -90,8 +92,12 @@ async function syncPhotos(owner: string): Promise<void> {
       try {
         const shared = await apiPriceRepository.attachPhoto(photo.id, photo.uri);
         if (await getAuthenticatedUserId() !== owner) break;
-        if (shared.imageUrl) await asyncStoragePriceRepository.markPhotoSynced(photo, shared.imageUrl);
-      } catch {
+        if (shared.imageUrl) {
+          await asyncStoragePriceRepository.markPhotoSynced(photo, shared.imageUrl);
+          if (shared.barcode && await getAuthenticatedUserId() === owner) publishPhoto(shared.barcode, shared.imageUrl);
+        }
+      } catch (error: any) {
+        console.warn('[syncService] Photo upload pending; will retry. Status:', error?.response?.status ?? 'unavailable');
         // Retry the durable photo queue on a later sync.
       }
     }

@@ -176,7 +176,10 @@ export default function RootLayout() {
         void import('@/utils/syncService').then(({ syncOfflineData }) => syncOfflineData()).catch(() => {});
       }
     });
-    return () => subscription.remove();
+    const photoRetry = setInterval(() => {
+      if (AppState.currentState === 'active') void import('@/utils/syncService').then(m=>m.syncOfflineData()).catch(()=>{});
+    }, 60000);
+    return () => { subscription.remove(); clearInterval(photoRetry); };
   }, []);
 
   return (

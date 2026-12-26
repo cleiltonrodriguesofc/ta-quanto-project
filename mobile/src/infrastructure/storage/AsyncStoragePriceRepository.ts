@@ -53,17 +53,22 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
   queuePhoto(photo: PendingProductPhoto): Promise<void> {
     return this.write(async () => {
       const photos = await this.getPendingPhotos();
-      await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify([...photos.filter(item => item.id !== photo.id), photo]));
+      const prior = photos.find(item => item.id === photo.id && item.owner === photo.owner);
+      const next = {...photo, localIds: [...new Set([...(prior?.localIds || []), ...photo.localIds])]};
+      await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify([...photos.filter(item => item.id !== photo.id), next]));
     });
   }
 
   markPhotoSynced(photo: PendingProductPhoto, imageUrl: string): Promise<void> {
     return this.write(async () => {
+      const pending = await this.getPendingPhotos();
+      // A newer capture may have replaced the in-flight request; leave it queued.
+      const current = pending.find(item => item.id === photo.id && item.owner === photo.owner);
+      if (!current || current.uri !== photo.uri) return;
       const prices = await this.getAll();
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(prices.map(price =>
-        photo.localIds.includes(price.id) ? { ...price, imageUrl } : price
+        current.localIds.includes(price.id) && price.userId === photo.owner ? { ...price, imageUrl } : price
       )));
-      const pending = await this.getPendingPhotos();
       await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(pending.filter(item => item.id !== photo.id)));
     });
   }
