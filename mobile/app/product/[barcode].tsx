@@ -138,7 +138,7 @@ export default function ProductDetailsScreen() {
         return { latestPrices, mostRecent, stats };
     }, [prices, barcode]);
 
-    const localPhoto = [...prices].filter(p=>p.userId===session?.userId && /^file:\/\//i.test(p.imageUrl||'')).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0]?.imageUrl;
+    const localPhoto = [...prices].filter(p=>!!session?.userId && p.userId===session.userId && /^file:\/\//i.test(p.imageUrl||'')).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0]?.imageUrl;
     const sharedPhoto = [...prices].filter(p=>/^https:\/\//i.test(p.imageUrl||'')).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0]?.imageUrl;
     const productInfo = {
         productName: getIdentifiedProductName(mostRecent?.productName, barcode) ||
@@ -391,7 +391,6 @@ export default function ProductDetailsScreen() {
                     <>
                         <View style={styles.productCard}>
                             <ProductImage uri={productInfo.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage} />} />
-                            {!!localPhoto && <TouchableOpacity accessibilityRole="button" onPress={()=>{void import('@/utils/syncService').then(m=>m.syncOfflineData()).catch(()=>{});}}><Text style={{fontSize:12,color:PRIMARY_BLUE}}>Foto pendente · tentar enviar</Text></TouchableOpacity>
                             <View style={styles.productInfo}>
                                 <Text style={styles.productName}>
                                     {productInfo.productName || t(isLookingUpProduct ? 'looking_up_product' :
@@ -400,6 +399,7 @@ export default function ProductDetailsScreen() {
                                 {productInfo.brand && (
                                     <Text style={styles.productBrand}>{productInfo.brand}</Text>
                                 )}
+                                {!!localPhoto && <TouchableOpacity accessibilityRole="button" onPress={()=>{void import('@/utils/syncService').then(m=>m.syncOfflineData()).catch(()=>{});}}><Text style={{fontSize:12,color:PRIMARY_BLUE}}>Foto pendente · tentar enviar</Text></TouchableOpacity>
                             </View>
                         </View>
 
