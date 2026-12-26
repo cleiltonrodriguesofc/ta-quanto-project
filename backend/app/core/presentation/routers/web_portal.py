@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, FileResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy import delete, distinct, func, literal, select, union_all, update
-from app.core.application.regions import city_key
+from app.core.application.regions import official_municipality
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -291,7 +291,7 @@ async def dashboard(request: Request, db: AsyncSession = Depends(get_db)):
               "count": daily.get((start + timedelta(days=i)).date().isoformat(), 0)} for i in range(7)]
     # HTML <meter> uses numeric attributes, not inline CSS; CSP remains strict.
     max_count = max(1, *(item["count"] for item in chart))
-    markets = (await db.execute(select(SupermarketModel.id, SupermarketModel.name, SupermarketModel.address, SupermarketModel.city_name, SupermarketModel.state_code,
+    markets = (await db.execute(select(SupermarketModel.id, SupermarketModel.name, SupermarketModel.address, SupermarketModel.city_name, SupermarketModel.state_code, SupermarketModel.municipality_code, SupermarketModel.latitude, SupermarketModel.longitude,
         (select(func.count()).where((PriceModel.supermarket_id == SupermarketModel.id) |
              (func.lower(func.trim(PriceModel.supermarket)) == func.lower(func.trim(SupermarketModel.name))))
              .correlate(SupermarketModel).scalar_subquery()).label("prices"),
@@ -350,18 +350,25 @@ async def market_delete(market_id: UUID, request: Request, confirm_name: str = F
 @router.post("/admin/supermarkets/{market_id}/city")
 async def market_city(market_id: UUID, request: Request, city: str = Form(max_length=120),
                       state: str = Form(max_length=2), csrf: str = Form(max_length=128),
-                      migrate_legacy: bool = Form(False), db: AsyncSession = Depends(get_db)):
+                      migrate_legacy: bool = Form(False), latitude: str = Form(''), longitude: str = Form(''), db: AsyncSession = Depends(get_db)):
     require_enabled()
     if not await session_record(request, db):
         return redirect("/admin/login")
     check_csrf(request, csrf)
+    official = await official_municipality(city, state)
+    coords = None
+    if latitude.strip() or longitude.strip():
+        try:
+            lat, lon = float(latitude.replace(",", ".")), float(longitude.replace(",", "."))
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError()
+            coords = (lat, lon)
+        except ValueError:
+            raise HTTPException(422, "Informe latitude e longitude válidas.") from None
     market = await db.get(SupermarketModel, str(market_id), with_for_update=True)
     if not market:
         raise HTTPException(404, "Supermercado não encontrado")
-    try:
-        region = city_key(city, state)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    region = official['key']
     name = market.name.strip().lower()
     if migrate_legacy:
         count = await db.scalar(select(func.count()).select_from(SupermarketModel).where(
@@ -371,8 +378,11 @@ async def market_city(market_id: UUID, request: Request, city: str = Form(max_le
         await db.execute(update(PriceModel).where(PriceModel.supermarket_id.is_(None),
             func.lower(func.trim(PriceModel.supermarket)) == name).values(supermarket_id=market.id))
     market.city_key = region
-    market.city_name = city.strip()
-    market.state_code = state.strip().upper()
+    market.city_name = official['name']
+    market.state_code = official['uf']
+    market.municipality_code = official['id']
+    if coords:
+        market.latitude, market.longitude = coords
     await db.commit()
     from app.core.presentation.routers.prices import _invalidate_stats
     _invalidate_stats()

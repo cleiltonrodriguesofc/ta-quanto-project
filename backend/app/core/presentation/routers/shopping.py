@@ -98,6 +98,7 @@ async def compare(body: ComparisonRequest, db: AsyncSession = Depends(get_db),
             continue
         options[price.barcode].append({"barcode": price.barcode, "name": product_name or price.product_name,
             "store_id": str(store.id), "store_name": store.name, "address": store.address,
+            "latitude": store.latitude, "longitude": store.longitude,
             "unit_cents": amount, "reported_at": price.created_at.isoformat() + "Z"})
     plans, missing, pair_skipped = optimize(options, quantities)
     if missing:

@@ -21,7 +21,7 @@ export class ApiSupermarketRepository implements ISupermarketRepository {
       const city = getActiveRegion();
       const response = await apiClient.post<Supermarket>('/api/v1/supermarkets/', {
         name: supermarket.name, address: supermarket.address, city_name: supermarket.cityName || city?.name,
-        state_code: supermarket.stateCode || city?.uf, latitude: supermarket.location?.latitude, longitude: supermarket.location?.longitude
+        state_code: supermarket.stateCode || city?.uf, municipality_code: city?.ibgeCode, latitude: supermarket.location?.latitude, longitude: supermarket.location?.longitude
       });
       return fromApi(response.data);
     } catch (error) {
