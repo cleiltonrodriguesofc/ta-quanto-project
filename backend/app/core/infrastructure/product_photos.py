@@ -4,6 +4,7 @@ import base64
 import binascii
 import hashlib
 import io
+import logging
 from urllib.parse import quote
 
 import httpx
@@ -16,6 +17,7 @@ MAX_SOURCE_BYTES = 4_200_000
 MAX_OUTPUT_BYTES = 1_000_000
 MAX_SIDE = 1600
 _photo_workers = asyncio.Semaphore(2)
+logger = logging.getLogger('taquanto.product_photos')
 
 
 def compress_photo(encoded: str) -> bytes:
@@ -42,6 +44,7 @@ def compress_photo(encoded: str) -> bytes:
 async def store_product_photo(encoded: str) -> str:
     key = settings.supabase_secret_key or settings.supabase_service_role_key
     if not settings.supabase_url.startswith("https://") or not key:
+        logger.warning('Product photo storage configuration missing')
         raise HTTPException(503, "Armazenamento de fotos ainda não configurado")
     async with _photo_workers:
         data = await asyncio.to_thread(compress_photo, encoded)
@@ -62,6 +65,7 @@ async def store_product_photo(encoded: str) -> str:
                     headers["Authorization"] = f"Bearer {key}"
                 response = await client.post(f"{base}/{bucket}/{path}", content=data, headers=headers)
                 response.raise_for_status()
-        except httpx.HTTPError:
+        except httpx.HTTPError as exc:
+            logger.warning('Product photo upload failed: %s', exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else type(exc).__name__)
             raise HTTPException(503, "Não foi possível salvar a foto agora") from None
         return f"{base}/public/{bucket}/{path}"

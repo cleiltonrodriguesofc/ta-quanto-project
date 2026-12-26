@@ -11,11 +11,14 @@ import bcrypt
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, FileResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from sqlalchemy import delete, distinct, func, literal, select, union_all
+from sqlalchemy import delete, distinct, func, literal, select, union_all, update
+from app.core.application.regions import official_municipality
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.infrastructure.auth.rate_limit import limit_auth
+from app.core.application.use_cases.users.delete_account import delete_account
+from app.core.presentation.routers.auth import find_user, normalize_email, password_matches
 from app.core.infrastructure.database.models import (
     AdminWebSession, AuthSessionModel, PriceModel, ProductModel,
     SavedBasketModel, UserModel, UserPresenceModel, SupermarketModel,
@@ -124,7 +127,48 @@ async def usage_guide():
 
 @router.get("/site/privacidade", response_class=HTMLResponse)
 async def privacy():
-    return render("privacy.html")
+    return render("privacy.html", support_email=settings.taquanto_support_email)
+
+
+ACCOUNT_CSRF = "__Host-taquanto_delete_csrf"
+
+
+def account_delete_form(request, *, error=None, status=200, done=False):
+    csrf = secrets.token_urlsafe(32)
+    response = render("delete_account.html", private=True, status=status, csrf=csrf, error=error, done=done, support_email=settings.taquanto_support_email)
+    if done:
+        response.delete_cookie(ACCOUNT_CSRF, path="/", secure=True, httponly=True, samesite="strict")
+    else:
+        set_secure_cookie(response, ACCOUNT_CSRF, csrf, age=900)
+    return response
+
+
+@router.get("/site/excluir-conta", response_class=HTMLResponse)
+async def account_delete_page(request: Request):
+    return account_delete_form(request)
+
+
+@router.post("/site/excluir-conta", response_class=HTMLResponse)
+async def account_delete_submit(request: Request, email: str = Form(max_length=255),
+                                password: str = Form(max_length=255),
+                                confirmation: str = Form(max_length=20),
+                                csrf: str = Form(max_length=128),
+                                db: AsyncSession = Depends(get_db)):
+    expected = request.cookies.get(ACCOUNT_CSRF, "")
+    origin = request.headers.get("origin")
+    if (not expected or not expected.isascii() or not csrf.isascii()
+            or not hmac.compare_digest(expected, csrf)
+            or (origin and origin != settings.admin_web_origin.rstrip("/"))):
+        raise HTTPException(403, "Formulário expirado ou origem inválida")
+    address = normalize_email(email)
+    limit_auth(request, "web-account-delete", address, 5)
+    if confirmation != "EXCLUIR":
+        return account_delete_form(request, error="Digite EXCLUIR para confirmar.", status=400)
+    user = await find_user(db, address, lock=True)
+    if not user or not password_matches(password, user.hashed_password):
+        return account_delete_form(request, error="Credenciais inválidas.", status=401)
+    await delete_account(db, user)
+    return account_delete_form(request, done=True)
 
 
 @router.get("/web-assets/portal.css")
@@ -247,7 +291,7 @@ async def dashboard(request: Request, db: AsyncSession = Depends(get_db)):
               "count": daily.get((start + timedelta(days=i)).date().isoformat(), 0)} for i in range(7)]
     # HTML <meter> uses numeric attributes, not inline CSS; CSP remains strict.
     max_count = max(1, *(item["count"] for item in chart))
-    markets = (await db.execute(select(SupermarketModel.id, SupermarketModel.name, SupermarketModel.address,
+    markets = (await db.execute(select(SupermarketModel.id, SupermarketModel.name, SupermarketModel.address, SupermarketModel.city_name, SupermarketModel.state_code, SupermarketModel.municipality_code, SupermarketModel.latitude, SupermarketModel.longitude,
         (select(func.count()).where((PriceModel.supermarket_id == SupermarketModel.id) |
              (func.lower(func.trim(PriceModel.supermarket)) == func.lower(func.trim(SupermarketModel.name))))
              .correlate(SupermarketModel).scalar_subquery()).label("prices"),
@@ -299,4 +343,47 @@ async def market_delete(market_id: UUID, request: Request, confirm_name: str = F
         raise HTTPException(409, "Este supermercado possui preços ou listas. Use uma futura operação de mesclagem.")
     await db.delete(market)
     await db.commit()
+    return redirect("/admin#supermercados")
+
+
+
+@router.post("/admin/supermarkets/{market_id}/city")
+async def market_city(market_id: UUID, request: Request, city: str = Form(max_length=120),
+                      state: str = Form(max_length=2), csrf: str = Form(max_length=128),
+                      migrate_legacy: bool = Form(False), latitude: str = Form(''), longitude: str = Form(''), db: AsyncSession = Depends(get_db)):
+    require_enabled()
+    if not await session_record(request, db):
+        return redirect("/admin/login")
+    check_csrf(request, csrf)
+    official = await official_municipality(city, state)
+    coords = None
+    if latitude.strip() or longitude.strip():
+        try:
+            lat, lon = float(latitude.replace(",", ".")), float(longitude.replace(",", "."))
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError()
+            coords = (lat, lon)
+        except ValueError:
+            raise HTTPException(422, "Informe latitude e longitude válidas.") from None
+    market = await db.get(SupermarketModel, str(market_id), with_for_update=True)
+    if not market:
+        raise HTTPException(404, "Supermercado não encontrado")
+    region = official['key']
+    name = market.name.strip().lower()
+    if migrate_legacy:
+        count = await db.scalar(select(func.count()).select_from(SupermarketModel).where(
+            func.lower(func.trim(SupermarketModel.name)) == name))
+        if count != 1:
+            raise HTTPException(409, "Nome duplicado: não é seguro vincular preços antigos automaticamente.")
+        await db.execute(update(PriceModel).where(PriceModel.supermarket_id.is_(None),
+            func.lower(func.trim(PriceModel.supermarket)) == name).values(supermarket_id=market.id))
+    market.city_key = region
+    market.city_name = official['name']
+    market.state_code = official['uf']
+    market.municipality_code = official['id']
+    if coords:
+        market.latitude, market.longitude = coords
+    await db.commit()
+    from app.core.presentation.routers.prices import _invalidate_stats
+    _invalidate_stats()
     return redirect("/admin#supermercados")

@@ -1,4 +1,5 @@
 import { PRIMARY_BLUE } from '@/constants/colors';
+import { subscribePhotoPublished } from '@/utils/photoEvents';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useEffect, useState, useRef } from 'react';
@@ -23,6 +24,7 @@ export default function ProductsScreen() {
     const router = useRouter();
     const { t } = useTranslation();
     const [products, setProducts] = useState<Product[]>([]);
+    useEffect(()=>subscribePhotoPublished((barcode,uri)=>setProducts(old=>old.map(p=>p.barcode===barcode?{...p,imageUrl:uri}:p))),[]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -162,7 +164,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#F8FAFC',
     },
     header: {
-        paddingTop: 60,
+        paddingTop: 16,
         paddingHorizontal: 20,
         paddingBottom: 20,
         backgroundColor: PRIMARY_BLUE,

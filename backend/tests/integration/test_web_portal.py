@@ -157,3 +157,25 @@ async def test_admin_session_privacy_csrf_and_logout(client, engine, monkeypatch
         assert (await browser.post("/admin/logout", data={"csrf": browser.cookies.get(CSRF)})).status_code == 303
         browser.cookies.set(SESSION, token, domain="test.local", path="/")
         assert (await browser.get("/admin", headers={"Cookie": f"{SESSION}={token}"})).status_code == 303
+
+
+@pytest.mark.asyncio
+async def test_web_delete_account_independent_of_admin(client, monkeypatch):
+    from app.core.presentation.routers.web_portal import ACCOUNT_CSRF
+    monkeypatch.setattr(settings, "admin_web_origin", "https://test")
+    monkeypatch.setattr(settings, "admin_web_username", "")
+    tokens = await _register_user(client, "web-delete@example.com")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as browser:
+        page = await browser.get("/site/excluir-conta")
+        assert page.status_code == 200
+        assert "Excluir conta" in page.text
+        assert page.headers["Cache-Control"] == "no-store"
+        form = {"email":"web-delete@example.com", "password":"Senha@123", "confirmation":"EXCLUIR", "csrf":browser.cookies.get(ACCOUNT_CSRF)}
+        assert (await browser.post("/site/excluir-conta", data={**form, "csrf":"wrong"})).status_code == 403
+        assert (await browser.post("/site/excluir-conta", data=form, headers={"Origin":"https://other.test"})).status_code == 403
+        assert (await browser.post("/site/excluir-conta", data={**form,"password":"wrong"})).status_code == 401
+        form["csrf"] = browser.cookies.get(ACCOUNT_CSRF)
+        response = await browser.post("/site/excluir-conta", data=form, headers={"Origin":"https://test"})
+        assert response.status_code == 200
+        assert "Sua conta foi excluída" in response.text
+    assert (await client.get("/api/v1/users/me", headers={"Authorization":f"Bearer {tokens['access_token']}"})).status_code == 401

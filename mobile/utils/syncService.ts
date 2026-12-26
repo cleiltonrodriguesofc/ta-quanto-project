@@ -1,3 +1,4 @@
+import { publishPhoto } from './photoEvents';
 import { isLocalProductPhoto } from './productPhoto';
 import { getAuthenticatedUserId } from './authenticatedUser';
 import { saveLocalSupermarkets } from './storage';
@@ -37,7 +38,7 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
       // Storage returns newest first. Never overwrite a correction with the earlier amount.
       const groups = new Map<string, typeof offlinePrices>();
       for (const price of offlinePrices) {
-        const key = JSON.stringify([price.barcode, price.supermarket.trim().toLowerCase()]);
+        const key = JSON.stringify([price.barcode, price.cityKey, price.supermarketId || price.supermarket.trim().toLowerCase()]);
         const group = groups.get(key);
         if (group) group.push(price);
         else groups.set(key, [price]);
@@ -47,9 +48,11 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
         if (await getAuthenticatedUserId() !== owner) break;
         try {
           const saved = await apiPriceRepository.add(price);
+          if (await getAuthenticatedUserId() !== owner) break;
           const localIds = group.map(item => item.id);
-          if (isLocalProductPhoto(price.imageUrl)) {
-            await asyncStoragePriceRepository.queuePhoto({ id: saved.id, uri: price.imageUrl!, localIds, owner });
+          const withPhoto = group.find(item=>isLocalProductPhoto(item.imageUrl));
+          if (withPhoto) {
+            await asyncStoragePriceRepository.queuePhoto({ id: saved.id, uri: withPhoto.imageUrl!, localIds, owner });
           }
           await asyncStoragePriceRepository.markSynced(localIds);
           syncedCount += 1;
@@ -88,8 +91,13 @@ async function syncPhotos(owner: string): Promise<void> {
       if (await getAuthenticatedUserId() !== owner) break;
       try {
         const shared = await apiPriceRepository.attachPhoto(photo.id, photo.uri);
-        if (shared.imageUrl) await asyncStoragePriceRepository.markPhotoSynced(photo, shared.imageUrl);
-      } catch {
+        if (await getAuthenticatedUserId() !== owner) break;
+        if (shared.imageUrl) {
+          await asyncStoragePriceRepository.markPhotoSynced(photo, shared.imageUrl);
+          if (shared.barcode && await getAuthenticatedUserId() === owner) publishPhoto(shared.barcode, shared.imageUrl);
+        }
+      } catch (error: any) {
+        console.warn('[syncService] Photo upload pending; will retry. Status:', error?.response?.status ?? 'unavailable');
         // Retry the durable photo queue on a later sync.
       }
     }
@@ -107,7 +115,7 @@ export const hydrateLocalCache = async (): Promise<void> => {
     const supermarkets = await getSupermarketsUseCase.execute().catch(() => []);
     if (supermarkets.length > 0) {
       // Converte para o formato esperado pelo storage
-      const raw = supermarkets.map((s: any) => ({ id: s.id, name: s.name, address: s.address }));
+      const raw = supermarkets.map((s: any) => ({ id: s.id, name: s.name, address: s.address, cityKey: s.cityKey, cityName: s.cityName, stateCode: s.stateCode, location: s.location }));
       await saveLocalSupermarkets(raw as any);
     }
     console.log('[syncService] Cache local hidratado com sucesso');

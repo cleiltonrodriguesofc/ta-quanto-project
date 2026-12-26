@@ -23,6 +23,15 @@ describe('account-scoped offline sync', () => {
     expect(apiPriceRepository.add).toHaveBeenCalledWith(mine);
     expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['mine', 'older']);
   });
+  it('keeps a captured photo when a newer pending price has no photo', async () => {
+    const item = {id:'latest',userId:'mine',barcode:'123',productName:'Café',supermarket:'Mercado',price:9,timestamp:'2026-12-18'};
+    const old = {...item,id:'older-photo',imageUrl:'file:///documents/photo.jpg'};
+    jest.mocked(getAuthenticatedUserId).mockResolvedValue('mine');
+    jest.mocked(asyncStoragePriceRepository.getPending).mockResolvedValue([item,old]);
+    jest.mocked(apiPriceRepository.add).mockResolvedValue({...item,id:'remote'});
+    await syncOfflineData();
+    expect(asyncStoragePriceRepository.queuePhoto).toHaveBeenCalledWith({id:'remote',uri:old.imageUrl,localIds:['latest','older-photo'],owner:'mine'});
+  });
   it('publishes a price independently from a failed photo upload', async () => {
     const mine = { id: 'local', userId: 'mine', barcode: '123', productName: 'Café', supermarket: 'Mercado', price: 9,
       timestamp: '2026-12-18', imageUrl: 'file:///documents/photo.jpg' };

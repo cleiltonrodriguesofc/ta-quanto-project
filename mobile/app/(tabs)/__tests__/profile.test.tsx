@@ -7,6 +7,7 @@ import { asyncStoragePriceRepository } from '@/src/infrastructure/storage';
 import { User } from '@/src/domain/entities';
 
 const mockSignOut = jest.fn();
+const mockDeleteAccount = jest.fn();
 const mockReplace = jest.fn();
 const mockRouter = { replace: mockReplace, push: jest.fn() };
 const mockSession = { userId: 'account-a', email: 'user@example.com', accessToken: 'token' };
@@ -15,7 +16,7 @@ jest.mock('expo-router', () => ({
     useFocusEffect: (callback: React.EffectCallback) => jest.requireActual('react').useEffect(callback, [callback]),
 }));
 jest.mock('@/context/AuthContext', () => ({
-    useAuth: () => ({ session: mockSession, isLoading: false, signOut: mockSignOut }),
+    useAuth: () => ({ session: mockSession, isLoading: false, signOut: mockSignOut, deleteAccount: mockDeleteAccount }),
 }));
 jest.mock('@/src/application', () => ({
     getUserProfileUseCase: { executeWithStatus: jest.fn() },
@@ -90,6 +91,17 @@ describe('ProfileScreen', () => {
         expect(buttons).toBeDefined();
         await act(async () => { buttons?.[1].onPress?.(); });
         await waitFor(() => expect(mockSignOut).toHaveBeenCalledTimes(1));
+        expect(mockReplace).toHaveBeenCalledWith('/auth/login');
+    });
+    it('requires explicit confirmation before deleting the current account', async () => {
+        mockDeleteAccount.mockResolvedValue(true);
+        const screen = await render(<ProfileScreen />);
+        await waitFor(() => expect(screen.getByText('Excluir conta')).toBeTruthy());
+        await fireEvent.press(screen.getByText('Excluir conta'));
+        expect(mockDeleteAccount).not.toHaveBeenCalled();
+        const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+        await act(async () => { buttons?.[1].onPress?.(); });
+        await waitFor(() => expect(mockDeleteAccount).toHaveBeenCalledWith('account-a'));
         expect(mockReplace).toHaveBeenCalledWith('/auth/login');
     });
 });

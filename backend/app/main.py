@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
 
 from app.config import settings
-from app.core.presentation.routers import web_portal, activity
+from app.core.presentation.routers import web_portal, activity, shopping
 from app.core.infrastructure.push_notifications import push_loop
 from scripts.sync_product_catalog import sync_product_catalog_once
 
@@ -124,6 +124,7 @@ app.include_router(game.router)
 app.include_router(notifications.router)
 app.include_router(activity.router)
 app.include_router(web_portal.router)
+app.include_router(shopping.router)
 
 
 @app.on_event("startup")
@@ -135,7 +136,14 @@ async def on_startup() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         if conn.dialect.name == "postgresql":
-            for table in ("game_events", "game_preferences", "game_watches", "game_views", "push_subscriptions", "push_watch_states", "push_tickets", "user_presence", "admin_web_sessions"):
+            await conn.execute(text("ALTER TABLE saved_baskets ADD COLUMN IF NOT EXISTS city_key varchar(130)"))
+            await conn.execute(text("ALTER TABLE supermarkets ADD COLUMN IF NOT EXISTS city_key varchar(130)"))
+            await conn.execute(text("ALTER TABLE supermarkets ADD COLUMN IF NOT EXISTS city_name varchar(120)"))
+            await conn.execute(text("ALTER TABLE supermarkets ADD COLUMN IF NOT EXISTS state_code varchar(2)"))
+            await conn.execute(text("ALTER TABLE supermarkets ADD COLUMN IF NOT EXISTS municipality_code varchar(7)"))
+            await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_supermarkets_municipality_code ON supermarkets (municipality_code)"))
+            await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_supermarkets_city_key ON supermarkets (city_key)"))
+            for table in ("shopping_quotes", "shopping_purchases", "game_events", "game_preferences", "game_watches", "game_views", "push_subscriptions", "push_watch_states", "push_tickets", "user_presence", "admin_web_sessions"):
                 await conn.execute(text(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY'))
 
     # Upgrade historical plaintext refresh tokens without invalidating accounts.

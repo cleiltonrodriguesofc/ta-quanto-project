@@ -1,3 +1,4 @@
+import { inActiveRegion } from '@/utils/region';
 import { IPriceRepository } from '@/src/domain/repositories';
 import { Price } from '@/src/domain/entities';
 
@@ -21,7 +22,7 @@ export class GetProductsBySupermarketUseCase {
     ];
     const products = new Map<string, Price>();
     for (const price of prices) {
-      if (price.supermarket !== supermarketName) continue;
+      if (!inActiveRegion(price) || price.supermarket !== supermarketName) continue;
       const key = price.barcode || price.productName;
       const previous = products.get(key);
       if (!previous || Date.parse(price.timestamp) >= Date.parse(previous.timestamp)) {

@@ -1,4 +1,5 @@
 import { PRIMARY_BLUE } from '@/constants/colors';
+import { subscribePhotoPublished } from '@/utils/photoEvents';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
@@ -42,6 +43,8 @@ export default function ProductDetailsScreen() {
     const { t } = useTranslation();
 
     const [prices, setPrices] = useState<PriceEntry[]>([]);
+    const [publishedPhoto,setPublishedPhoto]=useState<{barcode:string;uri:string}|null>(null);
+    useEffect(()=>subscribePhotoPublished((code,uri)=>{if(code===barcode){setPublishedPhoto({barcode:code,uri});setPrices(old=>old.map(price=>price.barcode===code?{...price,imageUrl:uri}:price));}}),[barcode]);
     const [catalogProduct, setCatalogProduct] = useState<Product | null>(null);
     const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [priceStatus, setPriceStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -115,7 +118,7 @@ export default function ProductDetailsScreen() {
         const byStore = new Map<string, PriceEntry>();
         let mostRecent: PriceEntry | undefined;
         for (const price of prices) {
-            const storeKey = price.supermarket.trim().toLowerCase();
+            const storeKey = price.supermarketId || price.supermarket.trim().toLowerCase();
             const previous = byStore.get(storeKey);
             if (!previous || Date.parse(price.timestamp) > Date.parse(previous.timestamp)) {
                 byStore.set(storeKey, price);
@@ -135,11 +138,13 @@ export default function ProductDetailsScreen() {
         return { latestPrices, mostRecent, stats };
     }, [prices, barcode]);
 
+    const localPhoto = [...prices].filter(p=>!!session?.userId && p.userId===session.userId && /^file:\/\//i.test(p.imageUrl||'')).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0]?.imageUrl;
+    const sharedPhoto = [...prices].filter(p=>/^https:\/\//i.test(p.imageUrl||'')).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0]?.imageUrl;
     const productInfo = {
         productName: getIdentifiedProductName(mostRecent?.productName, barcode) ||
             getIdentifiedProductName(catalogProduct?.name, barcode),
         brand: mostRecent?.brand || catalogProduct?.brand,
-        imageUrl: mostRecent?.imageUrl || catalogProduct?.imageUrl,
+        imageUrl: localPhoto || (publishedPhoto?.barcode===barcode?publishedPhoto.uri:undefined) || sharedPhoto || catalogProduct?.imageUrl,
     };
     const isSearching = catalogStatus === 'loading' || priceStatus === 'loading';
     const isLookingUpProduct = !productInfo.productName && isSearching;
@@ -394,6 +399,7 @@ export default function ProductDetailsScreen() {
                                 {productInfo.brand && (
                                     <Text style={styles.productBrand}>{productInfo.brand}</Text>
                                 )}
+                                {!!localPhoto && <TouchableOpacity accessibilityRole="button" onPress={()=>{void import('@/utils/syncService').then(m=>m.syncOfflineData()).catch(()=>{});}}><Text style={{fontSize:12,color:PRIMARY_BLUE}}>Foto pendente · tentar enviar</Text></TouchableOpacity>}
                             </View>
                         </View>
 

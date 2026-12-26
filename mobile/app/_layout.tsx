@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View, Text, StyleSheet, Animated, AppState } from 'react-native';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { useBackendWarmup } from '@/hooks/useBackendWarmup';
+import { RegionProvider, useRegion } from '@/context/RegionContext';
 import { SupermarketProvider } from '@/context/SupermarketContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddPriceButton } from '@/components/AddPriceButton';
@@ -81,6 +82,7 @@ function ActivityPresence() {
 
 function GlobalAddPriceButton() {
   const { session } = useAuth();
+  const { city } = useRegion();
   const segments: readonly string[] = useSegments();
   const [section, tab] = segments;
   const router = useRouter();
@@ -88,7 +90,7 @@ function GlobalAddPriceButton() {
   const inTabs = section === '(tabs)';
 
   const inHome = inTabs && (!tab || tab === 'index');
-  if (!session || inHome || (!inTabs && section !== 'supermarket')) return null;
+  if (!session || !city || inHome || (!inTabs && section !== 'supermarket')) return null;
 
   return <AddPriceButton bottom={inTabs ? 96 : bottom + 16} onPress={() => router.push('/scan')} />;
 }
@@ -174,12 +176,15 @@ export default function RootLayout() {
         void import('@/utils/syncService').then(({ syncOfflineData }) => syncOfflineData()).catch(() => {});
       }
     });
-    return () => subscription.remove();
+    const photoRetry = setInterval(() => {
+      if (AppState.currentState === 'active') void import('@/utils/syncService').then(m=>m.syncOfflineData()).catch(()=>{});
+    }, 60000);
+    return () => { subscription.remove(); clearInterval(photoRetry); };
   }, []);
 
   return (
     <AuthProvider>
-      <SupermarketProvider>
+      <RegionProvider><SupermarketProvider>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="auth/login" />
@@ -188,6 +193,7 @@ export default function RootLayout() {
           <Stack.Screen name="auth/policy" />
           <Stack.Screen name="auth/google" />
           <Stack.Screen name="register" />
+          <Stack.Screen name="smart-shopping" />
           <Stack.Screen name="scan" />
           <Stack.Screen name="rewards" />
           <Stack.Screen name="notification-settings" />
@@ -200,7 +206,7 @@ export default function RootLayout() {
         <PushLifecycle />
         <StatusBar style="auto" />
         {showBanner && <WarmupBanner status={warmupStatus} />}
-      </SupermarketProvider>
+      </SupermarketProvider></RegionProvider>
     </AuthProvider>
   );
 }

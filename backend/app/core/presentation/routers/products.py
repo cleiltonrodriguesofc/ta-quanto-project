@@ -6,7 +6,8 @@ from typing import Optional
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, select, or_
+from app.core.application.regions import REGION_PATTERN, price_region
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -103,12 +104,17 @@ async def _save_product(
 @router.get("/catalog", response_model=list[ProductOut])
 async def get_catalog(
     category: str | None = Query(None, description="Category tag, for example en:beverages"),
+    q: str | None = Query(None, max_length=100),
     limit: int = Query(200, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
 ):
     """List cached products, preferring the items users scan most often."""
     query = select(ProductModel)
+    if q and q.strip():
+        term = q.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        pattern = f"%{term}%"
+        query = query.where(or_(ProductModel.name.ilike(pattern, escape="!"), ProductModel.brand.ilike(pattern, escape="!"), ProductModel.barcode.ilike(pattern, escape="!")))
     if category:
         query = query.where(ProductModel.categories.ilike(f"%|{category}|%"))
     query = query.order_by(desc(ProductModel.lookup_count), desc(ProductModel.updated_at))
@@ -133,13 +139,13 @@ async def save_product(
 
 
 @router.get("/{barcode}", response_model=ProductOut)
-async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
+async def get_product(barcode: str, db: AsyncSession = Depends(get_db), city: str | None = Query(None, pattern=REGION_PATTERN)):
     result = await db.execute(select(ProductModel).where(ProductModel.barcode == barcode))
     cached = result.scalar_one_or_none()
     if cached and is_identified_product_name(cached.name, barcode):
         cached.lookup_count += 1
         await db.commit()
-        prices = await db.execute(select(PriceModel.price, PriceModel.supermarket).where(PriceModel.barcode == barcode))
+        prices = await db.execute(select(PriceModel.price, PriceModel.supermarket).where(PriceModel.barcode == barcode, price_region(city)))
         rows = prices.all()
         avg = round(sum(row[0] for row in rows) / len(rows), 2) if rows else None
         return _out(cached, avg, rows[0][1] if rows else None)
@@ -155,9 +161,9 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
     )
     local = result.scalar_one_or_none()
     if local:
-        prices = await db.execute(select(PriceModel.price, PriceModel.supermarket).where(PriceModel.barcode == barcode))
+        prices = await db.execute(select(PriceModel.price, PriceModel.supermarket).where(PriceModel.barcode == barcode, price_region(city)))
         rows = prices.all()
-        avg = round(sum(row[0] for row in rows) / len(rows), 2) if rows else local.price
+        avg = round(sum(row[0] for row in rows) / len(rows), 2) if rows else None
         product = await _save_product(
             db, barcode, local.product_name, local.brand, local.image_url,
             source="community",
@@ -165,7 +171,7 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db)):
         product.lookup_count += 1
         await db.commit()
         await db.refresh(product)
-        return _out(product, avg, local.supermarket)
+        return _out(product, avg, rows[0][1] if rows else None)
 
     # Release the database connection before slow network calls.
     await db.rollback()

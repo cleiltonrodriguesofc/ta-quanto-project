@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRegion } from './RegionContext';
+import { basketOwnerKey } from '@/utils/region';
 import { useAuth } from './AuthContext';
 import { manageBasketUseCase } from '@/src/application';
 import { BasketItem } from '@/src/domain/entities';
@@ -33,33 +35,29 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [basket, setBasket] = useState<BasketItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { session } = useAuth();
-  const owner = session?.userId;
+  const { city } = useRegion();
+  const owner = basketOwnerKey(session?.userId);
+  const selectedKey = STORAGE_KEY_SUPERMARKET + ':' + (owner || 'guest');
+  const modeKey = STORAGE_KEY_SHOP_MODE + ':' + (owner || 'guest');
+  const [sessionOwner, setSessionOwner] = useState<string | undefined>(undefined);
   const ownerRef = useRef(owner);
   ownerRef.current = owner;
   const [basketOwner, setBasketOwner] = useState<string | undefined>(owner);
   const visibleBasket = basketOwner === owner ? basket : [];
 
   useEffect(() => {
-    loadSession();
-  }, []);
-
-  const loadSession = async () => {
-    try {
-      const [storedSupermarket, storedShopMode] = await Promise.all([
-        AsyncStorage.getItem(STORAGE_KEY_SUPERMARKET),
-        AsyncStorage.getItem(STORAGE_KEY_SHOP_MODE),
-      ]);
-
-      if (storedSupermarket) setSelectedSupermarketState(storedSupermarket);
-      if (storedShopMode) setIsShopMode(storedShopMode === 'true');
-
-
-    } catch (error) {
-      console.error('Failed to load session:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    let active = true;
+    setIsLoading(true);
+    setSelectedSupermarketState(null);
+    setIsShopMode(false);
+    Promise.all([AsyncStorage.getItem(selectedKey), AsyncStorage.getItem(modeKey)])
+      .then(([selected, mode]) => {
+        if (active) { setSelectedSupermarketState(selected); setIsShopMode(mode === 'true'); }
+      }).catch(() => {}).finally(() => {
+        if (active) { setSessionOwner(owner); setIsLoading(false); }
+      });
+    return () => { active = false; };
+  }, [owner, city?.key, selectedKey, modeKey]);
 
   useEffect(() => {
     let active = true;
@@ -74,7 +72,7 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const setSelectedSupermarket = async (name: string) => {
     try {
       setSelectedSupermarketState(name);
-      await AsyncStorage.setItem(STORAGE_KEY_SUPERMARKET, name);
+      await AsyncStorage.setItem(selectedKey, name);
     } catch (error) {
       console.error('Failed to save supermarket:', error);
     }
@@ -83,19 +81,19 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const setShopMode = async (active: boolean) => {
     try {
       setIsShopMode(active);
-      await AsyncStorage.setItem(STORAGE_KEY_SHOP_MODE, String(active));
+      await AsyncStorage.setItem(modeKey, String(active));
     } catch (error) {
       console.error('Failed to save shop mode:', error);
     }
   };
 
   const addToBasket = async (item: Omit<BasketItem, 'id'>) => {
-    const newItem = await manageBasketUseCase.addItem(session?.userId, item);
+    const newItem = await manageBasketUseCase.addItem(owner, item);
     if (ownerRef.current === owner) setBasket(prev => [...prev, newItem]);
   };
 
   const removeFromBasket = async (id: string) => {
-    await manageBasketUseCase.removeItem(session?.userId, id);
+    await manageBasketUseCase.removeItem(owner, id);
     if (ownerRef.current === owner) setBasket(prev => prev.filter(item => item.id !== id));
   };
 
@@ -103,7 +101,7 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const existing = visibleBasket.find(i => i.id === id);
     if (!existing) return;
 
-    const updated = await manageBasketUseCase.updateQuantity(session?.userId, existing, existing.quantity + delta);
+    const updated = await manageBasketUseCase.updateQuantity(owner, existing, existing.quantity + delta);
     if (ownerRef.current === owner) setBasket(prev => prev.map(item => (item.id === id ? updated : item)));
   };
 
@@ -111,7 +109,7 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const existing = visibleBasket.find(i => i.id === id);
     if (!existing) return;
 
-    const updated = await manageBasketUseCase.updateQuantity(session?.userId, existing, quantity);
+    const updated = await manageBasketUseCase.updateQuantity(owner, existing, quantity);
     if (ownerRef.current === owner) setBasket(prev => prev.map(item => (item.id === id ? updated : item)));
   };
 
@@ -120,7 +118,7 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const clearBasket = async () => {
-    await manageBasketUseCase.clear(session?.userId);
+    await manageBasketUseCase.clear(owner);
     if (ownerRef.current === owner) setBasket([]);
   };
 
@@ -131,9 +129,9 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
   return (
     <SupermarketContext.Provider
       value={{
-        selectedSupermarket,
+        selectedSupermarket: sessionOwner === owner ? selectedSupermarket : null,
         setSelectedSupermarket,
-        isShopMode,
+        isShopMode: sessionOwner === owner && isShopMode,
         setShopMode,
         basket: visibleBasket,
         addToBasket,
