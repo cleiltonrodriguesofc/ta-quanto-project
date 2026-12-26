@@ -53,3 +53,17 @@ async def test_regional_shopping_and_private_history(client):
     assert (await client.get("/api/v1/shopping/history",headers=other)).json()["purchase_count"]==0
     missing=await client.post("/api/v1/shopping/compare",headers=hdr,json={"city":"xapuri:AC","items":[{"barcode":"unknown-region-test","quantity":1}]})
     assert missing.json()["quote_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_official_municipality_code_and_invalid_name(monkeypatch):
+    from app.core.application import regions
+    from fastapi import HTTPException
+    async def fake(uf):
+        assert uf == "AC"
+        return [{"id":"1200708","name":"Xapuri","uf":"AC","key":"xapuri:AC"}]
+    monkeypatch.setattr(regions, "municipalities", fake)
+    assert (await regions.official_municipality("Xapuri", "AC", "1200708"))["id"] == "1200708"
+    with pytest.raises(HTTPException) as error:
+        await regions.official_municipality("Xapuri", "AC", "1200000")
+    assert error.value.status_code == 422

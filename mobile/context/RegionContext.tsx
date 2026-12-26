@@ -13,7 +13,7 @@ export function RegionProvider({ children }: { children: React.ReactNode }) {
     void AsyncStorage.getItem(KEY).then(value => {
       if (!active || !value) return;
       const data = JSON.parse(value);
-      const region = cityRegion(data.name || '', data.uf || '');
+      const region = cityRegion(data.name || '', data.uf || '', data.ibgeCode);
       setActiveRegion(region); setCity(region);
     }).catch(() => {}).finally(() => { if (active) setReady(true); });
     return () => { active = false; };

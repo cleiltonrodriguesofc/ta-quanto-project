@@ -71,6 +71,7 @@ class SupermarketModel(Base):
     city_key: Mapped[str | None] = mapped_column(String(130), nullable=True, index=True)
     city_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     state_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    municipality_code: Mapped[str | None] = mapped_column(String(7), nullable=True, index=True)
 
     prices: Mapped[list["PriceModel"]] = relationship(back_populates="supermarket_ref")
 
