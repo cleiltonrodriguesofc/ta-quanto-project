@@ -399,7 +399,7 @@ export default function ProductDetailsScreen() {
                                 {productInfo.brand && (
                                     <Text style={styles.productBrand}>{productInfo.brand}</Text>
                                 )}
-                                {!!localPhoto && <TouchableOpacity accessibilityRole="button" onPress={()=>{void import('@/utils/syncService').then(m=>m.syncOfflineData()).catch(()=>{});}}><Text style={{fontSize:12,color:PRIMARY_BLUE}}>Foto pendente · tentar enviar</Text></TouchableOpacity>
+                                {!!localPhoto && <TouchableOpacity accessibilityRole="button" onPress={()=>{void import('@/utils/syncService').then(m=>m.syncOfflineData()).catch(()=>{});}}><Text style={{fontSize:12,color:PRIMARY_BLUE}}>Foto pendente · tentar enviar</Text></TouchableOpacity>}
                             </View>
                         </View>
 
