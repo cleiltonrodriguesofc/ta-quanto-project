@@ -9,9 +9,13 @@ def test_parse_map_results():
         {"type": "relation", "id": 1},
         {"type": "node", "id": 12, "lat": -4, "lon": -46, "tags": {"shop": "supermarket", "name": "Mercado A"}},
         {"type": "way", "id": 13, "center": {"lat": -4, "lon": -46}, "tags": {"shop": "convenience", "name": "Mercado B"}},
+        {"type": "node", "id": 15, "lat": -4, "lon": -46, "tags": {"shop": "grocery", "name": "Mercearia C"}},
+        {"type": "node", "id": 16, "lat": -4, "lon": -46, "tags": {"shop": "general", "name": "Mercearia D"}},
+        {"type": "node", "id": 17, "lat": -4, "lon": -46, "tags": {"shop": "clothes", "name": "Loja E"}},
         {"type": "node", "id": 14, "lat": 999, "lon": -46, "tags": {"shop": "supermarket", "name": "Inválido"}},
     ]}
-    assert [r["source_id"] for r in osm.parse_results(data)] == ["node:12", "way:13"]
+    assert [r["source_id"] for r in osm.parse_results(data)] == ["node:12", "way:13", "node:15", "node:16"]
+    assert osm.parse_results({"elements": [{"type": "relation", "id": 1}]}) == []
     with pytest.raises(ValueError):
         osm.parse_results({"elements": []})
 
