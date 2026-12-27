@@ -143,7 +143,7 @@ async def on_startup() -> None:
             await conn.execute(text("ALTER TABLE supermarkets ADD COLUMN IF NOT EXISTS municipality_code varchar(7)"))
             await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_supermarkets_municipality_code ON supermarkets (municipality_code)"))
             await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_supermarkets_city_key ON supermarkets (city_key)"))
-            for table in ("shopping_quotes", "shopping_purchases", "game_events", "game_preferences", "game_watches", "game_views", "push_subscriptions", "push_watch_states", "push_tickets", "user_presence", "admin_web_sessions"):
+            for table in ("shopping_quotes", "shopping_purchases", "game_events", "game_preferences", "game_watches", "game_views", "push_subscriptions", "push_watch_states", "push_tickets", "user_presence", "admin_web_sessions", "osm_supermarket_sources"):
                 await conn.execute(text(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY'))
 
     # Upgrade historical plaintext refresh tokens without invalidating accounts.
