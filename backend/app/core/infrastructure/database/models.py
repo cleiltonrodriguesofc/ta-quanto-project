@@ -76,6 +76,19 @@ class SupermarketModel(Base):
     prices: Mapped[list["PriceModel"]] = relationship(back_populates="supermarket_ref")
 
 
+class OsmSupermarketSource(Base):
+    """Public map-derived data is isolated from community contribution records."""
+    __tablename__ = "osm_supermarket_sources"
+
+    source_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    supermarket_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("supermarkets.id", ondelete="CASCADE"), unique=True, nullable=False)
+    municipality_code: Mapped[str] = mapped_column(String(7), index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+
+
 class ProductModel(Base):
     __tablename__ = "products"
 
