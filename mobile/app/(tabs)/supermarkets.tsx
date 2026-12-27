@@ -14,12 +14,14 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Store, Search, MapPin } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { useRegion } from '@/context/RegionContext';
 import { Supermarket } from '@/types/supermarket';
 import { createSupermarket, getSupermarkets } from '@/utils/supermarketService';
 
 export default function SupermarketsScreen() {
     const router = useRouter();
     const { t } = useTranslation();
+    const { city } = useRegion();
     const [supermarkets, setSupermarkets] = useState<Supermarket[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -112,7 +114,8 @@ export default function SupermarketsScreen() {
                     <Search size={20} color="#9CA3AF" style={styles.searchIcon} />
                     <TextInput
                         style={styles.searchInput}
-                        placeholder={t('search_placeholder')}
+                        placeholder="Buscar supermercado..."
+                        accessibilityLabel="Buscar supermercado"
                         value={searchQuery}
                         onChangeText={setSearchQuery}
                         placeholderTextColor="#9CA3AF"
@@ -127,19 +130,26 @@ export default function SupermarketsScreen() {
                 </TouchableOpacity>
                 {showForm ? (
                     <>
+                        <Text style={styles.formHeading}>Cadastrar supermercado</Text>
+                        {city && <Text style={styles.formHint}>Cidade: {city.name} - {city.uf}</Text>}
+                        <Text style={styles.formLabel}>Nome do supermercado *</Text>
                         <TextInput
                             style={styles.formInput}
-                            placeholder={t('supermarket_name')}
-                            accessibilityLabel={t('supermarket_name')}
+                            placeholder="Ex.: Supermercado Central"
+                            placeholderTextColor="#64748B"
+                            accessibilityLabel="Nome do supermercado (obrigatório)"
                             value={name}
                             onChangeText={setName}
                             maxLength={255}
                             editable={!saving}
                         />
+                        <Text style={styles.formLabel}>Endereço (opcional)</Text>
                         <TextInput
                             style={styles.formInput}
-                            placeholder={t('supermarket_address_optional')}
-                            accessibilityLabel={t('supermarket_address_optional')}
+                            placeholder="Rua, número e bairro"
+                            placeholderTextColor="#64748B"
+                            accessibilityLabel="Endereço (opcional)"
+                            maxLength={500}
                             value={address}
                             onChangeText={setAddress}
                             editable={!saving}
@@ -212,10 +222,17 @@ const styles = StyleSheet.create({
         marginHorizontal: 20,
         gap: 8,
     },
+    formHeading: { color: '#1F2937', fontSize: 18, fontWeight: '700', marginTop: 8 },
+    formHint: { color: '#475569', fontSize: 13 },
+    formLabel: { color: '#1F2937', fontSize: 14, fontWeight: '600' },
     formInput: {
         backgroundColor: '#FFFFFF',
-        color: '#1F2937',
+        color: '#111827',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
         borderRadius: 8,
+        minHeight: 48,
+        fontSize: 16,
         padding: 12,
     },
     registerButton: {
