@@ -20,7 +20,7 @@ from app.core.infrastructure.auth.rate_limit import limit_auth
 from app.core.application.use_cases.users.delete_account import delete_account
 from app.core.presentation.routers.auth import find_user, normalize_email, password_matches
 from app.core.infrastructure.database.models import (
-    AdminWebSession, AuthSessionModel, PriceModel, ProductModel,
+    AdminWebSession, AuthSessionModel, FeedbackModel, PriceModel, ProductModel,
     SavedBasketModel, UserModel, UserPresenceModel, SupermarketModel,
 )
 from app.core.infrastructure.database.session import get_db
@@ -298,11 +298,34 @@ async def dashboard(request: Request, db: AsyncSession = Depends(get_db)):
         (select(func.count()).where(func.lower(func.trim(SavedBasketModel.supermarket)) ==
              func.lower(func.trim(SupermarketModel.name))).correlate(SupermarketModel).scalar_subquery()).label("lists")
     ).order_by(func.lower(SupermarketModel.name), SupermarketModel.id).limit(200))).all()
+    feedback = (await db.execute(select(
+        FeedbackModel.id, FeedbackModel.category, FeedbackModel.message,
+        FeedbackModel.created_at, FeedbackModel.reviewed_at, UserModel.name,
+    ).join(UserModel, UserModel.id == FeedbackModel.user_id)
+      .order_by(FeedbackModel.reviewed_at.is_not(None), FeedbackModel.created_at.desc(), FeedbackModel.id).limit(100))).all()
+    feedback_pending = int(await db.scalar(select(func.count()).select_from(FeedbackModel)
+        .where(FeedbackModel.reviewed_at.is_(None))) or 0)
     csrf = csrf_value(request)
     response = render("admin.html", private=True, metrics=metrics, users=user_list, events=recent_events,
-                      chart=chart, max_count=max_count, fmt_date=fmt_date, updated=fmt_date(now), csrf=csrf, markets=markets)
+                      chart=chart, max_count=max_count, fmt_date=fmt_date, updated=fmt_date(now), csrf=csrf, markets=markets, feedback=feedback, feedback_pending=feedback_pending)
     set_secure_cookie(response, CSRF, csrf)
     return response
+
+
+@router.post("/admin/feedback/{feedback_id}/review")
+async def review_feedback(feedback_id: UUID, request: Request, csrf: str = Form(max_length=128),
+                          db: AsyncSession = Depends(get_db)):
+    require_enabled()
+    if not await session_record(request, db):
+        return redirect("/admin/login")
+    check_csrf(request, csrf)
+    row = await db.get(FeedbackModel, str(feedback_id), with_for_update=True)
+    if row is None:
+        raise HTTPException(404, "Mensagem não encontrada")
+    if row.reviewed_at is None:
+        row.reviewed_at = utc_now()
+    await db.commit()
+    return redirect("/admin#feedback")
 
 
 @router.get("/admin/supermarkets/{market_id}/delete", response_class=HTMLResponse)
