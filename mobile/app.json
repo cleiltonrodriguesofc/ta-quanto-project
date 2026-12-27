@@ -2,7 +2,7 @@
   "expo": {
     "name": "TaQuanto?",
     "slug": "ta-quanto",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "taquanto",
@@ -98,6 +98,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2d702040-41bc-46dd-89e0-e87833f79b00"
+      }
+    },
+    "owner": "cleiltonrodriguesofc"
   }
 }
