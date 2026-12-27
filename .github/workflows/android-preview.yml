@@ -1,0 +1,88 @@
+name: Android preview APK
+
+# Dedicated maintainer-controlled build branches; never run with secrets on PRs.
+on:
+  push:
+    branches: ['build/android-preview-*']
+    paths: ['.github/android-build-request.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-preview-apk
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: startsWith(github.ref, 'refs/heads/build/android-preview-')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test -- --runInBand
+      - run: npm audit --audit-level=high
+
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Install pinned EAS CLI
+        run: npm install --global eas-cli@28.5.0
+      - name: Generate signed APK using existing EAS credentials
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: '1'
+        run: |
+          set -euo pipefail
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo 'EXPO_TOKEN is not configured in GitHub Actions secrets.'
+            exit 1
+          fi
+          npm run build:apk | tee "$RUNNER_TEMP/taquanto-build.txt"
+      - name: Record verified APK link and version for approval
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync, writeFileSync, appendFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const version = JSON.parse(readFileSync('app.json', 'utf8')).expo.version;
+          const text = readFileSync(process.env.RUNNER_TEMP + '/taquanto-build.txt', 'utf8');
+          const match = text.match(/^Expo download URL: (https:\/\/expo\.dev\/artifacts\/eas\/[A-Za-z0-9_-]+\.apk)$/m);
+          if (!match) throw new Error('Missing verified Expo APK URL');
+          const filename = 'taquanto_v' + version + '.apk';
+          const digest = createHash('sha256').update(readFileSync('dist/apk/' + filename)).digest('hex');
+          const info = {version, url: match[1], filename, sha256: digest, commit: process.env.GITHUB_SHA, built_at: new Date().toISOString()};
+          writeFileSync('../android-release.json', JSON.stringify(info, null, 2) + '\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## APK Android ' + version + '\n\n[Download APK](' + info.url + ')\n\nSHA-256: `' + digest + '`\n\nAwaiting release approval; the public website has not changed.\n');
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release-metadata
+          path: android-release.json
+          retention-days: 14
