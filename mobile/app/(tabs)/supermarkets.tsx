@@ -95,6 +95,7 @@ export default function SupermarketsScreen() {
                         </Text>
                     </View>
                 )}
+                {item.map_source && <Text style={styles.address}>© OpenStreetMap contributors</Text>}
                 <Text style={styles.type}>{!item.type || item.type.toLowerCase() === 'supermarket' ? t('supermarket') : item.type}</Text>
             </View>
         </TouchableOpacity>
@@ -120,6 +121,10 @@ export default function SupermarketsScreen() {
             </View>
 
             <View style={styles.registration}>
+                <TouchableOpacity accessibilityRole="button" style={styles.registerButton}
+                    onPress={() => router.push('/map-supermarkets')}>
+                    <Text style={styles.registerButtonText}>Buscar no mapa</Text>
+                </TouchableOpacity>
                 {showForm ? (
                     <>
                         <TextInput
