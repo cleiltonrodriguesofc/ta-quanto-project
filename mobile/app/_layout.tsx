@@ -197,6 +197,7 @@ export default function RootLayout() {
           <Stack.Screen name="scan" />
           <Stack.Screen name="rewards" />
           <Stack.Screen name="notification-settings" />
+          <Stack.Screen name="feedback" />
           <Stack.Screen name="product/[barcode]" />
           <Stack.Screen name="supermarket/[id]" />
           <Stack.Screen name="+not-found" />
