@@ -1,0 +1,7 @@
+{
+  "version": "1.1.0",
+  "requested_at": "2026-12-27",
+  "source": "development",
+  "source_commit": "6d66209dd1c7bf070e74b715b5316a851cdfb141",
+  "reason": "Remove unused expo-blur after two remote dependency failures"
+}
