@@ -291,6 +291,7 @@ export default function ProfileScreen() {
         <TouchableOpacity style={styles.primary} onPress={() => router.push('/rewards')} accessibilityRole="button"><Award color="#FFFFFF" size={20}/><Text style={styles.primaryText}>Missões, ranking e conquistas</Text></TouchableOpacity>
         <TouchableOpacity style={styles.secondary} onPress={() => { void inviteFriends().catch(() => Alert.alert('Não foi possível compartilhar')); }} accessibilityRole="button"><Text style={styles.link}>Convidar amigos</Text></TouchableOpacity>
         <TouchableOpacity style={styles.secondary} onPress={() => router.push('/notification-settings')} accessibilityRole="button"><Text style={styles.link}>Configurar notificações</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.secondary} onPress={() => router.push('/feedback')} accessibilityRole="button"><Text style={styles.link}>Sugestões e elogios</Text></TouchableOpacity>
         <Text style={styles.sectionTitle}>{t('my_contributions')}</Text>
         <View style={styles.metrics}>
           {metrics.map(({ label, value, icon: Icon, color, bg }) => <View key={label} style={styles.metric}>
