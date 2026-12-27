@@ -364,6 +364,9 @@ async def market_delete(market_id: UUID, request: Request, confirm_name: str = F
         func.lower(func.trim(SavedBasketModel.supermarket)) == name))
     if linked or lists:
         raise HTTPException(409, "Este supermercado possui preços ou listas. Use uma futura operação de mesclagem.")
+    from app.core.infrastructure.database.models import OsmSupermarketSource
+    from sqlalchemy import delete
+    await db.execute(delete(OsmSupermarketSource).where(OsmSupermarketSource.supermarket_id == market.id))
     await db.delete(market)
     await db.commit()
     return redirect("/admin#supermercados")
