@@ -1,5 +1,5 @@
 {# Keep the published APK URL and its actual release version together. #}
-{% set apk_release = {"version": "1.0.1", "url": "https://expo.dev/artifacts/eas/UGQVtbklq9ik6U-8Wd79Ej60SeAuTh8_fvB6S7jiLmk.apk"} %}
+{% set apk_release = {"version": "1.1.1", "url": "https://expo.dev/artifacts/eas/F4x4uetZcaex-jUoZ_Znnin3GpYZOKikFof0ULuYZqQ.apk"} %}
 {% macro download_apk(class_name="primary apk-cta") -%}
-<a class="{{ class_name }}" href="{{ apk_release.url }}" rel="noopener">Baixar para Android ou atualizar <span aria-hidden="true">↓</span></a>
+<a class="{{ class_name }}" href="{{ apk_release.url }}" rel="noopener">Baixar ou atualizar Android · v{{ apk_release.version }} <span aria-hidden="true">↓</span></a>
 {%- endmacro %}
