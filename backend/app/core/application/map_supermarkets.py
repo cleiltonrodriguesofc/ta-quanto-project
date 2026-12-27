@@ -13,6 +13,7 @@ from fastapi import HTTPException
 ENDPOINT = "https://overpass-api.de/api/interpreter"
 ATTRIBUTION = "© OpenStreetMap contributors"
 LICENSE = "https://www.openstreetmap.org/copyright"
+SHOP_TYPES = ("supermarket", "convenience", "grocery", "general")
 _cache = OrderedDict()
 _lock = asyncio.Lock()
 _last_request = -100.0
@@ -33,7 +34,7 @@ def parse_results(data):
         if not isinstance(e, dict):
             continue
         tags = e.get("tags")
-        if not isinstance(tags, dict) or tags.get("shop") not in ("supermarket", "convenience"):
+        if not isinstance(tags, dict) or tags.get("shop") not in SHOP_TYPES:
             continue
         name = tags.get("name")
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 255:
@@ -74,7 +75,7 @@ async def discover(code):
 rel["boundary"="administrative"]["admin_level"="8"]["IBGE:GEOCODIGO"="{code}"]->.municipality;
 .municipality out ids;
 .municipality map_to_area->.municipalityArea;
-nwr(area.municipalityArea)["shop"~"^(supermarket|convenience)$"]["name"];
+nwr(area.municipalityArea)["shop"~"^({'|'.join(SHOP_TYPES)})$"]["name"];
 out center 101;'''
         try:
             async with httpx.AsyncClient(timeout=18, follow_redirects=False) as client:
