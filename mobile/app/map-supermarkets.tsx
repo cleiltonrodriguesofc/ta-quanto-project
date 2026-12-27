@@ -29,7 +29,7 @@ export default function MapSupermarketsScreen() {
             const { data } = await apiClient.get<{ results: Candidate[] }>('/api/v1/supermarkets/map/search', { params: region });
             setRows(data.results); setSearched(true);
         } catch {
-            setError('Não foi possível consultar o mapa. Tente novamente ou cadastre o supermercado manualmente.');
+            setError('Não foi possível consultar o OpenStreetMap agora. Você ainda pode pesquisar no Google Maps.');
         } finally { setLoading(false); }
     };
     const save = async (item: Candidate) => {
@@ -49,6 +49,12 @@ export default function MapSupermarketsScreen() {
     ]);
     const openMap = (item: Candidate) => void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' +
         encodeURIComponent(item.latitude + ',' + item.longitude)).catch(() => Alert.alert('Não foi possível abrir o mapa.'));
+    const searchGoogleMaps = () => {
+        if (!city) return;
+        const query = 'supermercados e mercadinhos em ' + city.name + ' - ' + city.uf + ', Brasil';
+        void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' +
+            encodeURIComponent(query)).catch(() => Alert.alert('Não foi possível abrir o Google Maps.'));
+    };
     return (
         <SafeAreaView style={styles.container}>
             <View style={styles.header}>
@@ -63,16 +69,23 @@ export default function MapSupermarketsScreen() {
                 contentContainerStyle={styles.content}
                 ListHeaderComponent={<View style={styles.intro}>
                     <Text style={styles.title}>{city ? city.name + ' - ' + city.uf : 'Escolha sua cidade primeiro'}</Text>
-                    <Text style={styles.body}>Encontre estabelecimentos no mapa da sua cidade e adicione os que ainda não estão no TáQuanto?.</Text>
+                    <Text style={styles.body}>Busque mercados e mercearias na sua cidade para adicionar ao TáQuanto?.</Text>
                     <TouchableOpacity style={[styles.primary, (!region || loading || !!saving) && styles.disabled]} accessibilityRole="button"
                         disabled={!region || loading || !!saving} onPress={search}>
-                        {loading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.primaryText}>{searched ? 'Buscar novamente' : 'Buscar no mapa'}</Text>}
+                        {loading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.primaryText}>{searched ? 'Buscar novamente no OpenStreetMap' : 'Buscar no OpenStreetMap'}</Text>}
                     </TouchableOpacity>
                     <TouchableOpacity accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright').catch(() => {})}>
                         <Text style={styles.link}>© OpenStreetMap contributors · ODbL</Text>
                     </TouchableOpacity>
                     {!!error && <Text style={styles.body}>{error}</Text>}
-                    {searched && !rows.length && <Text style={styles.body}>Nenhum supermercado encontrado. Você pode cadastrá-lo manualmente.</Text>}
+                    {searched && !rows.length && <Text style={styles.body}>Nenhum mercado mapeado foi encontrado nesta cidade. Isso não significa que não existam supermercados.</Text>}
+                    <TouchableOpacity accessibilityRole="link" disabled={!region} style={[styles.secondary, !region && styles.disabled]} onPress={searchGoogleMaps}>
+                        <Text style={styles.secondaryText}>Pesquisar no Google Maps</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.body}>Abre a pesquisa de locais no Google Maps. Depois, volte e cadastre manualmente os dados do estabelecimento que você conhece.</Text>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => router.back()}>
+                        <Text style={styles.link}>Voltar à lista para cadastrar manualmente</Text>
+                    </TouchableOpacity>
                 </View>}
                 renderItem={({ item }) => <View style={styles.card}>
                     <View style={styles.row}><MapPin size={20} color={PRIMARY_BLUE} /><Text style={styles.name}>{item.name}</Text></View>
@@ -99,6 +112,8 @@ const styles = StyleSheet.create({
     body: { color: '#475569', fontSize: 15, lineHeight: 21 },
     primary: { backgroundColor: PRIMARY_BLUE, borderRadius: 10, padding: 13, alignItems: 'center' },
     primaryText: { color: '#FFF', fontWeight: '700', fontSize: 15 },
+    secondary: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: PRIMARY_BLUE, borderRadius: 10, padding: 13, alignItems: 'center' },
+    secondaryText: { color: PRIMARY_BLUE, fontWeight: '700', fontSize: 15 },
     disabled: { opacity: 0.55 },
     link: { color: PRIMARY_BLUE, textDecorationLine: 'underline', paddingVertical: 5 },
     card: { backgroundColor: '#FFF', borderRadius: 12, padding: 16, gap: 8, borderWidth: 1, borderColor: '#E2E8F0' },
