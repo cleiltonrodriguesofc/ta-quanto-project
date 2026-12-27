@@ -37,3 +37,38 @@ jobs:
           console.log('Error message:', clean(data.error?.message ?? data.error?.errorMessage ?? data.errorMessage));
           console.log('Log file count:', Array.isArray(data.logFiles) ? data.logFiles.length : 0);
           JS
+      - name: Inspect only Gradle error lines from the Expo build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          const response = await fetch('https://api.expo.dev/graphql', {
+            method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.EXPO_TOKEN},
+            body: JSON.stringify({query: 'query BuildById($buildId: ID!) { builds { byId(buildId: $buildId) { id status logFiles } } }', variables: {buildId: '203dae2b-2b09-4949-946c-97c1caf34e65'}}),
+            signal: AbortSignal.timeout(15000)
+          });
+          if (!response.ok) throw new Error('Expo API HTTP ' + response.status);
+          const data = await response.json();
+          const urls = data.data?.builds?.byId?.logFiles;
+          if (!Array.isArray(urls)) { console.log('No log URLs available'); process.exit(0); }
+          console.log('Log files visible:', urls.length);
+          const clean = s => String(s).replace(/https?:\/\/[^\s"'<>]+/g, '[URL]').replace(/(?:token|password|secret|authorization|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi, '[redacted]').replace(/[A-Za-z0-9_-]{30,}/g, '[redacted]').slice(0, 600);
+          let count = 0;
+          for (const url of urls.slice(-20)) {
+            if (typeof url !== 'string' || !url.startsWith('https://')) continue;
+            const log = await fetch(url, { signal: AbortSignal.timeout(15000) });
+            if (!log.ok) continue;
+            const body = await log.text();
+            if (body.length > 12_000_000) continue;
+            for (const raw of body.split('\n')) {
+              let line = raw;
+              try {
+                const obj = JSON.parse(raw);
+                line = obj.msg ?? obj.message ?? '';
+              } catch {}
+              if (typeof line !== 'string') continue;
+              if (/What went wrong|Could not (resolve|find|download|GET|HEAD)|Execution failed for task|FAILURE: Build failed|(^|\s)error:|(^|\s)e: |Caused by:|A problem occurred|BUILD FAILED|Compilation failed|Connection (reset|timed out)|PKIX|(?:403|502|503|504) (?:Forbidden|Bad Gateway|Service Unavailable|Gateway Time)/i.test(line) && count < 40) { console.log(clean(line)); count++; }
+            }
+          }
+          console.log('Matched error lines:', count);
+          JS
