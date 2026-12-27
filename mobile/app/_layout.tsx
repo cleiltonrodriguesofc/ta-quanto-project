@@ -194,6 +194,7 @@ export default function RootLayout() {
           <Stack.Screen name="auth/google" />
           <Stack.Screen name="register" />
           <Stack.Screen name="smart-shopping" />
+          <Stack.Screen name="map-supermarkets" />
           <Stack.Screen name="scan" />
           <Stack.Screen name="rewards" />
           <Stack.Screen name="notification-settings" />
