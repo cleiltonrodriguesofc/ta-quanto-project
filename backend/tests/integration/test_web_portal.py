@@ -43,7 +43,7 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
         assert f'href="/web-assets/portal.css?v={css_version}"' in page.text
     assert ".guide-hero" in css_response.text
     assert "prefers-reduced-motion" in css_response.text
-    apk_url = "https://expo.dev/artifacts/eas/lvftneuP3Db9kIMdhQdB4FHKSRm4mr_PGdcwqiIeB1A.apk"
+    apk_url = "https://expo.dev/artifacts/eas/UGQVtbklq9ik6U-8Wd79Ej60SeAuTh8_fvB6S7jiLmk.apk"
     assert site.text.count(f'href="{apk_url}"') == 2
     assert "Baixar para Android" in site.text
     assert "Versão 1.0.1 · APK Android · Em testes" in site.text
