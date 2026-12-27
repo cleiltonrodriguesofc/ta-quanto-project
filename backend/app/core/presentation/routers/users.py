@@ -6,15 +6,16 @@ import binascii
 import io
 from PIL import Image, ImageOps
 from app.core.application.gamification import lock_user
-from typing import Optional
+from typing import Literal, Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, Request
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.database.models import PriceModel, UserModel
+from app.core.infrastructure.database.models import FeedbackModel, PriceModel, UserModel
 from app.core.infrastructure.auth.dependencies import get_current_user
 from app.core.infrastructure.auth.rate_limit import limit_auth
 from app.core.application.use_cases.users.delete_account import delete_account
@@ -114,6 +115,56 @@ async def update_my_profile(
     await db.commit()
     await db.refresh(current_user)
     return await _to_out(current_user, db)
+
+
+class FeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    category: Literal["suggestion", "compliment"]
+    message: str = Field(min_length=1, max_length=1000)
+    request_id: UUID
+    expected_user_id: UUID
+
+    @field_validator("message")
+    @classmethod
+    def nonblank_message(cls, value: str) -> str:
+        value = value.strip()
+        if not value or "\x00" in value:
+            raise ValueError("Informe uma mensagem válida")
+        return value
+
+
+class FeedbackReceipt(BaseModel):
+    id: str
+
+
+@router.post("/me/feedback", status_code=201, response_model=FeedbackReceipt)
+async def send_feedback(body: FeedbackRequest, db: AsyncSession = Depends(get_db),
+                        current_user: UserModel = Depends(get_current_user)):
+    owner = str(current_user.id)
+    if str(body.expected_user_id) != owner:
+        raise HTTPException(409, "A conta mudou. Entre novamente.")
+    # Serializes daily quota and retries across PostgreSQL workers and account deletion.
+    locked = await db.scalar(select(UserModel).where(UserModel.id == owner, UserModel.is_active.is_(True)).with_for_update())
+    if locked is None:
+        raise HTTPException(401, "Conta indisponível.")
+    previous = await db.scalar(select(FeedbackModel).where(
+        FeedbackModel.user_id == owner, FeedbackModel.request_id == str(body.request_id)))
+    if previous:
+        if previous.category != body.category or previous.message != body.message:
+            raise HTTPException(409, "Esta solicitação já foi usada.")
+        return FeedbackReceipt(id=previous.id)
+    now = datetime.utcnow()
+    sent = await db.scalar(select(func.count()).select_from(FeedbackModel).where(
+        FeedbackModel.user_id == owner, FeedbackModel.created_at >= now - timedelta(hours=24)))
+    if sent >= 5:
+        raise HTTPException(429, "Limite de cinco mensagens em 24 horas. Tente mais tarde.")
+    row = FeedbackModel(user_id=owner, request_id=str(body.request_id), category=body.category,
+                        message=body.message, created_at=now)
+    db.add(row)
+    await db.flush()
+    receipt = FeedbackReceipt(id=row.id)
+    await db.commit()
+    return receipt
 
 
 class AvatarBody(BaseModel):
