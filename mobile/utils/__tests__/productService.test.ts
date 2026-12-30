@@ -32,8 +32,8 @@ describe('National product browsing', () => {
     jest.mocked(apiClient.get).mockRejectedValue(new Error('offline'));
     jest.mocked(getLocalPrices).mockResolvedValue([]);
     const cachedProducts = [
-      { barcode: '1', name: 'Café', brand: 'São João', bestPrice: 12, supermarket: 'Old market' },
-      { barcode: '2', name: 'Açúcar', bestPrice: 6 },
+      { barcode: '1', name: 'Café', brand: 'São João', createdAt: '2026-12-30', bestPrice: 12, supermarket: 'Old market' },
+      { barcode: '2', name: 'Açúcar', createdAt: '2026-12-30', bestPrice: 6 },
     ];
     jest.mocked(getLocalProducts).mockResolvedValue(cachedProducts);
     const products = await getProducts('sao joao');
