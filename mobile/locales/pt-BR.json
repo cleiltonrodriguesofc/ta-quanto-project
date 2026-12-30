@@ -33,6 +33,8 @@
     "camera_permission": "Precisamos da sua permissão para usar a câmera",
     "grant_permission": "Conceder Permissão",
     "no_products_found": "Nenhum produto encontrado",
+    "catalog_first_price": "Seja o primeiro a registrar um preço",
+    "catalog_price_unavailable": "Preço local indisponível",
     "search_placeholder": "Buscar produto...",
     "login": "Entrar",
     "signup": "Cadastrar",

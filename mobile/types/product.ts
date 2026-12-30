@@ -5,6 +5,8 @@ export interface Product {
   imageUrl?: string;
   avgPrice?: number;
   bestPrice?: number;
+  /** Offline fallback could not establish whether local offers exist. */
+  localPriceUnavailable?: boolean;
   supermarket?: string;
   createdAt?: string;
 }
