@@ -31,18 +31,28 @@ export default function ProductsScreen() {
 
     const generation = useRef(0);
     const pageBusy = useRef(false);
+    const loadedQuery = useRef<string | null>(null);
+    const nextOffset = useRef(0);
     const [hasMore, setHasMore] = useState(false);
     const [fetching, setFetching] = useState(false);
 
     const loadData = async (query: string, append = false) => {
-        if (append && (!hasMore || pageBusy.current)) return;
+        if (append && (!hasMore || pageBusy.current || loadedQuery.current !== query)) return;
         const request = append ? generation.current : ++generation.current;
         pageBusy.current = true;
         setFetching(true);
-        const offset = append ? products.length : 0;
+        const offset = append ? nextOffset.current : 0;
         try {
             const data = await getProducts(query, offset);
             if (request !== generation.current) return;
+            // Offline results have a different order and size; never mix them
+            // into an online page (or vice versa).
+            if (append && data.some(p => !!p.localPriceUnavailable !== !!products[0]?.localPriceUnavailable)) {
+                setHasMore(false);
+                return;
+            }
+            loadedQuery.current = query;
+            nextOffset.current = offset + data.length;
             setProducts(previous => append ? [...previous, ...data.filter(p => !previous.some(old => old.barcode === p.barcode))] : data);
             setHasMore(data.length === PRODUCT_PAGE_SIZE);
         } finally {
@@ -84,6 +94,7 @@ export default function ProductsScreen() {
     const renderItem = ({ item }: { item: Product }) => (
         <TouchableOpacity
             style={styles.card}
+            accessibilityRole="button"
             onPress={() =>
                 router.push({
                     pathname: '/product/[barcode]',
@@ -121,8 +132,11 @@ export default function ProductsScreen() {
                         )}
                     </View>
 
-                    <View style={styles.footer}>
-                    </View>
+                    {item.bestPrice === undefined && (
+                        <Text style={item.localPriceUnavailable ? styles.unavailablePrice : styles.firstPrice}>
+                            {t(item.localPriceUnavailable ? 'catalog_price_unavailable' : 'catalog_first_price')}
+                        </Text>
+                    )}
                 </View>
             </View>
         </TouchableOpacity>
@@ -305,10 +319,14 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: '#6B7280',
     },
-    footer: {
-        flexDirection: 'row',
-        justifyContent: 'flex-start',
-        marginTop: 4,
+    firstPrice: {
+        color: PRIMARY_BLUE,
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    unavailablePrice: {
+        color: '#6B7280',
+        fontSize: 13,
     },
     barcode: {
         fontSize: 10,

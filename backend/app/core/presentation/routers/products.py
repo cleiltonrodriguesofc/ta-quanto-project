@@ -7,7 +7,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from app.core.application.product_search import folded, matching_products
-from sqlalchemy import desc, func, select, or_
+from sqlalchemy import and_, case, desc, false, func, select, union_all
 from app.core.application.regions import REGION_PATTERN, price_region
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +35,16 @@ class ProductOut(BaseModel):
     categories: list[str] = Field(default_factory=list)
     source: Optional[str] = None
     source_license: Optional[str] = None
+    updated_at: Optional[datetime] = None
+
+
+class BrowseProductOut(BaseModel):
+    barcode: str
+    name: str
+    brand: Optional[str] = None
+    image_url: Optional[str] = None
+    best_price: Optional[float] = None
+    supermarket: Optional[str] = None
     updated_at: Optional[datetime] = None
 
 
@@ -120,6 +130,91 @@ async def get_catalog(
     query = query.order_by(folded(ProductModel.name, dialect), ProductModel.barcode) if q and q.strip() else query.order_by(desc(ProductModel.lookup_count), desc(ProductModel.updated_at), ProductModel.barcode)
     result = await db.execute(query.offset(offset).limit(limit))
     return [_out(p) for p in result.scalars().all()]
+
+
+def _identified_name(name, barcode):
+    return and_(
+        func.trim(name) != "",
+        func.trim(name) != barcode,
+        func.lower(func.trim(name)).not_in(UNKNOWN_PRODUCT_NAMES),
+    )
+
+
+@router.get("/browse", response_model=list[BrowseProductOut])
+async def browse_products(
+    city: str | None = Query(None, max_length=130, pattern=REGION_PATTERN),
+    q: str = Query("", max_length=100),
+    limit: int = Query(40, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
+    """Global metadata, local current prices first, alphabetical within each group."""
+    dialect = db.get_bind().dialect.name
+    # Legacy community entries may predate the shared product table. Keep their
+    # identified metadata discoverable nationally, without exposing their prices.
+    identified = _identified_name(ProductModel.name, ProductModel.barcode)
+    has_catalog_product = select(ProductModel.barcode).where(
+        ProductModel.barcode == PriceModel.barcode, identified,
+    ).exists()
+    legacy = select(
+        PriceModel.barcode, PriceModel.product_name.label("name"), PriceModel.brand,
+        PriceModel.image_url, PriceModel.created_at.label("updated_at"),
+        func.row_number().over(
+            partition_by=PriceModel.barcode,
+            order_by=(PriceModel.created_at.desc(), PriceModel.id.desc()),
+        ).label("position"),
+    ).where(
+        PriceModel.barcode.is_not(None), PriceModel.barcode != "",
+        _identified_name(PriceModel.product_name, PriceModel.barcode),
+        ~has_catalog_product,
+    ).subquery()
+    catalog = union_all(
+        select(ProductModel.barcode, ProductModel.name, ProductModel.brand,
+               ProductModel.image_url, ProductModel.updated_at).where(identified),
+        select(legacy.c.barcode, legacy.c.name, legacy.c.brand,
+               legacy.c.image_url, legacy.c.updated_at).where(legacy.c.position == 1),
+    ).subquery()
+
+    # Match only verified stores in the selected municipality. Without a city
+    # we intentionally return metadata only, never nationwide price comparisons.
+    latest = select(
+        PriceModel.barcode, PriceModel.price, PriceModel.supermarket,
+        PriceModel.image_url, PriceModel.created_at, PriceModel.id,
+        func.row_number().over(
+            partition_by=(PriceModel.barcode, PriceModel.supermarket_id),
+            order_by=(PriceModel.created_at.desc(), PriceModel.id.desc()),
+        ).label("position"),
+    ).where(
+        PriceModel.barcode.is_not(None), PriceModel.barcode != "",
+        price_region(city) if city else false(),
+    ).subquery()
+    best = select(
+        latest.c.barcode, latest.c.price, latest.c.supermarket, latest.c.image_url,
+        func.row_number().over(
+            partition_by=latest.c.barcode,
+            order_by=(latest.c.price, latest.c.created_at.desc(), latest.c.id.desc()),
+        ).label("position"),
+    ).where(latest.c.position == 1, latest.c.price > 0).subquery()
+    query = select(
+        catalog, best.c.price.label("best_price"), best.c.supermarket,
+        best.c.image_url.label("price_image_url"),
+    ).outerjoin(best, and_(best.c.barcode == catalog.c.barcode, best.c.position == 1))
+    if q.strip():
+        query = query.where(matching_products(q, dialect, catalog.c.name, catalog.c.brand, catalog.c.barcode))
+    query = query.order_by(
+        case((best.c.price.is_(None), 1), else_=0),
+        folded(catalog.c.name, dialect),
+        catalog.c.barcode,
+    ).offset(offset).limit(limit)
+    rows = (await db.execute(query)).all()
+    return [
+        BrowseProductOut(
+            barcode=row.barcode, name=row.name, brand=row.brand,
+            image_url=safe_image_url(row.image_url) or safe_image_url(row.price_image_url),
+            best_price=row.best_price, supermarket=row.supermarket, updated_at=row.updated_at,
+        )
+        for row in rows
+    ]
 
 
 @router.post("/", response_model=ProductOut)
