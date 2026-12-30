@@ -299,8 +299,88 @@ async def test_current_product_price_ignores_historical_low(client, engine):
     assert result.json()[0]["price"] == 7
     recent = await client.get("/api/v1/prices/recent-products")
     assert recent.status_code == 200
-    barcodes = [item["barcode"] for item in recent.json()]
-    assert len(barcodes) == len(set(barcodes))
+    quotes = [(item["barcode"], item["supermarket"].strip().lower()) for item in recent.json()]
+    assert len(quotes) == len(set(quotes))
+    assert len(quotes) <= 5
+
+
+@pytest.mark.asyncio
+async def test_recent_prices_are_five_latest_city_quotes_from_all_users(client, engine, monkeypatch):
+    from sqlalchemy import delete
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.config import settings
+    from app.core.infrastructure.database.models import (
+        PriceModel, ProductModel, SupermarketModel, PriceContributionModel,
+    )
+    from app.core.presentation.routers import prices as router
+
+    monkeypatch.setattr(settings, "product_image_allowed_hosts", "example.com")
+    async def upload(_):
+        return "https://example.com/recent-price.jpg"
+    monkeypatch.setattr(router, "store_product_photo", upload)
+    city, other_city = "recent-feed:AC", "recent-feed:MA"
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        stores = [SupermarketModel(name=name, city_key=region) for name, region in
+                  [("Mercado A", city), ("Mercado B", city), ("Mercado A", other_city)]]
+        db.add_all(stores)
+        await db.commit()
+        store_ids = [store.id for store in stores]
+    a = await _register_user(client, "recent-feed-a@example.com")
+    b = await _register_user(client, "recent-feed-b@example.com")
+    ha = {"Authorization": "Bearer " + a["access_token"]}
+    hb = {"Authorization": "Bearer " + b["access_token"]}
+    barcodes = [f"78999991230{n:02d}" for n in range(7)]
+
+    async def report(n, store_index, owner, amount, key, region=city):
+        result = await client.post("/api/v1/prices/", headers=owner, json={
+            "product_name": f"Produto recente {n}", "barcode": barcodes[n], "price": amount,
+            "supermarket": stores[store_index].name, "supermarket_id": store_ids[store_index],
+            "city_key": region, "client_key": key,
+        })
+        assert result.status_code == 201, result.text
+        return result.json()
+
+    try:
+        await report(0, 0, ha, 2, "feed-0")
+        await report(1, 0, ha, 3, "feed-1-old")
+        expected = [
+            await report(2, 0, hb, 4, "feed-2"),
+            await report(3, 1, ha, 5, "feed-3"),
+            await report(1, 0, hb, 6, "feed-1-new"),
+            await report(4, 0, ha, 7, "feed-4a"),
+            await report(4, 1, hb, 8, "feed-4b"),
+        ]
+        await report(5, 2, ha, 99, "feed-other", other_city)
+        replay = await report(4, 1, hb, 8, "feed-4b")
+        assert replay["id"] == expected[-1]["id"]
+        photo = await client.post("/api/v1/prices/" + expected[-2]["id"] + "/photo",
+                                  json={"image": "abcd"}, headers=ha)
+        assert photo.status_code == 200, photo.text
+
+        path = "/api/v1/prices/recent-products"
+        response = await client.get(path, params={"city": city}, headers=ha)
+        assert response.status_code == 200, response.text
+        rows = response.json()
+        assert [row["id"] for row in rows] == [row["id"] for row in reversed(expected)]
+        assert {row["supermarket_id"] for row in rows} == set(store_ids[:2])
+        assert all(row["city_key"] == city for row in rows)
+        # Shared catalogue photo and private contributor IDs.
+        assert rows[0]["image_url"] == rows[1]["image_url"] == "https://example.com/recent-price.jpg"
+        assert rows[0]["user_id"] is None
+        assert rows[1]["user_id"] == expected[-2]["user_id"]
+        guest = (await client.get(path, params={"city": city})).json()
+        assert [row["id"] for row in guest] == [row["id"] for row in rows]
+        assert all(row["user_id"] is None for row in guest)
+        other = (await client.get(path, params={"city": other_city})).json()
+        assert len(other) == 1 and other[0]["price"] == 99
+    finally:
+        async with async_sessionmaker(engine)() as db:
+            await db.execute(delete(PriceContributionModel).where(PriceContributionModel.barcode.in_(barcodes)))
+            await db.execute(delete(PriceModel).where(PriceModel.barcode.in_(barcodes)))
+            await db.execute(delete(ProductModel).where(ProductModel.barcode.in_(barcodes)))
+            await db.execute(delete(SupermarketModel).where(SupermarketModel.id.in_(store_ids)))
+            await db.commit()
+        router._invalidate_stats()
 
 
 @pytest.mark.asyncio

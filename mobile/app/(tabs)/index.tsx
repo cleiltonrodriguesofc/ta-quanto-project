@@ -2,7 +2,8 @@ import { subscribePhotoPublished, subscribePriceSynced } from '@/utils/photoEven
 import { ProductImage } from '@/components/ProductImage';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { brl } from '@/utils/brasil';
-import React, { useState, useCallback, useEffect } from 'react';
+import { searchKey } from '@/utils/productSearch';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -38,12 +39,13 @@ export default function HomeScreen() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
-  // Recarrega ao voltar do cadastro ou trocar de aba, sem duplicar produtos.
+  const remoteRecentLoaded = useRef(false);
+
+  // Recarrega ao voltar do cadastro ou trocar de aba, sem duplicar cotações da mesma loja.
   useFocusEffect(useCallback(() => {
     let active = true;
     setStatus(old => old === 'ready' ? old : 'loading');
     setStatsStatus(old => old === 'ready' ? old : 'loading');
-    let remoteRecentLoaded = false;
     void (async () => {
       try {
         const { data } = await apiClient.get<{ prices_count: number; potential_savings: number }>('/api/v1/prices/stats');
@@ -64,23 +66,25 @@ export default function HomeScreen() {
     void (async () => {
       try {
         const prices = await getStoredPrices();
-        if (!active || remoteRecentLoaded) return;
+        if (!active || remoteRecentLoaded.current) return;
         const sortedPrices = [...prices].sort((a, b) =>
           new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
         );
-        const seenProducts = new Set<string>();
+        const seenQuotes = new Set<string>();
         const uniqueRecent = sortedPrices.filter(price => {
           const barcode = price.barcode?.trim();
-          const key = barcode ? `barcode:${barcode}` : `name:${price.productName.trim().toLowerCase()}`;
-          if (seenProducts.has(key)) return false;
-          seenProducts.add(key);
+          const product = barcode ? `barcode:${barcode}` : `name:${searchKey(price.productName)}`;
+          const store = price.supermarketId || searchKey(price.supermarket);
+          const key = JSON.stringify([product, store]);
+          if (seenQuotes.has(key)) return false;
+          seenQuotes.add(key);
           return true;
         });
-        setRecentPrices(previous => uniqueRecent.length ? uniqueRecent.slice(0, 3) : previous);
+        setRecentPrices(uniqueRecent.slice(0, 5));
         setStatus('ready');
       } catch (error) {
         if (!active) return;
-        if (remoteRecentLoaded) return;
+        if (remoteRecentLoaded.current) return;
         console.warn('[Home] Erro ao carregar preços');
         setStatus('error');
       }
@@ -90,11 +94,12 @@ export default function HomeScreen() {
       try {
         const { data } = await apiClient.get('/api/v1/prices/recent-products');
         if (!active || !Array.isArray(data)) return;
-        remoteRecentLoaded = true;
-        setRecentPrices(data.map(row => ({
+        remoteRecentLoaded.current = true;
+        setRecentPrices(data.slice(0, 5).map(row => ({
           id: row.id, productName: row.product_name, barcode: row.barcode,
           price: row.price, supermarket: row.supermarket, brand: row.brand,
           imageUrl: row.image_url, timestamp: row.created_at, userId: row.user_id,
+          supermarketId: row.supermarket_id, cityKey: row.city_key,
         })));
         setStatus('ready');
       } catch {

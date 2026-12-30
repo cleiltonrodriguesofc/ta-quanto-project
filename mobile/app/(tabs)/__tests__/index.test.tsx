@@ -145,7 +145,7 @@ describe('HomeScreen', () => {
     spy.mockRestore();
   });
 
-  it('shows the latest report of each product only once without changing the price count', async () => {
+  it('shows the latest report per product and store without changing the price count', async () => {
     mockStorage.getStoredPrices.mockResolvedValue([
       { ...mockPrices[0], id: 'older', timestamp: '2024-01-01T08:00:00Z', price: 4.50 },
       ...mockPrices,
@@ -161,6 +161,48 @@ describe('HomeScreen', () => {
       expect(screen.getByText('Rice')).toBeTruthy();
       expect(screen.getByText('500')).toBeTruthy();
       expect(screen.queryByText('R$ 4,50')).toBeNull();
+    });
+  });
+
+  it('shows up to five latest shared prices from the API, including other stores and users', async () => {
+    mockStorage.getStoredPrices.mockResolvedValue(mockPrices);
+    const reports = Array.from({ length: 6 }, (_, i) => ({
+      id: `remote-${i}`,
+      product_name: i < 2 ? 'Community Milk' : `Community product ${i}`,
+      barcode: i < 2 ? '111' : `barcode-${i}`,
+      supermarket: `Market ${i}`,
+      price: 10 + i,
+      created_at: `2024-01-02T0${9 - i}:00:00Z`,
+      user_id: null,
+    }));
+    mockGetStats.mockImplementation((path: string) => Promise.resolve({
+      data: path.endsWith('/recent-products') ? reports : { prices_count: 100, potential_savings: 10 },
+    }));
+    const screen = await renderHomeScreen();
+    await waitFor(() => {
+      expect(screen.getAllByText('Community Milk')).toHaveLength(2);
+      expect(screen.getByText('Market 0')).toBeTruthy();
+      expect(screen.getByText('Market 1')).toBeTruthy();
+      expect(screen.getByText('Community product 4')).toBeTruthy();
+      expect(screen.queryByText('Community product 5')).toBeNull();
+      expect(screen.queryByText('Milk 1L')).toBeNull();
+    });
+  });
+
+  it('limits the offline fallback to five quotes and keeps different stores', async () => {
+    mockStorage.getStoredPrices.mockResolvedValue([
+      ...Array.from({ length: 6 }, (_, i) => ({
+        ...mockPrices[0], id: `offline-${i}`, supermarket: `Market ${i}`,
+        timestamp: `2024-01-02T0${9 - i}:00:00Z`, price: 10 + i,
+      })),
+      { ...mockPrices[0], id: 'duplicate', supermarket: 'Market 0', timestamp: '2024-01-01T09:00:00Z' },
+    ]);
+    const screen = await renderHomeScreen();
+    await waitFor(() => {
+      expect(screen.getAllByText('Milk 1L')).toHaveLength(5);
+      expect(screen.getAllByText('Market 0')).toHaveLength(1);
+      expect(screen.getByText('Market 4')).toBeTruthy();
+      expect(screen.queryByText('Market 5')).toBeNull();
     });
   });
 
