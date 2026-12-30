@@ -505,7 +505,9 @@ export default function ShopScreen() {
                     </TouchableOpacity>
                     <View>
                         <Text style={styles.title}>{t('add_to_basket')}</Text>
-                        <Text style={styles.supermarketText}>{selectedSupermarket}</Text>
+                        <TouchableOpacity accessibilityRole="button" onPress={() => setCurrentStep('SELECT')}>
+                            <Text style={styles.supermarketText}>{selectedSupermarket === 'Unknown' ? t('unknown_supermarket') : selectedSupermarket} · {t('change_supermarket')}</Text>
+                        </TouchableOpacity>
                     </View>
                     <View style={{ width: 24 }} />
                 </View>
@@ -757,7 +759,12 @@ export default function ShopScreen() {
             <View style={styles.header}>
                 <View>
                     <Text style={styles.title}>{t('shop_mode')}</Text>
-                    {selectedSupermarket && <Text style={styles.supermarketText}>{selectedSupermarket}</Text>}
+                    {selectedSupermarket && (
+                        <TouchableOpacity onPress={() => setCurrentStep('SELECT')} style={styles.supermarketHeader}>
+                            <Store size={14} color="#E0E7FF" />
+                            <Text style={styles.supermarketText}>{selectedSupermarket === 'Unknown' ? t('unknown_supermarket') : selectedSupermarket} · {t('change_supermarket')}</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
                 <View style={{ flexDirection: 'row', gap: 16 }}>
                     <TouchableOpacity testID="btn-saved-lists" onPress={() => setCurrentStep('SAVED_LISTS')}>
