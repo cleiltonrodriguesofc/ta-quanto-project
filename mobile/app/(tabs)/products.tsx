@@ -1,8 +1,8 @@
 import { PRIMARY_BLUE } from '@/constants/colors';
-import { subscribePhotoPublished } from '@/utils/photoEvents';
+import { subscribePhotoPublished, subscribePriceSynced } from '@/utils/photoEvents';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
     View,
     Text,
@@ -11,10 +11,10 @@ import {
     TouchableOpacity,
     TextInput,
     RefreshControl,
-    ActivityIndicator,
+    ActivityIndicator, AppState,
 
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Package, Search, Tag, TrendingDown } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Product } from '@/types/product';
@@ -55,12 +55,24 @@ export default function ProductsScreen() {
         }
     };
 
-    useEffect(() => {
-        const timer = setTimeout(() => { void loadData(searchQuery); }, searchQuery ? 300 : 0);
-        return () => { clearTimeout(timer); generation.current += 1; pageBusy.current = false; };
-        // Search is debounced; each response is scoped to the active generation.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchQuery]);
+    const loadRef = useRef(loadData);
+    loadRef.current = loadData;
+    const countRef = useRef(products.length);
+    countRef.current = products.length;
+    useFocusEffect(useCallback(() => {
+        const reload = () => { void loadRef.current(searchQuery); };
+        const timer = setTimeout(reload, searchQuery ? 300 : 0);
+        const unsubscribe = subscribePriceSynced(() => reload());
+        const appState = AppState.addEventListener('change', state => { if (state === 'active') reload(); });
+        const poll = setInterval(() => {
+            // Do not reset a user who is reading an extended catalogue page.
+            if (!pageBusy.current && countRef.current <= PRODUCT_PAGE_SIZE && AppState.currentState === 'active') reload();
+        }, 45_000);
+        return () => {
+            clearTimeout(timer); clearInterval(poll); unsubscribe(); appState.remove();
+            generation.current += 1; pageBusy.current = false;
+        };
+    }, [searchQuery]));
 
     const onRefresh = () => {
         setRefreshing(true);
@@ -78,7 +90,7 @@ export default function ProductsScreen() {
             }
         >
             <View style={styles.cardContent}>
-                <ProductImage uri={item.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage}>
+                <ProductImage barcode={item.barcode} uri={item.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage}>
                         <Package size={24} color="#CBD5E1" />
                     </View>} />
                 <View style={styles.cardInfo}>

@@ -48,3 +48,41 @@ async def test_photo_attaches_to_owned_price_and_shared_catalog(client, monkeypa
     assert saved.json()["image_url"] == "https://example.com/photo.jpg"
     catalog = await client.get("/api/v1/products/" + barcode)
     assert catalog.json()["image_url"] == "https://example.com/photo.jpg"
+
+
+@pytest.mark.asyncio
+async def test_missing_photo_bucket_is_provisioned_and_public_url_checked(monkeypatch):
+    import httpx
+    from app.core.infrastructure import product_photos
+    from app.config import settings
+    monkeypatch.setattr(settings, "supabase_url", "https://project.example.com")
+    monkeypatch.setattr(settings, "supabase_secret_key", "sb_secret_test")
+    monkeypatch.setattr(settings, "supabase_product_photo_bucket", "product-photos")
+    monkeypatch.setattr(product_photos, "_ready_bucket", None)
+    state = {"created": False, "public_checked": False}
+    def handler(request):
+        path = request.url.path
+        if path == "/storage/v1/bucket/product-photos":
+            return httpx.Response(200, json={"public": True}) if state["created"] else httpx.Response(404)
+        if path == "/storage/v1/bucket":
+            assert request.method == "POST"
+            import json
+            body = json.loads(request.content)
+            assert body["public"] and body["allowed_mime_types"] == ["image/jpeg"]
+            state["created"] = True
+            return httpx.Response(200)
+        if path.startswith("/storage/v1/object/public/"):
+            assert request.method == "HEAD"
+            assert "apikey" not in request.headers
+            state["public_checked"] = True
+            return httpx.Response(200)
+        assert path.startswith("/storage/v1/object/product-photos/")
+        assert request.headers["apikey"] == "sb_secret_test"
+        return httpx.Response(200)
+    original = httpx.AsyncClient
+    monkeypatch.setattr(product_photos.httpx, "AsyncClient", lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
+    source = io.BytesIO()
+    Image.new("RGB", (32, 32), "red").save(source, format="JPEG")
+    url = await product_photos.store_product_photo(base64.b64encode(source.getvalue()).decode())
+    assert state == {"created": True, "public_checked": True}
+    assert url.startswith("https://project.example.com/storage/v1/object/public/product-photos/")

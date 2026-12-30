@@ -1,3 +1,4 @@
+import { matchesSearch, compareProducts } from '@/utils/productSearch';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
@@ -14,7 +15,7 @@ import {
     KeyboardAvoidingView,
     Platform,
     ActivityIndicator,
-    Modal
+    Modal, AppState
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import {
@@ -101,7 +102,7 @@ export default function ShopScreen() {
         let active = true;
         setLookupProducts([]);
         setIsLoadingLookup(true);
-        getProductsBySupermarketName(selectedSupermarket)
+        const reload = () => getProductsBySupermarketName(selectedSupermarket)
             .then(products => {
                 if (active) setLookupProducts(products);
             })
@@ -109,7 +110,9 @@ export default function ShopScreen() {
             .finally(() => {
                 if (active) setIsLoadingLookup(false);
             });
-        return () => { active = false; };
+        void reload();
+        const poll = setInterval(() => { if (AppState.currentState === 'active') void reload(); }, 45_000);
+        return () => { active = false; clearInterval(poll); };
     }, [currentStep, selectedSupermarket]));
 
     const selectSupermarket = (name: string) => {
@@ -399,7 +402,7 @@ export default function ShopScreen() {
     const renderItem = ({ item }: { item: BasketItem }) => (
         <View style={styles.itemCard}>
             <View style={styles.itemInfo}>
-                <ProductImage uri={item.imageUrl} style={styles.itemImage} fallback={<View style={styles.placeholderImage}>
+                <ProductImage resolveMissing barcode={item.barcode} uri={item.imageUrl} style={styles.itemImage} fallback={<View style={styles.placeholderImage}>
                         <ShoppingCart size={24} color="#9CA3AF" />
                     </View>} />
                 <View style={styles.itemDetails}>
@@ -461,9 +464,9 @@ export default function ShopScreen() {
     );
 
     const filteredLookup = lookupProducts.filter(p =>
-        p.productName.toLowerCase().includes(searchQuery.toLowerCase()) &&
+        matchesSearch(searchQuery, p.productName, p.brand, p.barcode) &&
         !basket.some(b => b.barcode === p.barcode && b.supermarket === selectedSupermarket)
-    );
+    ).sort((a,b) => compareProducts(a.productName,b.productName,a.barcode,b.barcode));
 
     if (currentStep === 'SELECT') {
         return (
@@ -545,7 +548,7 @@ export default function ShopScreen() {
                             renderItem={({ item }) => (
                                 <View style={styles.itemCard}>
                                     <View style={styles.itemInfo}>
-                                        <ProductImage uri={item.imageUrl} style={styles.itemImage} fallback={<View style={styles.placeholderImage}>
+                                        <ProductImage barcode={item.barcode} uri={item.imageUrl} style={styles.itemImage} fallback={<View style={styles.placeholderImage}>
                                                 <ShoppingCart size={24} color="#9CA3AF" />
                                             </View>} />
                                         <View style={styles.itemDetails}>

@@ -1,3 +1,4 @@
+import { matchesSearch } from '@/utils/productSearch';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState } from 'react';
 import {
@@ -20,7 +21,7 @@ import { useTranslation } from 'react-i18next';
 
 interface SupermarketSelectorProps {
     selectedSupermarket: string;
-    onSelect: (name: string) => void;
+    onSelect: (name: string, market?: Supermarket) => void;
 }
 
 export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
@@ -32,8 +33,8 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
     const [searchText, setSearchText] = useState('');
     const { supermarkets, nearestSupermarket, isLoading, addSupermarket } = useSupermarkets();
 
-    const handleSelect = (name: string) => {
-        onSelect(name);
+    const handleSelect = (market: Supermarket) => {
+        onSelect(market.name, market);
         setModalVisible(false);
         setSearchText('');
     };
@@ -42,14 +43,14 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
         if (!searchText.trim()) return;
         try {
             const newSupermarket = await addSupermarket(searchText.trim());
-            handleSelect(newSupermarket.name);
+            handleSelect(newSupermarket);
         } catch {
             Alert.alert(t('error'), t('add_supermarket_error'));
         }
     };
 
     const filteredSupermarkets = supermarkets.filter(s =>
-        s.name.toLowerCase().includes(searchText.toLowerCase())
+        matchesSearch(searchText, s.name)
     );
 
     const renderItem = ({ item }: { item: Supermarket }) => {
@@ -63,7 +64,7 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
                     isSelected && styles.itemSelected,
                     isNearest && styles.itemNearest,
                 ]}
-                onPress={() => handleSelect(item.name)}
+                onPress={() => handleSelect(item)}
             >
                 <View style={styles.itemContent}>
                     <View style={styles.itemInfo}>

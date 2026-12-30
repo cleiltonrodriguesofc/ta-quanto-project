@@ -3,6 +3,7 @@ import { Supermarket, NewSupermarket } from '../entities';
 export interface ISupermarketRepository {
   /** Get all supermarkets */
   getAll(): Promise<Supermarket[]>;
+  saveAll?(markets: Supermarket[]): Promise<void>;
 
   /** Add a new supermarket */
   add(supermarket: NewSupermarket): Promise<Supermarket>;

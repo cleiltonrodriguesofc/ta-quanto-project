@@ -1,3 +1,4 @@
+import { compareProducts, searchKey } from '@/utils/productSearch';
 import { inActiveRegion } from '@/utils/region';
 import { IPriceRepository } from '@/src/domain/repositories';
 import { Price } from '@/src/domain/entities';
@@ -11,7 +12,7 @@ export class GetProductsBySupermarketUseCase {
   /** Include prices saved on this device while their upload is pending. */
   async execute(supermarketName: string): Promise<Price[]> {
     const [remote, local] = await Promise.allSettled([
-      this.remotePrices.getAll(),
+      this.remotePrices.getCurrentBySupermarket ? this.remotePrices.getCurrentBySupermarket(supermarketName) : this.remotePrices.getAll(),
       this.localPrices.getAll(),
     ]);
     if (remote.status === 'rejected' && local.status === 'rejected') throw remote.reason;
@@ -22,13 +23,14 @@ export class GetProductsBySupermarketUseCase {
     ];
     const products = new Map<string, Price>();
     for (const price of prices) {
-      if (!inActiveRegion(price) || price.supermarket !== supermarketName) continue;
+      if (!inActiveRegion(price) || searchKey(price.supermarket) !== searchKey(supermarketName)) continue;
       const key = price.barcode || price.productName;
       const previous = products.get(key);
       if (!previous || Date.parse(price.timestamp) >= Date.parse(previous.timestamp)) {
-        products.set(key, price);
+        products.set(key, {...price, imageUrl: /^https:\/\//i.test(price.imageUrl || '') ? price.imageUrl
+          : (/^https:\/\//i.test(previous?.imageUrl || '') ? previous?.imageUrl : price.imageUrl || previous?.imageUrl)});
       }
     }
-    return [...products.values()];
+    return [...products.values()].sort((a,b) => compareProducts(a.productName,b.productName,a.barcode,b.barcode));
   }
 }

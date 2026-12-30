@@ -1,7 +1,7 @@
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
     View,
     Text,
@@ -10,9 +10,9 @@ import {
     ActivityIndicator,
 
     TouchableOpacity,
-    RefreshControl,
+    RefreshControl, AppState,
 } from 'react-native';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { useLocalSearchParams, useRouter, Stack, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Search, MapPin } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { getProductsBySupermarketName, getSupermarketById } from '@/utils/supermarketService';
@@ -54,9 +54,12 @@ export default function SupermarketDetailScreen() {
         }
     }, [id, name]);
 
-    useEffect(() => {
-        loadData();
-    }, [id, name, loadData]);
+    useFocusEffect(useCallback(() => {
+        void loadData();
+        const poll = setInterval(() => { if (AppState.currentState === 'active') void loadData(); }, 45_000);
+        const listener = AppState.addEventListener('change', state => { if (state === 'active') void loadData(); });
+        return () => { clearInterval(poll); listener.remove(); };
+    }, [loadData]));
 
     const onRefresh = async () => {
         setRefreshing(true);
@@ -70,7 +73,7 @@ export default function SupermarketDetailScreen() {
             onPress={() => router.push(`/product/${item.barcode}`)}
         >
             <View style={styles.cardContent}>
-                <ProductImage uri={item.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage}>
+                <ProductImage barcode={item.barcode} uri={item.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage}>
                         <Search size={24} color="#CBD5E1" />
                     </View>} />
                 <View style={styles.cardInfo}>

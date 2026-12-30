@@ -267,7 +267,11 @@ SUPABASE_SECRET_KEY=YOUR_SERVER_ONLY_SECRET
 SUPABASE_PRODUCT_PHOTO_BUCKET=product-photos
 ```
 
-Create a public-read `product-photos` Storage bucket restricted to JPEG and a maximum file size of 1 MB, with no direct client write policy. Keep the secret on the backend; never embed it in the APK. The upload integration must be validated against the real bucket before release.
+The backend provisions the configured dedicated `product-photos` bucket if it is absent (public read, JPEG, maximum 1 MB), using only its server-side secret. It never converts an existing private bucket to public. Keep the secret on the backend; never embed it in the APK. A photo is acknowledged only after an anonymous read check succeeds. Verify the real Supabase bucket before release.
+
+Contributions are journaled locally before any network request, then uploaded immediately after save and retried after authentication, app foregrounding and every 30 seconds while active. A confirmed price is removed from persistent device storage; only a bounded read cache is kept in memory. Pending photos have a separate durable queue and their owned capture files are removed after confirmed publication. Catalogue metadata is bounded separately. Do not uninstall or clear app data while pending contributions remain.
+
+The server stores private contribution events (owner, action, barcode, store, amount and server timestamp); client submission identifiers prevent duplicate writes on retry. The new table is created at startup and protected by RLS on PostgreSQL, and its rows are removed during account deletion. Public city-scoped price/photo responses do not disclose other contributors' identities. Older untracked device rows are reconciled only against a verified contribution from the same account/store/price, never assigned to a city or account by guesswork.
 
 Once the API changes are deployed, the internal Android APK can be built from `mobile/` using the preview profile:
 

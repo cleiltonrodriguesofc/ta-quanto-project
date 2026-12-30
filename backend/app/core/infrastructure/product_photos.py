@@ -18,6 +18,8 @@ MAX_OUTPUT_BYTES = 1_000_000
 MAX_SIDE = 1600
 _photo_workers = asyncio.Semaphore(2)
 logger = logging.getLogger('taquanto.product_photos')
+_bucket_lock = asyncio.Lock()
+_ready_bucket: tuple[str, str] | None = None
 
 
 def compress_photo(encoded: str) -> bytes:
@@ -41,6 +43,41 @@ def compress_photo(encoded: str) -> bytes:
     raise HTTPException(422, "Foto muito detalhada; tire outra foto do produto")
 
 
+async def _ensure_public_photo_bucket(client: httpx.AsyncClient, base: str, bucket: str, key: str) -> None:
+    """Provision only the dedicated configured bucket; never make an existing private bucket public."""
+    global _ready_bucket
+    identity = (base, bucket)
+    if _ready_bucket == identity:
+        return
+    async with _bucket_lock:
+        if _ready_bucket == identity:
+            return
+        headers = {"apikey": key}
+        if not key.startswith("sb_secret_"):
+            headers["Authorization"] = f"Bearer {key}"
+        url = base + "/storage/v1/bucket"
+        response = await client.get(f"{url}/{quote(bucket, safe='')}", headers=headers)
+        missing = response.status_code == 404
+        if response.status_code == 400:
+            try:
+                missing = str(response.json().get("statusCode")) == "404"
+            except ValueError:
+                pass
+        if missing:
+            created = await client.post(url, headers=headers, json={
+                "id": bucket, "name": bucket, "public": True,
+                "file_size_limit": MAX_OUTPUT_BYTES, "allowed_mime_types": ["image/jpeg"],
+            })
+            if created.status_code != 409:
+                created.raise_for_status()
+            response = await client.get(f"{url}/{quote(bucket, safe='')}", headers=headers)
+        response.raise_for_status()
+        if response.json().get("public") is not True:
+            logger.warning("Configured product photo bucket is not publicly readable")
+            raise HTTPException(503, "O bucket de fotos precisa permitir leitura pública")
+        _ready_bucket = identity
+
+
 async def store_product_photo(encoded: str) -> str:
     key = settings.supabase_secret_key or settings.supabase_service_role_key
     if not settings.supabase_url.startswith("https://") or not key:
@@ -55,6 +92,7 @@ async def store_product_photo(encoded: str) -> str:
         base = settings.supabase_url.rstrip("/") + "/storage/v1/object"
         try:
             async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
+                await _ensure_public_photo_bucket(client, settings.supabase_url.rstrip("/"), settings.supabase_product_photo_bucket, key)
                 headers = {
                     "apikey": key,
                     "Content-Type": "image/jpeg",
@@ -65,6 +103,12 @@ async def store_product_photo(encoded: str) -> str:
                     headers["Authorization"] = f"Bearer {key}"
                 response = await client.post(f"{base}/{bucket}/{path}", content=data, headers=headers)
                 response.raise_for_status()
+                # Confirm that anonymous clients can actually render this object.
+                public_url = f"{base}/public/{bucket}/{path}"
+                public_response = await client.head(public_url)
+                if public_response.status_code == 405:
+                    public_response = await client.get(public_url, headers={"Range": "bytes=0-0"})
+                public_response.raise_for_status()
         except httpx.HTTPError as exc:
             logger.warning('Product photo upload failed: %s', exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else type(exc).__name__)
             raise HTTPException(503, "Não foi possível salvar a foto agora") from None

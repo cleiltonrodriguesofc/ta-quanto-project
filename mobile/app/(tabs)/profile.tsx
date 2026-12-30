@@ -13,7 +13,7 @@ import { getUserProfileUseCase, saveUserProfileUseCase, uploadAvatarUseCase } fr
 import { asyncStoragePriceRepository } from '@/src/infrastructure/storage';
 import { useAuth } from '@/context/AuthContext';
 import { calculateNextLevelProgress } from '@/utils/gamification';
-import { syncOfflineData } from '@/utils/syncService';
+import { retryPendingUploads } from '@/utils/syncService';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { inviteFriends } from '@/utils/inviteFriends';
 
@@ -44,6 +44,7 @@ export default function ProfileScreen() {
   const [source, setSource] = useState<'server' | 'cache' | 'unavailable'>('unavailable');
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<number | null>(null);
+  const [pendingPhotos, setPendingPhotos] = useState(0);
   const [legacyPending, setLegacyPending] = useState(false);
   const [busy, setBusy] = useState<'save' | 'sync' | 'logout' | 'photo' | 'delete' | null>(null);
   const operation = useRef(false);
@@ -59,15 +60,17 @@ export default function ProfileScreen() {
     const request = ++requestId.current;
     setLoading(true);
     try {
-      const [result, queued] = await Promise.all([
+      const [result, queued, photos] = await Promise.all([
         getUserProfileUseCase.executeWithStatus(userId),
         asyncStoragePriceRepository.getPending().catch(() => null),
+        Promise.resolve(asyncStoragePriceRepository.getPendingPhotos?.()).catch(() => []),
       ]);
       if (request !== requestId.current) return;
       setProfile(result.user);
       setSource(result.source);
       setPending(queued ? queued.filter(item => item.userId === userId).length : null);
       setLegacyPending(!!queued?.some(item => !item.userId));
+      setPendingPhotos(photos?.filter(item => item.owner === userId).length || 0);
     } catch (error) {
       if (request === requestId.current) setSource('unavailable');
       console.warn('[Profile] Loading failed:', error);
@@ -140,9 +143,9 @@ export default function ProfileScreen() {
     operation.current = true;
     setBusy('sync');
     try {
-      const result = await syncOfflineData();
-      Alert.alert(t(result.errors.length ? 'error' : 'success'),
-        t(result.errors.length ? 'profile_sync_failed' : 'profile_sync_complete'));
+      const result = await retryPendingUploads();
+      Alert.alert(t(result.errors.length || result.pendingPhotos || result.pendingPrices ? 'error' : 'success'),
+        result.pendingPhotos ? 'Algumas fotos ainda aguardam publicação. O envio será retomado automaticamente.' : t(result.errors.length || result.pendingPrices ? 'profile_sync_failed' : 'profile_sync_complete'));
     } catch {
       Alert.alert(t('error'), t('profile_sync_failed'));
     } finally {
@@ -299,8 +302,9 @@ export default function ProfileScreen() {
             <Text style={styles.metricValue}>{value ?? '—'}</Text><Text style={styles.metricLabel}>{t(label)}</Text>
           </View>)}
         </View>
-        {pending !== null && pending > 0 && <View style={styles.card}>
-          <Text style={styles.label}>{t('profile_pending_count', { count: pending })}</Text>
+        {((pending !== null && pending > 0) || pendingPhotos > 0) && <View style={styles.card}>
+          {pending !== null && pending > 0 && <Text style={styles.label}>{t('profile_pending_count', { count: pending })}</Text>}
+          {pendingPhotos > 0 && <Text style={styles.label}>{pendingPhotos} foto(s) aguardando publicação</Text>}
           <TouchableOpacity style={styles.primary} onPress={() => { void sync(); }} disabled={!!busy || loading} accessibilityRole="button">
             {busy === 'sync' ? <ActivityIndicator color="#FFFFFF" /> : <RefreshCw size={18} color="#FFFFFF" />}
             <Text style={styles.primaryText}>{t(busy === 'sync' ? 'profile_syncing' : 'profile_sync')}</Text>

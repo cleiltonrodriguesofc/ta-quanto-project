@@ -27,7 +27,7 @@ async def delete_account(db: AsyncSession, user: m.UserModel) -> None:
     # Product catalog facts are shared independently; remove the entire account's price history.
     for model in (m.FeedbackModel, m.ShoppingPurchaseModel, m.ShoppingQuoteModel, m.PushSubscription, m.AuthEmailChallenge, m.AuthAccountState,
                   m.RefreshTokenModel, m.GoogleIdentity, m.GameEvent, m.GamePreferences,
-                  m.GameWatch, m.UserPresenceModel, m.SavedBasketModel, m.PriceModel, m.AuthSessionModel):
+                  m.GameWatch, m.UserPresenceModel, m.SavedBasketModel, m.PriceContributionModel, m.PriceModel, m.AuthSessionModel):
         await db.execute(delete(model).where(model.user_id == owner))
     await db.execute(delete(m.UserModel).where(m.UserModel.id == owner))
     await db.commit()

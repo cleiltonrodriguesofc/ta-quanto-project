@@ -144,6 +144,23 @@ class PriceModel(Base):
     supermarket_ref: Mapped["SupermarketModel | None"] = relationship(back_populates="prices")
 
 
+class PriceContributionModel(Base):
+    """Private audit trail for accepted contributions and idempotent mobile retries."""
+    __tablename__ = "price_contributions"
+    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    client_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    price_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False, index=True)
+    barcode: Mapped[str] = mapped_column(String(100), nullable=False)
+    supermarket_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    city_key: Mapped[str | None] = mapped_column(String(130), nullable=True)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "client_key", name="uq_price_contribution_client"),)
+
+
 class SavedBasketModel(Base):
     __tablename__ = "saved_baskets"
 

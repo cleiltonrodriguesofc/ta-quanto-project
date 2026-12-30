@@ -5,21 +5,53 @@ import { Price, NewPrice } from '@/src/domain/entities';
 const STORAGE_KEY = 'taquanto_prices';
 const PENDING_KEY = 'taquanto_pending_prices';
 const PHOTOS_KEY = 'taquanto_pending_product_photos';
+type StoredPrice = Price & { syncPending?: boolean };
+const CACHE_LIMIT = 200;
 export type PendingProductPhoto = { id: string; uri: string; localIds: string[]; owner: string };
 
 export class AsyncStoragePriceRepository implements IPriceRepository {
-  async getAll(barcode?: string): Promise<Price[]> {
+  // Server-confirmed quotes live in a bounded RAM cache, not in AsyncStorage.
+  private cache = new Map<string, Price>();
+
+  private async readStored(strict = false): Promise<StoredPrice[]> {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
-      const prices: Price[] = stored ? JSON.parse(stored) : [];
-      if (barcode) {
-        return prices.filter(p => p.barcode === barcode);
-      }
-      return prices;
+      return stored ? JSON.parse(stored) : [];
     } catch (error) {
       console.error('[AsyncStoragePriceRepository] getAll error:', error);
+      if (strict) throw error;
       return [];
     }
+  }
+
+  async getAll(barcode?: string): Promise<Price[]> {
+    const stored = await this.readStored();
+    const rows = [...new Map([...this.cache.values(), ...stored].map(p => [p.id, p])).values()];
+    return barcode ? rows.filter(p => p.barcode === barcode) : rows;
+  }
+
+  private remember(prices: Price[]) {
+    for (const price of prices) {
+      this.cache.delete(price.id);
+      this.cache.set(price.id, price);
+    }
+    while (this.cache.size > CACHE_LIMIT) {
+      const first = this.cache.keys().next().value;
+      if (first === undefined) break;
+      this.cache.delete(first);
+    }
+  }
+
+  clearReadCache() { this.cache.clear(); }
+
+  /** Preserve the legacy queue but drop persisted server read-cache entries. */
+  compact(): Promise<void> {
+    return this.write(async () => {
+      const [stored, pending, photos] = await Promise.all([this.readStored(true), this.getPendingIds(), this.getPendingPhotos()]);
+      const keep = new Set([...pending, ...photos.flatMap(p => p.localIds)]);
+      const retained = stored.filter(p => p.syncPending || keep.has(p.id) || p.id.startsWith('price_'));
+      if (retained.length !== stored.length) await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(retained));
+    });
   }
 
   async getByUser(userId: string): Promise<Price[]> {
@@ -29,20 +61,27 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
 
   add(price: NewPrice): Promise<Price> {
     return this.write(async () => {
-      const prices = await this.getAll();
+      const prices = await this.readStored(true);
       const id = this.getId(price);
-      const fullPrice: Price = { ...price, id };
+      const fullPrice: StoredPrice = { ...price, id, syncPending: true };
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify([fullPrice, ...prices]));
-      const pendingIds = await this.getPendingIds();
-      await AsyncStorage.setItem(PENDING_KEY, JSON.stringify([...new Set([...pendingIds, id])]));
       return fullPrice;
     });
   }
 
   async getPending(): Promise<Price[]> {
-    const [prices, pendingIds] = await Promise.all([this.getAll(), this.getPendingIds()]);
+    const [prices, pendingIds] = await Promise.all([this.readStored(), this.getPendingIds()]);
     const pending = new Set(pendingIds);
-    return prices.filter(price => pending.has(price.id));
+    return prices.filter(price => price.syncPending === true || (price.syncPending !== false && pending.has(price.id)));
+  }
+
+  /** Legacy builds could leave an owned local row without a durable queue marker.
+   * Only discard those rows after verifying an existing server contribution. */
+  async getLegacyUnconfirmed(owner: string): Promise<Price[]> {
+    const [stored, pending, photos] = await Promise.all([this.readStored(true), this.getPendingIds(), this.getPendingPhotos()]);
+    const known = new Set([...pending, ...photos.flatMap(p => p.localIds)]);
+    return stored.filter(p => p.userId === owner && p.id.startsWith('price_') &&
+      p.syncPending !== true && !known.has(p.id));
   }
 
   async getPendingPhotos(): Promise<PendingProductPhoto[]> {
@@ -55,7 +94,7 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
       const photos = await this.getPendingPhotos();
       const prior = photos.find(item => item.id === photo.id && item.owner === photo.owner);
       const next = {...photo, localIds: [...new Set([...(prior?.localIds || []), ...photo.localIds])]};
-      await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify([...photos.filter(item => item.id !== photo.id), next]));
+      await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify([...photos.filter(item => item.id !== photo.id || item.owner !== photo.owner), next]));
     });
   }
 
@@ -65,38 +104,39 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
       // A newer capture may have replaced the in-flight request; leave it queued.
       const current = pending.find(item => item.id === photo.id && item.owner === photo.owner);
       if (!current || current.uri !== photo.uri) return;
-      const prices = await this.getAll();
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(prices.map(price =>
-        current.localIds.includes(price.id) && price.userId === photo.owner ? { ...price, imageUrl } : price
+      const prices = await this.readStored(true);
+      // Keep data belonging to another account or a new unsent contribution.
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(prices.filter(price =>
+        !(current.localIds.includes(price.id) && price.userId === photo.owner && !price.syncPending)
       )));
-      await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(pending.filter(item => item.id !== photo.id)));
+      this.remember([...this.cache.values()].filter(p => p.id === photo.id).map(p => ({...p, imageUrl})));
+      await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(pending.filter(item => item.id !== photo.id || item.owner !== photo.owner)));
     });
   }
 
-  markSynced(ids: string[]): Promise<void> {
+  markSynced(ids: string[], saved?: Price): Promise<void> {
     return this.write(async () => {
       const synced = new Set(ids);
-      const pendingIds = await this.getPendingIds();
+      const [prices, pendingIds, photos] = await Promise.all([this.readStored(true), this.getPendingIds(), this.getPendingPhotos()]);
+      const photoIds = new Set(photos.flatMap(photo => photo.localIds));
+      const remaining = prices.flatMap(price => !synced.has(price.id) ? [price] :
+        photoIds.has(price.id) && /^file:\/\//i.test(price.imageUrl || '') ? [{ ...price, syncPending: false }] : []);
+      // The photo queue is already durable before we remove the acknowledged price.
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(remaining));
       await AsyncStorage.setItem(PENDING_KEY, JSON.stringify(pendingIds.filter(id => !synced.has(id))));
+      if (saved) this.remember([saved]);
     });
   }
 
-  batchUpload(prices: NewPrice[]): Promise<void> {
-    return this.write(async () => {
-      const existing = await this.getAll();
-      const byId = new Map(existing.map(price => [price.id, price]));
-      for (const price of prices) {
-        const id = this.getId(price);
-        byId.set(id, { ...price, id });
-      }
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify([...byId.values()]));
-    });
+  async batchUpload(prices: NewPrice[]): Promise<void> {
+    this.remember(prices.map(price => ({...price, id: this.getId(price)})));
   }
 
   /** Remove only the deleted account's offline records; preserve other accounts. */
   deleteOwned(owner: string): Promise<string[]> {
     return this.write(async () => {
-      const prices = await this.getAll();
+      const prices = await this.readStored(true);
+      this.cache.clear();
       const photos = await this.getPendingPhotos();
       const removed = prices.filter(price => price.userId === owner);
       const remaining = prices.filter(price => price.userId !== owner);
@@ -114,6 +154,7 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
 
   clear(): Promise<void> {
     return this.write(async () => {
+      this.cache.clear();
       await AsyncStorage.removeItem(STORAGE_KEY);
       await AsyncStorage.removeItem(PENDING_KEY);
       await AsyncStorage.removeItem(PHOTOS_KEY);

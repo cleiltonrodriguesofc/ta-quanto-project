@@ -21,7 +21,7 @@ describe('account-scoped offline sync', () => {
     expect(await syncOfflineData()).toEqual({ syncedCount: 1, errors: [] });
     expect(apiPriceRepository.add).toHaveBeenCalledTimes(1);
     expect(apiPriceRepository.add).toHaveBeenCalledWith(mine);
-    expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['mine', 'older']);
+    expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['mine', 'older'], mine);
   });
   it('keeps a captured photo when a newer pending price has no photo', async () => {
     const item = {id:'latest',userId:'mine',barcode:'123',productName:'Café',supermarket:'Mercado',price:9,timestamp:'2026-12-18'};
@@ -44,7 +44,7 @@ describe('account-scoped offline sync', () => {
     const result = await syncOfflineData();
     expect(result.syncedCount).toBe(1);
     expect(asyncStoragePriceRepository.queuePhoto).toHaveBeenCalledWith(pending);
-    expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['local']);
+    expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['local'], {...mine, id:'remote'});
     expect(asyncStoragePriceRepository.markPhotoSynced).not.toHaveBeenCalled();
   });
 });

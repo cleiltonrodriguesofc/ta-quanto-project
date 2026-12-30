@@ -10,8 +10,9 @@ from sqlalchemy import select
 from app.core.application.regions import REGION_PATTERN
 from sqlalchemy.orm import selectinload
 from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.database.models import SavedBasketModel, SavedBasketItemModel, UserModel
+from app.core.infrastructure.database.models import SavedBasketModel, SavedBasketItemModel, UserModel, ProductModel
 from app.core.infrastructure.auth.dependencies import get_current_user
+from app.core.infrastructure.image_urls import safe_image_url
 
 router = APIRouter(prefix="/api/v1/saved-baskets", tags=["saved-baskets"])
 
@@ -119,7 +120,9 @@ async def create_basket(
     await db.flush()
 
     for item_data in body.items:
-        item = SavedBasketItemModel(basket_id=basket.id, **item_data.model_dump())
+        fields = item_data.model_dump()
+        fields["image_url"] = safe_image_url(fields.get("image_url"))
+        item = SavedBasketItemModel(basket_id=basket.id, **fields)
         db.add(item)
 
     await db.commit()
@@ -140,7 +143,10 @@ async def get_basket_items(
     current_user: UserModel = Depends(get_current_user),
 ):
     basket = await _get_own_basket(db, basket_id, current_user.id)
-    return [_item_to_out(i) for i in basket.items]
+    barcodes = {item.barcode for item in basket.items}
+    images = dict((await db.execute(select(ProductModel.barcode, ProductModel.image_url)
+        .where(ProductModel.barcode.in_(barcodes)))).all()) if barcodes else {}
+    return [_item_to_out(i, images.get(i.barcode)) for i in basket.items]
 
 
 @router.delete("/{basket_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -174,7 +180,9 @@ async def update_basket(
     
     # Add new items
     for item_data in body.items:
-        new_item = SavedBasketItemModel(basket_id=basket.id, **item_data.model_dump())
+        fields = item_data.model_dump()
+        fields["image_url"] = safe_image_url(fields.get("image_url"))
+        new_item = SavedBasketItemModel(basket_id=basket.id, **fields)
         db.add(new_item)
         
     await db.commit()
@@ -248,13 +256,13 @@ def _basket_to_out(b: SavedBasketModel) -> BasketOut:
     )
 
 
-def _item_to_out(i: SavedBasketItemModel) -> BasketItemOut:
+def _item_to_out(i: SavedBasketItemModel, catalog_image: str | None = None) -> BasketItemOut:
     return BasketItemOut(
         id=str(i.id),
         barcode=i.barcode,
         product_name=i.product_name,
         price=i.price,
         quantity=i.quantity,
-        image_url=i.image_url,
+        image_url=safe_image_url(catalog_image) or safe_image_url(i.image_url),
         brand=i.brand,
     )

@@ -6,6 +6,7 @@ from typing import Optional
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from app.core.application.product_search import folded, matching_products
 from sqlalchemy import desc, func, select, or_
 from app.core.application.regions import REGION_PATTERN, price_region
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -111,13 +112,12 @@ async def get_catalog(
 ):
     """List cached products, preferring the items users scan most often."""
     query = select(ProductModel)
+    dialect = db.get_bind().dialect.name
     if q and q.strip():
-        term = q.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_")
-        pattern = f"%{term}%"
-        query = query.where(or_(ProductModel.name.ilike(pattern, escape="!"), ProductModel.brand.ilike(pattern, escape="!"), ProductModel.barcode.ilike(pattern, escape="!")))
+        query = query.where(matching_products(q, dialect, ProductModel.name, ProductModel.brand, ProductModel.barcode))
     if category:
         query = query.where(ProductModel.categories.ilike(f"%|{category}|%"))
-    query = query.order_by(desc(ProductModel.lookup_count), desc(ProductModel.updated_at))
+    query = query.order_by(folded(ProductModel.name, dialect), ProductModel.barcode) if q and q.strip() else query.order_by(desc(ProductModel.lookup_count), desc(ProductModel.updated_at), ProductModel.barcode)
     result = await db.execute(query.offset(offset).limit(limit))
     return [_out(p) for p in result.scalars().all()]
 

@@ -9,9 +9,13 @@ export class GetSupermarketsUseCase {
   ) {}
 
   async execute(): Promise<Supermarket[]> {
-    const local = (await this.localSupermarketRepo.getAll()).filter(inActiveRegion);
+    const allLocal = await this.localSupermarketRepo.getAll();
+    const local = allLocal.filter(inActiveRegion);
     try {
       const remote = (await this.remoteSupermarketRepo.getAll()).filter(inActiveRegion);
+      if (remote.length && this.localSupermarketRepo.saveAll) {
+        await this.localSupermarketRepo.saveAll([...allLocal.filter(market => !inActiveRegion(market)), ...remote]).catch(() => {});
+      }
       const remoteNames = new Set(remote.map(market => market.name.trim().toLowerCase()));
       return [...remote, ...local.filter(market => !remoteNames.has(market.name.trim().toLowerCase()))];
     } catch (error) {

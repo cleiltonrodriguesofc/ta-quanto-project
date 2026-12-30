@@ -28,6 +28,7 @@ import {
 } from 'expo-image-picker';
 import { getProductByBarcode, savePriceEntry } from '@/utils/storage';
 import { getIdentifiedProductName } from '@/utils/productName';
+import { Supermarket } from '@/types/supermarket';
 import { SupermarketSelector } from '@/components/SupermarketSelector';
 import { useAuth } from '@/context/AuthContext';
 import { useSupermarketSession } from '@/context/SupermarketContext';
@@ -83,6 +84,7 @@ export default function RegisterScreen() {
   const [productName, setProductName] = useState('');
   const [price, setPrice] = useState('');
   const [supermarket, setSupermarket] = useState('');
+  const [selectedMarket, setSelectedMarket] = useState<Supermarket | undefined>();
   const [barcode, setBarcode] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [brand, setBrand] = useState('');
@@ -217,7 +219,8 @@ export default function RegisterScreen() {
     }
   };
 
-  const handleSupermarketChange = (name: string) => {
+  const handleSupermarketChange = (name: string, market?: Supermarket) => {
+    setSelectedMarket(market);
     setSupermarket(name);
     setSelectedSupermarket(name); // Update global session
   };
@@ -261,6 +264,7 @@ export default function RegisterScreen() {
         productName: productNameValue,
         price: priceValue,
         supermarket: supermarketValue,
+        ...(selectedMarket?.name === supermarketValue ? {supermarketId: String(selectedMarket.id), cityKey: selectedMarket.cityKey} : {}),
         barcode: barcodeValue,
         brand: brand.trim(),
         imageUrl,
@@ -396,7 +400,7 @@ export default function RegisterScreen() {
           <View style={styles.imageContainer}>
             {imageUrl ? (
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Trocar foto do produto" disabled={reading || isLookingUp || isLoading} onPress={handleTakePhoto}>
-                <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" onError={() => setImageUrl(current => current === imageUrl ? '' : current)} />
+                <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" onError={() => setPhotoMessage('photo_manual')} />
                 <View style={styles.editImageBadge}>
                   <Camera size={16} color="#FFFFFF" />
                 </View>
@@ -494,7 +498,8 @@ export default function RegisterScreen() {
             <View style={styles.savedCard} accessibilityRole="alert" accessibilityLiveRegion="polite">
               <Text style={styles.tick}>✓</Text>
               <Text style={styles.savedText}>Salvo com sucesso.</Text>
-              {/^file:\/\//i.test(imageUrl) && <Text style={{textAlign:'center',color:'#475569'}}>Foto salva no aparelho. O envio será concluído em segundo plano.</Text>}
+              <Text style={{textAlign:'center',color:'#475569'}}>Compartilhamento iniciado. Se estiver sem internet, enviaremos ao reconectar.</Text>
+              {/^file:\/\//i.test(imageUrl) && <Text style={{textAlign:'center',color:'#475569'}}>Foto salva no aparelho. A publicação está sendo feita em segundo plano.</Text>}
               {basketActions && <>
                 <TouchableOpacity accessibilityRole="button" style={styles.saveButton} onPress={() => router.replace('/scan?fromBasket=true')}>
                   <Text style={styles.saveButtonText}>{t('add_more')}</Text>

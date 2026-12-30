@@ -1,3 +1,4 @@
+import { searchKey } from './productSearch';
 import { getActiveRegion, inActiveRegion, basketOwnerKey } from '@/utils/region';
 import { PriceEntry } from '@/types/price';
 import { UserProfile } from '@/types/user';
@@ -18,7 +19,9 @@ const PRODUCT_CACHE_KEY = 'taquanto_products';
 
 export async function getStoredPrices(barcode?: string): Promise<PriceEntry[]> {
   const prices = await asyncStoragePriceRepository.getAll(barcode);
-  return prices.filter(inActiveRegion) as unknown as PriceEntry[];
+  const owner = await getAuthenticatedUserId();
+  return prices.filter(price => inActiveRegion(price) &&
+    (!price.id.startsWith('price_') || (owner && price.userId === owner))) as unknown as PriceEntry[];
 }
 export const getLocalPrices = getStoredPrices;
 export const getPricesByBarcode = async (barcode: string): Promise<PriceEntry[]> => {
@@ -34,13 +37,17 @@ export const refreshPricesByBarcode = async (barcode: string): Promise<PriceEntr
 export async function storePrice(price: Partial<PriceEntry>): Promise<PriceEntry> {
   const owner = await getAuthenticatedUserId();
   if (!owner) throw new Error('Entre na sua conta para compartilhar preços.');
+  const cityKey = price.cityKey || getActiveRegion()?.key;
+  const markets = await asyncStorageSupermarketRepository.getAll();
+  const matches = markets.filter(m => m.cityKey === cityKey && searchKey(m.name) === searchKey(price.supermarket));
+  const marketId = price.supermarketId || (matches.length === 1 ? String(matches[0].id) : undefined);
   const added = await asyncStoragePriceRepository.add({
     barcode: price.barcode || '',
     productName: price.productName || '',
     price: price.price || 0,
     supermarket: price.supermarket || '',
-    supermarketId: price.supermarketId,
-    cityKey: price.cityKey || getActiveRegion()?.key,
+    supermarketId: marketId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(marketId) ? marketId : undefined,
+    cityKey,
     brand: price.brand,
     imageUrl: price.imageUrl,
     userId: owner,
@@ -94,7 +101,7 @@ export const getCachedProductByBarcode = async (barcode: string): Promise<Produc
 };
 
 export const saveLocalProducts = async (products: Product[]): Promise<void> => {
-  await AsyncStorage.setItem(PRODUCT_CACHE_KEY, JSON.stringify(products));
+  await AsyncStorage.setItem(PRODUCT_CACHE_KEY, JSON.stringify(products.slice(-200)));
 };
 
 export async function syncProductCatalogToDevice(): Promise<number> {
@@ -126,30 +133,37 @@ export async function syncProductCatalogToDevice(): Promise<number> {
   return incoming.length;
 }
 
-export const getProductByBarcode = async (barcode: string): Promise<Product | null> => {
-  const existingLookup = productLookupsInFlight.get(barcode);
+export const getProductByBarcode = async (barcode: string, refresh = false): Promise<Product | null> => {
+  const key = (refresh ? 'refresh:' : 'cache:') + barcode;
+  const existingLookup = productLookupsInFlight.get(key);
   if (existingLookup) return existingLookup;
 
-  const lookup = findOrFetchProductByBarcode(barcode);
-  productLookupsInFlight.set(barcode, lookup);
+  const lookup = findOrFetchProductByBarcode(barcode, refresh);
+  productLookupsInFlight.set(key, lookup);
   try {
     return await lookup;
   } finally {
-    productLookupsInFlight.delete(barcode);
+    productLookupsInFlight.delete(key);
   }
 };
 
 const productLookupsInFlight = new Map<string, Promise<Product | null>>();
 
-const findOrFetchProductByBarcode = async (barcode: string): Promise<Product | null> => {
+const findOrFetchProductByBarcode = async (barcode: string, refresh: boolean): Promise<Product | null> => {
   const local = await getLocalProducts();
   const cached = local.find(product => product.barcode === barcode && getIdentifiedProductName(product.name, barcode));
-  if (cached) return cached;
+  if (cached && !refresh) return cached;
 
-  const product = await lookupProductUseCase.execute(barcode);
-  if (!product) return null;
-  await saveLocalProducts([...local.filter(item => item.barcode !== barcode), product]);
-  return product;
+  try {
+    const product = await lookupProductUseCase.execute(barcode);
+    if (!product) return cached || null;
+    const latest = await getLocalProducts();
+    await saveLocalProducts([...latest.filter(item => item.barcode !== barcode), product]);
+    return product;
+  } catch (error) {
+    if (cached) return cached;
+    throw error;
+  }
 };
 
 export async function getStoredBasket(): Promise<any[]> {
