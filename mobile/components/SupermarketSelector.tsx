@@ -14,7 +14,7 @@ import {
     KeyboardAvoidingView,
     Platform,
 } from 'react-native';
-import { MapPin, X, Check, Store, Plus, Search } from 'lucide-react-native';
+import { MapPin, X, Check, Store, Plus, Search, ChevronDown } from 'lucide-react-native';
 import { Supermarket } from '@/types/supermarket';
 import { useSupermarkets } from '@/hooks/useSupermarkets';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +52,8 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
         }
     };
 
+    // The label already says Supermercado; omit a redundant prefix only in the compact header.
+    const compactMarketName = selectedSupermarket.replace(/^(supermercado|supermarket)\s+/i, '') || selectedSupermarket;
     const filteredSupermarkets = supermarkets.filter(s =>
         matchesSearch(searchText, s.name)
     );
@@ -99,18 +101,25 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
                 disabled={disabled}
                 onPress={() => setModalVisible(true)}
             >
-                <View style={styles.selectorContent}>
-                    <Store size={variant === 'header' ? 17 : 20} color={variant === 'header' ? '#FFFFFF' : '#6B7280'} />
-                    <Text
-                        style={[
-                            styles.selectorText,
-                            selectedSupermarket ? styles.selectorTextSelected : styles.selectorTextPlaceholder,
-                            variant === 'header' && styles.headerText,
-                        ]}
-                    >
-                        {selectedSupermarket ? selectedSupermarket + (variant === 'header' ? ' · ' + t('change_supermarket') : '') : t('select_supermarket')}
-                    </Text>
-                </View>
+                {variant === 'header' ? (
+                    <>
+                        <Store size={18} color="#FFFFFF" />
+                        <View style={styles.headerContent}>
+                            <Text style={styles.headerLabel} numberOfLines={1}>{t('supermarket')}</Text>
+                            <Text style={styles.headerText} numberOfLines={1} ellipsizeMode="tail">
+                                {compactMarketName || t('select')}
+                            </Text>
+                        </View>
+                        <ChevronDown size={15} color="#FFFFFF" />
+                    </>
+                ) : (
+                    <View style={styles.selectorContent}>
+                        <Store size={20} color="#6B7280" />
+                        <Text style={[styles.selectorText, selectedSupermarket ? styles.selectorTextSelected : styles.selectorTextPlaceholder]}>
+                            {selectedSupermarket || t('select_supermarket')}
+                        </Text>
+                    </View>
+                )}
                 {variant !== 'header' && nearestSupermarket && !selectedSupermarket && (
                     <View style={styles.suggestionBadge}>
                         <Text style={styles.suggestionText}>{t('suggested')}</Text>
@@ -184,19 +193,13 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
 
 const styles = StyleSheet.create({
     headerSelector: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: PRIMARY_BLUE,
-        paddingHorizontal: 20,
-        paddingBottom: 9,
-        paddingTop: 3,
+        flex: 1, minWidth: 0, minHeight: 48, borderRadius: 10,
+        backgroundColor: '#FFFFFF14', paddingHorizontal: 9, paddingVertical: 7,
+        flexDirection: 'row', alignItems: 'center', gap: 6,
     },
-    headerText: {
-        flex: 1,
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#FFFFFF',
-    },
+    headerContent: { flex: 1, minWidth: 0 },
+    headerLabel: { fontSize: 11, color: '#DBEAFE', fontWeight: '600' },
+    headerText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
     selectorButton: {
         flexDirection: 'row',
         alignItems: 'center',

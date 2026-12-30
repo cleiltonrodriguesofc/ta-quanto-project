@@ -109,7 +109,8 @@ export default function HomeScreen() {
   }, [refreshVersion]));
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false} overScrollMode="never" bounces={false}>
+    <View style={styles.screen}>
+      {/* Keep the blue title joined to the fixed city/store bar when content scrolls. */}
       <View style={styles.header}>
         <View style={styles.brandHeader}>
           <Text accessibilityRole="header" style={styles.title}>Tá Quanto aí?</Text>
@@ -117,7 +118,8 @@ export default function HomeScreen() {
         </View>
         <Text style={styles.subtitle}>{t('home_welcome')}</Text>
       </View>
-
+      <ScrollView testID="home-scroll-content" style={styles.container} showsVerticalScrollIndicator={false} overScrollMode="never" bounces={false}
+        contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}>
       <View style={styles.statsCard}>
         <View style={[styles.statItem, styles.savingsCard]}>
           <Text style={[styles.statLabel, styles.savingsText]}>{t('potential_savings')}</Text>
@@ -197,19 +199,21 @@ export default function HomeScreen() {
           </View>
         ) : null}
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: PRIMARY_BLUE },
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
   header: {
-    paddingTop: 16,
+    paddingTop: 8,
     paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingBottom: 16,
     backgroundColor: PRIMARY_BLUE,
   },
   brandHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

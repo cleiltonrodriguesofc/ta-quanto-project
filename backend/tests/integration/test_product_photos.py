@@ -43,11 +43,26 @@ async def test_photo_attaches_to_owned_price_and_shared_catalog(client, monkeypa
     assert report.status_code == 201
     route = "/api/v1/prices/" + report.json()["id"] + "/photo"
     assert (await client.post(route, headers=hb, json={"image": "abcd"})).status_code == 404
+    # Another user has reported the same product at a different store before the photo exists.
+    other_report = await client.post("/api/v1/prices/", headers=hb, json={
+        "product_name": "Produto foto", "barcode": barcode, "price": 9.00, "supermarket": "Outro mercado"
+    })
+    assert other_report.status_code == 201
+    before = (await client.get("/api/v1/users/me", headers=hb)).json()["recent_contributions"]
+    assert before[0]["image_url"] is None
     saved = await client.post(route, headers=ha, json={"image": "abcd"})
     assert saved.status_code == 200
     assert saved.json()["image_url"] == "https://example.com/photo.jpg"
     catalog = await client.get("/api/v1/products/" + barcode)
     assert catalog.json()["image_url"] == "https://example.com/photo.jpg"
+    owner_profile = (await client.get("/api/v1/users/me", headers=ha)).json()
+    other_profile = (await client.get("/api/v1/users/me", headers=hb)).json()
+    assert [item["id"] for item in owner_profile["recent_contributions"]] == [report.json()["id"]]
+    assert [item["id"] for item in other_profile["recent_contributions"]] == [other_report.json()["id"]]
+    # Both private histories resolve the public catalogue image, not another user's prices.
+    assert owner_profile["recent_contributions"][0]["image_url"] == "https://example.com/photo.jpg"
+    assert other_profile["recent_contributions"][0]["image_url"] == "https://example.com/photo.jpg"
+    assert other_profile["recent_contributions"][0]["price"] == 9.0
 
 
 @pytest.mark.asyncio

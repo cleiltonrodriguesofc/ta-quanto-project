@@ -14,6 +14,8 @@ import { asyncStoragePriceRepository } from '@/src/infrastructure/storage';
 import { useAuth } from '@/context/AuthContext';
 import { calculateNextLevelProgress } from '@/utils/gamification';
 import { retryPendingUploads } from '@/utils/syncService';
+import { ProductImage } from '@/components/ProductImage';
+import { subscribePriceSynced } from '@/utils/photoEvents';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { inviteFriends } from '@/utils/inviteFriends';
 
@@ -82,7 +84,14 @@ export default function ProfileScreen() {
   useFocusEffect(useCallback(() => {
     setEditing(false);
     void loadProfile();
-    return () => { requestId.current += 1; };
+    // Photo publication also emits the price-sync event. Coalesce a batch of
+    // uploads into one profile refresh instead of reloading for every photo.
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = subscribePriceSynced(() => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void loadProfile(); }, 500);
+    });
+    return () => { clearTimeout(refreshTimer); unsubscribe(); requestId.current += 1; };
   }, [loadProfile]));
 
   useEffect(() => {
@@ -333,7 +342,8 @@ export default function ProfileScreen() {
           {current.recentActivity === undefined ? <Text style={styles.muted}>{t('profile_activity_unavailable')}</Text> :
             current.recentActivity.length === 0 ? <Text style={styles.muted}>{t('no_contributions')}</Text> :
               current.recentActivity.map((item, index) => <View key={item.id} style={[styles.activity, index > 0 && styles.divider]}>
-                <View style={styles.activityIcon}><Tag size={19} color={PRIMARY_BLUE} /></View>
+                <ProductImage testID={`profile-product-image-${item.id}`} uri={item.imageUrl} barcode={item.barcode} style={styles.activityImage}
+                  fallback={<View style={styles.activityIcon}><Package size={20} color={PRIMARY_BLUE} /></View>} />
                 <View style={styles.activityInfo}><Text numberOfLines={2} style={styles.activityName}>{item.productName}</Text><Text style={styles.metricLabel}>{item.supermarket} · {dateLabel(item.timestamp)}</Text></View>
                 <Text style={styles.price}>{money(item.price)}</Text>
               </View>)}
@@ -395,7 +405,8 @@ const styles = StyleSheet.create({
   badgeLabel: { fontSize: 13, fontWeight: '600', color: '#334155', textAlign: 'center' },
   badgeStatus: { color: '#64748B', fontSize: 11 },
   activity: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  activityIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFF6FF' },
+  activityImage: { width: 48, height: 48, borderRadius: 10, backgroundColor: '#F1F5F9' },
+  activityIcon: { width: 48, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFF6FF' },
   activityInfo: { flex: 1, gap: 3 },
   activityName: { color: '#172B4D', fontSize: 14, fontWeight: '600' },
   price: { fontSize: 14, fontWeight: '700', color: '#059669' },

@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Image, ImageStyle, StyleProp } from 'react-native';
 import { subscribePhotoPublished } from '@/utils/photoEvents';
 
-type Props = { uri?: string | null; barcode?: string; resolveMissing?: boolean; style: StyleProp<ImageStyle>; fallback: React.ReactElement };
+type Props = { testID?: string; uri?: string | null; barcode?: string; resolveMissing?: boolean; style: StyleProp<ImageStyle>; fallback: React.ReactElement };
 
 /** Keep a common renderer and retry transient failures; a refreshed URL resets the failure. */
-function ImageAttempt({ uri, barcode, resolveMissing, style, fallback }: Props) {
+function ImageAttempt({ testID, uri, barcode, resolveMissing, style, fallback }: Props) {
   const [source, setSource] = useState(uri);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -37,7 +37,7 @@ function ImageAttempt({ uri, barcode, resolveMissing, style, fallback }: Props) 
     return () => { disposed = true; clearTimeout(timer); };
   }, [failed, attempt, source, barcode]);
   return source && !failed
-    ? <Image key={source + ':' + attempt} source={{ uri: source }} style={style} resizeMode="contain" onError={() => setFailed(true)} />
+    ? <Image testID={testID} key={source + ':' + attempt} source={{ uri: source }} style={style} resizeMode="contain" onError={() => setFailed(true)} />
     : fallback;
 }
 
