@@ -56,9 +56,11 @@ export default function ProductsScreen() {
     };
 
     const loadRef = useRef(loadData);
-    loadRef.current = loadData;
     const countRef = useRef(products.length);
-    countRef.current = products.length;
+    useEffect(() => {
+        loadRef.current = loadData;
+        countRef.current = products.length;
+    }, [loadData, products.length]);
     useFocusEffect(useCallback(() => {
         const reload = () => { void loadRef.current(searchQuery); };
         const timer = setTimeout(reload, searchQuery ? 300 : 0);
