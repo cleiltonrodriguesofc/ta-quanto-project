@@ -79,8 +79,9 @@ async def _ensure_public_photo_bucket(client: httpx.AsyncClient, base: str, buck
 
 
 async def store_product_photo(encoded: str) -> str:
-    key = settings.supabase_secret_key or settings.supabase_service_role_key
-    if not settings.supabase_url.startswith("https://") or not key:
+    key = (settings.supabase_secret_key or settings.supabase_service_role_key).strip()
+    supabase_url = settings.supabase_url.strip().rstrip("/")
+    if not supabase_url.startswith("https://") or not key:
         logger.warning('Product photo storage configuration missing')
         raise HTTPException(503, "Armazenamento de fotos ainda não configurado")
     async with _photo_workers:
@@ -89,10 +90,12 @@ async def store_product_photo(encoded: str) -> str:
         digest = hashlib.sha256(data).hexdigest()
         bucket = quote(settings.supabase_product_photo_bucket, safe="")
         path = f"{digest[:2]}/{digest}.jpg"
-        base = settings.supabase_url.rstrip("/") + "/storage/v1/object"
+        base = supabase_url + "/storage/v1/object"
+        stage = "bucket"
         try:
             async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
-                await _ensure_public_photo_bucket(client, settings.supabase_url.rstrip("/"), settings.supabase_product_photo_bucket, key)
+                await _ensure_public_photo_bucket(client, supabase_url, settings.supabase_product_photo_bucket, key)
+                stage = "upload"
                 headers = {
                     "apikey": key,
                     "Content-Type": "image/jpeg",
@@ -105,11 +108,19 @@ async def store_product_photo(encoded: str) -> str:
                 response.raise_for_status()
                 # Confirm that anonymous clients can actually render this object.
                 public_url = f"{base}/public/{bucket}/{path}"
+                stage = "public_read"
                 public_response = await client.head(public_url)
-                if public_response.status_code == 405:
+                # Some gateways disallow HEAD even though anonymous GET works.
+                # Verify the actual public read instead of leaving a valid upload pending.
+                if not public_response.is_success:
                     public_response = await client.get(public_url, headers={"Range": "bytes=0-0"})
                 public_response.raise_for_status()
         except httpx.HTTPError as exc:
-            logger.warning('Product photo upload failed: %s', exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else type(exc).__name__)
+            status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            logger.warning('Product photo upload failed at %s: %s', stage, status or type(exc).__name__)
+            if stage == "public_read":
+                raise HTTPException(503, "Não foi possível verificar a leitura pública da foto") from None
+            if status in (401, 403):
+                raise HTTPException(503, "Sem permissão para publicar fotos no armazenamento") from None
             raise HTTPException(503, "Não foi possível salvar a foto agora") from None
         return f"{base}/public/{bucket}/{path}"

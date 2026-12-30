@@ -21,6 +21,7 @@ import { PriceEntry } from '@/types/price';
 import { Product } from '@/src/domain/entities';
 import { formatTimeAgo } from '@/utils/date';
 import { getIdentifiedProductName } from '@/utils/productName';
+import { searchKey } from '@/utils/productSearch';
 import { formatLocationDisplay } from '@/utils/location';
 import { useSupermarketSession } from '@/context/SupermarketContext';
 import { useTranslation } from 'react-i18next';
@@ -44,7 +45,7 @@ export default function ProductDetailsScreen() {
 
     const [prices, setPrices] = useState<PriceEntry[]>([]);
     const [publishedPhoto,setPublishedPhoto]=useState<{barcode:string;uri:string}|null>(null);
-    useEffect(()=>subscribePhotoPublished((code,uri)=>{if(code===barcode){setPublishedPhoto({barcode:code,uri});setPrices(old=>old.filter(price=>!(/^file:\/\//i.test(price.imageUrl||'') && price.userId===session?.userId)).map(price=>price.barcode===code?{...price,imageUrl:uri}:price));}}),[barcode, session?.userId]);
+    useEffect(() => subscribePhotoPublished((code, uri) => { if (code === barcode) setPublishedPhoto({ barcode: code, uri }); }), [barcode]);
     const [catalogProduct, setCatalogProduct] = useState<Product | null>(null);
     const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [priceStatus, setPriceStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -146,10 +147,26 @@ export default function ProductDetailsScreen() {
     const { latestPrices, mostRecent, stats } = useMemo(() => {
         const byStore = new Map<string, PriceEntry>();
         let mostRecent: PriceEntry | undefined;
+        const storeName = (p: PriceEntry) => searchKey(p.supermarket);
+        const knownIds = new Map<string, Set<string>>();
         for (const price of prices) {
-            const storeKey = price.supermarketId || price.supermarket.trim().toLowerCase();
+            if (!price.supermarketId) continue;
+            const name = storeName(price);
+            const ids = knownIds.get(name) || new Set<string>();
+            ids.add(price.supermarketId);
+            knownIds.set(name, ids);
+        }
+        for (const price of prices) {
+            // Same-city legacy rows without an ID may still represent a
+            // verified supermarket. Never merge two distinct verified IDs.
+            const ids = knownIds.get(storeName(price));
+            const storeKey = price.supermarketId || (ids?.size === 1 ? [...ids][0] : 'name:' + storeName(price));
             const previous = byStore.get(storeKey);
-            if (!previous || Date.parse(price.timestamp) > Date.parse(previous.timestamp)) {
+            const newer = !previous || Date.parse(price.timestamp) > Date.parse(previous.timestamp);
+            // A retained photo-only row must never replace an online quote.
+            if (!previous || (previous.syncPending === false && price.syncPending !== false) ||
+                (price.syncPending !== false && newer) ||
+                (price.syncPending === false && previous.syncPending === false && newer)) {
                 byStore.set(storeKey, price);
             }
             if (getIdentifiedProductName(price.productName, barcode) &&
@@ -173,7 +190,7 @@ export default function ProductDetailsScreen() {
         productName: getIdentifiedProductName(mostRecent?.productName, barcode) ||
             getIdentifiedProductName(catalogProduct?.name, barcode),
         brand: mostRecent?.brand || catalogProduct?.brand,
-        imageUrl: (publishedPhoto?.barcode===barcode?publishedPhoto.uri:undefined) || sharedPhoto || catalogProduct?.imageUrl || localPhoto,
+        imageUrl: localPhoto || (publishedPhoto?.barcode===barcode?publishedPhoto.uri:undefined) || catalogProduct?.imageUrl || sharedPhoto,
     };
     const isSearching = catalogStatus === 'loading' || priceStatus === 'loading';
     const isLookingUpProduct = !productInfo.productName && isSearching;
@@ -432,10 +449,16 @@ export default function ProductDetailsScreen() {
                                     setRetryingPhoto(true);
                                     try {
                                         const { retryPendingUploads } = await import('@/utils/syncService');
-                                        const result = await retryPendingUploads();
+                                        const result = await retryPendingUploads(barcode);
                                         setLookupAttempt(n => n + 1);
-                                        if (result.errors.length || result.pendingPhotos || result.pendingPrices) Alert.alert('Envio pendente', 'A foto ou o preço ainda não foi publicado. O aplicativo tentará novamente com internet.');
-                                    } catch { Alert.alert('Envio pendente', 'Não foi possível conectar. Vamos tentar novamente.'); }
+                                        if (result.pendingPhotos || result.photoErrors.length) {
+                                            Alert.alert('Foto pendente', result.photoErrors[0] || 'A foto continua salva no aparelho. Vamos tentar enviá-la novamente.');
+                                        } else if (result.pendingPrices) {
+                                            Alert.alert('Preço pendente', 'A foto foi enviada, mas existe um preço deste produto ainda não publicado.');
+                                        } else {
+                                            Alert.alert('Foto enviada', 'A foto está disponível para os usuários do aplicativo.');
+                                        }
+                                    } catch { Alert.alert('Envio pendente', 'Não foi possível verificar o envio. A foto continua salva no aparelho.'); }
                                     finally { setRetryingPhoto(false); }
                                 }}><Text style={{fontSize:12,color:PRIMARY_BLUE}}>{retryingPhoto ? 'Enviando foto…' : 'Foto pendente · tentar enviar'}</Text></TouchableOpacity>}
                             </View>

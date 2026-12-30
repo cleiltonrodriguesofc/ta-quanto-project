@@ -21,7 +21,7 @@ export async function getStoredPrices(barcode?: string): Promise<PriceEntry[]> {
   const prices = await asyncStoragePriceRepository.getAll(barcode);
   const owner = await getAuthenticatedUserId();
   return prices.filter(price => inActiveRegion(price) &&
-    (!price.id.startsWith('price_') || (owner && price.userId === owner))) as unknown as PriceEntry[];
+    (!(price.id.startsWith('price_') || /^file:\/\//i.test(price.imageUrl || '')) || (owner && price.userId === owner))) as unknown as PriceEntry[];
 }
 export const getLocalPrices = getStoredPrices;
 export const getPricesByBarcode = async (barcode: string): Promise<PriceEntry[]> => {

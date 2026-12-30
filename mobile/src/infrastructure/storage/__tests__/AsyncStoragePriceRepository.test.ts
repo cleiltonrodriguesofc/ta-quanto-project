@@ -39,3 +39,16 @@ it('keeps photo independently until it is acknowledged, then removes the local p
   expect(JSON.parse(store.get('taquanto_prices')!)).toEqual([]);
   expect(await repo.getAll()).toEqual([{...price,id:'server',imageUrl:'https://example.com/photo.jpg'}]);
 });
+
+it('preserves an old local capture through compaction and retains the unacknowledged price after publishing its photo', async () => {
+  const repo = new AsyncStoragePriceRepository();
+  const old = {...price,id:'legacy-server-id',imageUrl:'file:///documents/old.jpg'};
+  store.set('taquanto_prices', JSON.stringify([old]));
+  await repo.compact();
+  expect(await repo.getUnqueuedLocalPhotos('owner')).toEqual([old]);
+  const photo = {id:'owned-server-report',owner:'owner',uri:old.imageUrl,localIds:[old.id],barcode:'123'};
+  await repo.queuePhoto(photo);
+  await repo.markPhotoSynced(photo,'https://example.com/old.jpg');
+  expect(await repo.getPendingPhotos()).toEqual([]);
+  expect(await repo.getAll()).toEqual([{...old,imageUrl:'https://example.com/old.jpg'}]);
+});

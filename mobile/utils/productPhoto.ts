@@ -24,7 +24,8 @@ export async function prepareProductPhoto(asset: { uri: string; width: number; h
 
 export async function readProductPhoto(uri: string): Promise<string> {
   const info = await FileSystem.getInfoAsync(uri);
-  if (!info.exists || info.size > 4_200_000) throw new Error('Foto local indisponível ou muito grande');
+  if (!info.exists) throw new Error('Foto local não encontrada. Tire outra foto do produto.');
+  if (info.size > 4_200_000) throw new Error('Foto local muito grande. Tire outra foto do produto.');
   return FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
 }
 

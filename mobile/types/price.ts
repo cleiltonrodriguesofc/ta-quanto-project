@@ -8,5 +8,7 @@ export interface PriceLocation {
 
 export interface PriceEntry extends Omit<Price, 'id'> {
   id: string;
+  /** Local acknowledgement; false means retained only for pending photo upload. */
+  syncPending?: boolean;
   location?: PriceLocation;
 }
