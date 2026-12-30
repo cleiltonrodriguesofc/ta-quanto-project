@@ -51,7 +51,8 @@ async def test_photo_attaches_to_owned_price_and_shared_catalog(client, monkeypa
 
 
 @pytest.mark.asyncio
-async def test_missing_photo_bucket_is_provisioned_and_public_url_checked(monkeypatch):
+@pytest.mark.parametrize("head_status", [200, 405, 403])
+async def test_missing_photo_bucket_is_provisioned_and_public_url_checked(monkeypatch, head_status):
     import httpx
     from app.core.infrastructure import product_photos
     from app.config import settings
@@ -72,10 +73,14 @@ async def test_missing_photo_bucket_is_provisioned_and_public_url_checked(monkey
             state["created"] = True
             return httpx.Response(200)
         if path.startswith("/storage/v1/object/public/"):
-            assert request.method == "HEAD"
             assert "apikey" not in request.headers
+            if request.method == "HEAD":
+                if head_status == 200:
+                    state["public_checked"] = True
+                return httpx.Response(head_status)
+            assert request.method == "GET" and request.headers["Range"] == "bytes=0-0"
             state["public_checked"] = True
-            return httpx.Response(200)
+            return httpx.Response(206)
         assert path.startswith("/storage/v1/object/product-photos/")
         assert request.headers["apikey"] == "sb_secret_test"
         return httpx.Response(200)
@@ -86,3 +91,34 @@ async def test_missing_photo_bucket_is_provisioned_and_public_url_checked(monkey
     url = await product_photos.store_product_photo(base64.b64encode(source.getvalue()).decode())
     assert state == {"created": True, "public_checked": True}
     assert url.startswith("https://project.example.com/storage/v1/object/public/product-photos/")
+
+
+@pytest.mark.asyncio
+async def test_photo_recovers_a_legacy_price_without_catalog_product(client, engine, monkeypatch):
+    from sqlalchemy import delete
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.config import settings
+    from app.core.infrastructure.database.models import ProductModel
+    monkeypatch.setattr(settings, "product_image_allowed_hosts", "example.com")
+
+    async def upload(_encoded):
+        return "https://example.com/legacy.jpg"
+
+    monkeypatch.setattr(prices, "store_product_photo", upload)
+    user = await _register_user(client, "legacy-photo@example.com")
+    headers = {"Authorization": "Bearer " + user["access_token"]}
+    barcode = "7894445552222"
+    report = await client.post("/api/v1/prices/", headers=headers, json={
+        "product_name": "Produto legado", "barcode": barcode, "price": 12, "supermarket": "Mercado"
+    })
+    assert report.status_code == 201
+    # Simulate a contribution created before the national catalogue existed.
+    async with async_sessionmaker(engine)() as db:
+        await db.execute(delete(ProductModel).where(ProductModel.barcode == barcode))
+        await db.commit()
+    saved = await client.post("/api/v1/prices/" + report.json()["id"] + "/photo", headers=headers, json={"image":"abcd"})
+    assert saved.status_code == 200
+    result = await client.get("/api/v1/products/browse", params={"q":barcode,"city":"buriticupu:MA"})
+    assert result.status_code == 200
+    assert result.json()[0]["image_url"] == "https://example.com/legacy.jpg"
+    assert result.json()[0]["best_price"] is None

@@ -48,6 +48,20 @@ describe('ProductDetailsScreen registration and feedback', () => {
         mockStorage.getProductByBarcode.mockResolvedValue(null);
     });
 
+    it('renders a retained local photo and the shared price as one supermarket quote', async () => {
+        mockSelectedStore = 'Other store';
+        const sameStore = {...existingPrice, supermarket:'Supermercado União', supermarketId:'market-uuid', cityKey:'xapuri:AC'};
+        const legacy = {...sameStore, id:'price_local', supermarketId:undefined, userId:'test-user-id',
+            syncPending:false, imageUrl:'file:///photo.jpg', timestamp:'2026-12-30T12:00:00Z'};
+        mockStorage.getLocalPrices.mockResolvedValue([legacy]);
+        mockStorage.refreshPricesByBarcode.mockResolvedValue([sameStore]);
+        mockStorage.getProductByBarcode.mockResolvedValue(foundProduct);
+        const screen = await render(<ProductDetailsScreen />);
+        await waitFor(() => expect(screen.getByTestId('supermarket-price-price-1')).toBeTruthy());
+        expect(screen.queryByTestId('supermarket-price-price_local')).toBeNull();
+        expect(screen.getByText('Foto pendente · tentar enviar')).toBeTruthy();
+    });
+
     it('allows another account to confirm today', async () => {
         mockStorage.refreshPricesByBarcode.mockResolvedValue([{ ...existingPrice, userId: 'other', timestamp: new Date().toISOString() }]);
         const screen = await render(<ProductDetailsScreen />);

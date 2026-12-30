@@ -1,4 +1,4 @@
-import { matchesSearch } from '@/utils/productSearch';
+import { matchesSearch, searchKey } from '@/utils/productSearch';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState } from 'react';
 import {
@@ -22,16 +22,19 @@ import { useTranslation } from 'react-i18next';
 interface SupermarketSelectorProps {
     selectedSupermarket: string;
     onSelect: (name: string, market?: Supermarket) => void;
+    variant?: 'default' | 'header';
+    disabled?: boolean;
 }
 
 export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
     selectedSupermarket,
     onSelect,
+    variant = 'default', disabled = false,
 }) => {
     const { t } = useTranslation();
     const [modalVisible, setModalVisible] = useState(false);
     const [searchText, setSearchText] = useState('');
-    const { supermarkets, nearestSupermarket, isLoading, addSupermarket } = useSupermarkets();
+    const { supermarkets, nearestSupermarket, isLoading, addSupermarket } = useSupermarkets(modalVisible);
 
     const handleSelect = (market: Supermarket) => {
         onSelect(market.name, market);
@@ -90,21 +93,25 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
     return (
         <>
             <TouchableOpacity
-                style={styles.selectorButton}
+                style={variant === 'header' ? styles.headerSelector : styles.selectorButton}
+                accessibilityRole="button"
+                accessibilityLabel={selectedSupermarket ? t('change_supermarket') + ': ' + selectedSupermarket : t('select_supermarket')}
+                disabled={disabled}
                 onPress={() => setModalVisible(true)}
             >
                 <View style={styles.selectorContent}>
-                    <Store size={20} color="#6B7280" />
+                    <Store size={variant === 'header' ? 17 : 20} color={variant === 'header' ? '#FFFFFF' : '#6B7280'} />
                     <Text
                         style={[
                             styles.selectorText,
                             selectedSupermarket ? styles.selectorTextSelected : styles.selectorTextPlaceholder,
+                            variant === 'header' && styles.headerText,
                         ]}
                     >
-                        {selectedSupermarket || t('select_supermarket')}
+                        {selectedSupermarket ? selectedSupermarket + (variant === 'header' ? ' · ' + t('change_supermarket') : '') : t('select_supermarket')}
                     </Text>
                 </View>
-                {nearestSupermarket && !selectedSupermarket && (
+                {variant !== 'header' && nearestSupermarket && !selectedSupermarket && (
                     <View style={styles.suggestionBadge}>
                         <Text style={styles.suggestionText}>{t('suggested')}</Text>
                     </View>
@@ -153,7 +160,7 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
                                 contentContainerStyle={styles.listContent}
                                 showsVerticalScrollIndicator={false}
                                 ListFooterComponent={
-                                    searchText && !filteredSupermarkets.some(s => s.name.toLowerCase() === searchText.trim().toLowerCase()) ? (
+                                    searchText && !filteredSupermarkets.some(s => searchKey(s.name) === searchKey(searchText)) ? (
                                         <TouchableOpacity style={styles.addButton} onPress={handleAddSupermarket}>
                                             <Plus size={20} color="#FFFFFF" />
                                             <Text style={styles.addButtonText}>{t('add')} &quot;{searchText}&quot;</Text>
@@ -176,6 +183,20 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
 };
 
 const styles = StyleSheet.create({
+    headerSelector: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: PRIMARY_BLUE,
+        paddingHorizontal: 20,
+        paddingBottom: 9,
+        paddingTop: 3,
+    },
+    headerText: {
+        flex: 1,
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
     selectorButton: {
         flexDirection: 'row',
         alignItems: 'center',

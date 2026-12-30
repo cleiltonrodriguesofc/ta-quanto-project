@@ -7,7 +7,7 @@ const PENDING_KEY = 'taquanto_pending_prices';
 const PHOTOS_KEY = 'taquanto_pending_product_photos';
 type StoredPrice = Price & { syncPending?: boolean };
 const CACHE_LIMIT = 200;
-export type PendingProductPhoto = { id: string; uri: string; localIds: string[]; owner: string };
+export type PendingProductPhoto = { id: string; uri: string; localIds: string[]; owner: string; barcode?: string };
 
 export class AsyncStoragePriceRepository implements IPriceRepository {
   // Server-confirmed quotes live in a bounded RAM cache, not in AsyncStorage.
@@ -49,7 +49,7 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
     return this.write(async () => {
       const [stored, pending, photos] = await Promise.all([this.readStored(true), this.getPendingIds(), this.getPendingPhotos()]);
       const keep = new Set([...pending, ...photos.flatMap(p => p.localIds)]);
-      const retained = stored.filter(p => p.syncPending || keep.has(p.id) || p.id.startsWith('price_'));
+      const retained = stored.filter(p => p.syncPending || keep.has(p.id) || p.id.startsWith('price_') || /^file:\/\//i.test(p.imageUrl || ''));
       if (retained.length !== stored.length) await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(retained));
     });
   }
@@ -84,6 +84,14 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
       p.syncPending !== true && !known.has(p.id));
   }
 
+  /** Recover captures left by older APKs, including rows with a server UUID. */
+  async getUnqueuedLocalPhotos(owner: string): Promise<Price[]> {
+    const [stored, photos] = await Promise.all([this.readStored(true), this.getPendingPhotos()]);
+    const queued = new Set(photos.filter(p => p.owner === owner).flatMap(p => p.localIds));
+    return stored.filter(p => p.userId === owner && !!p.barcode &&
+      /^file:\/\//i.test(p.imageUrl || '') && !queued.has(p.id));
+  }
+
   async getPendingPhotos(): Promise<PendingProductPhoto[]> {
     const value = await AsyncStorage.getItem(PHOTOS_KEY);
     return value ? JSON.parse(value) : [];
@@ -106,9 +114,13 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
       if (!current || current.uri !== photo.uri) return;
       const prices = await this.readStored(true);
       // Keep data belonging to another account or a new unsent contribution.
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(prices.filter(price =>
-        !(current.localIds.includes(price.id) && price.userId === photo.owner && !price.syncPending)
-      )));
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(prices.flatMap(price => {
+        if (!current.localIds.includes(price.id) || price.userId !== photo.owner) return [price];
+        // Only a positively acknowledged price can be discarded. An old
+        // unknown/unpublished price survives photo publication unchanged.
+        if (price.syncPending === false) return [];
+        return /^file:\/\//i.test(price.imageUrl || '') ? [{...price, imageUrl}] : [price];
+      })));
       this.remember([...this.cache.values()].filter(p => p.id === photo.id).map(p => ({...p, imageUrl})));
       await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(pending.filter(item => item.id !== photo.id || item.owner !== photo.owner)));
     });

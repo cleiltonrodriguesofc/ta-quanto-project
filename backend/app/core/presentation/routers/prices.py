@@ -409,6 +409,14 @@ async def attach_price_photo(
     product = (await db.execute(select(ProductModel).where(ProductModel.barcode == barcode))).scalar_one_or_none()
     if product is not None:
         product.image_url = image_url
+        if barcode and not is_identified_product_name(product.name, barcode) and is_identified_product_name(price.product_name, barcode):
+            product.name = price.product_name
+            product.brand = price.brand or product.brand
+    elif barcode and is_identified_product_name(price.product_name, barcode):
+        # Some older community prices predate the national catalogue. A
+        # successfully uploaded photo must be discoverable in every city.
+        db.add(ProductModel(barcode=barcode, name=price.product_name, brand=price.brand,
+                            image_url=image_url, source="community"))
     await db.commit()
     await db.refresh(price)
     market = await db.get(SupermarketModel, price.supermarket_id) if price.supermarket_id else None
