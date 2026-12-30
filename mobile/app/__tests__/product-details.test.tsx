@@ -20,6 +20,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 jest.mock('@/utils/storage');
+jest.mock('@/src/infrastructure/api/apiClient', () => ({ apiClient: { post: jest.fn(async () => ({data: {}})) } }));
 jest.mock('@/context/AuthContext', () => ({
     useAuth: () => ({ session: { userId: 'test-user-id' } }),
 }));

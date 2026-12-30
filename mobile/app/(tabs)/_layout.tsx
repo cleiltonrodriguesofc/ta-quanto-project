@@ -24,6 +24,7 @@ export default function TabLayout() {
     <Tabs key={city.key}
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: PRIMARY_BLUE },
         tabBarActiveTintColor: PRIMARY_BLUE,
         tabBarInactiveTintColor: '#9CA3AF',
         tabBarStyle: {

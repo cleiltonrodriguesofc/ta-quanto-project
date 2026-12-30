@@ -128,6 +128,29 @@ function PushLifecycle() {
   return null;
 }
 
+function ContributionSync() {
+  const { session } = useAuth();
+  const owner = session?.userId;
+  useEffect(() => {
+    let mounted = true;
+    const run = async () => {
+      if (!mounted || !owner || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+      try {
+        const { syncOfflineData } = await import('@/utils/syncService');
+        if (mounted) await syncOfflineData();
+      } catch { /* The durable queue will be retried on the next interval. */ }
+    };
+    void import('@/src/infrastructure/storage').then(({asyncStoragePriceRepository: repo}) => {
+      if (mounted) { repo.clearReadCache(); void repo.compact().catch(() => {}); }
+    }).catch(() => {});
+    void run();
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') void run(); });
+    const timer = setInterval(() => { void run(); }, 30_000);
+    return () => { mounted = false; subscription.remove(); clearInterval(timer); };
+  }, [owner]);
+  return null;
+}
+
 export default function RootLayout() {
   useFrameworkReady();
   const { status: warmupStatus } = useBackendWarmup();
@@ -149,38 +172,6 @@ export default function RootLayout() {
     }
   }, [warmupStatus]);
 
-  useEffect(() => {
-    const performSync = async () => {
-      console.log('[Sync] Starting background sync...');
-      try {
-        const { syncOfflineData } = await import('@/utils/syncService');
-        const result = await syncOfflineData();
-        if (result.syncedCount > 0) {
-          console.log('[Sync] Synced', result.syncedCount, 'offline prices to server');
-        }
-      } catch (error) {
-        console.error('[Sync] Failed to upload offline prices:');
-      }
-
-      try {
-        const { syncProductCatalogToDevice } = await import('@/utils/storage');
-        const count = await syncProductCatalogToDevice();
-        console.log('[Catalog] Cached', count, 'products on device');
-      } catch (error) {
-        console.warn('[Catalog] Background product sync unavailable:');
-      }
-    };
-    performSync();
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') {
-        void import('@/utils/syncService').then(({ syncOfflineData }) => syncOfflineData()).catch(() => {});
-      }
-    });
-    const photoRetry = setInterval(() => {
-      if (AppState.currentState === 'active') void import('@/utils/syncService').then(m=>m.syncOfflineData()).catch(()=>{});
-    }, 60000);
-    return () => { subscription.remove(); clearInterval(photoRetry); };
-  }, []);
 
   return (
     <AuthProvider>
@@ -204,6 +195,7 @@ export default function RootLayout() {
           <Stack.Screen name="+not-found" />
         </Stack>
         <ActivityPresence />
+        <ContributionSync />
         <GlobalAddPriceButton />
         <PushLifecycle />
         <StatusBar style="auto" />

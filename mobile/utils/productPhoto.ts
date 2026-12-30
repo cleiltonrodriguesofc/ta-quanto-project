@@ -27,3 +27,10 @@ export async function readProductPhoto(uri: string): Promise<string> {
   if (!info.exists || info.size > 4_200_000) throw new Error('Foto local indisponível ou muito grande');
   return FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
 }
+
+/** Only delete files created by our own persistent photo capture flow. */
+export async function releaseProductPhoto(uri: string): Promise<void> {
+  if (FileSystem.documentDirectory && uri.startsWith(FileSystem.documentDirectory + 'product-photos/')) {
+    await FileSystem.deleteAsync(uri, { idempotent: true });
+  }
+}

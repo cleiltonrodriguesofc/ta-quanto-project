@@ -1,3 +1,4 @@
+import { matchesSearch } from '@/utils/productSearch';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
@@ -65,8 +66,7 @@ export default function CommunityScreen() {
     // Filter by search query
     if (searchQuery.trim()) {
       filtered = filtered.filter(price =>
-        price.productName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        price.supermarket.toLowerCase().includes(searchQuery.toLowerCase())
+        matchesSearch(searchQuery, price.productName, price.supermarket, price.brand, price.barcode)
       );
     }
 
@@ -86,7 +86,7 @@ export default function CommunityScreen() {
       onPress={() => router.push(`/product/${item.barcode}`)}
     >
       <View style={styles.cardContent}>
-        <ProductImage uri={item.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage}>
+        <ProductImage barcode={item.barcode} uri={item.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage}>
             <Search size={24} color="#CBD5E1" />
           </View>} />
         <View style={styles.cardInfo}>

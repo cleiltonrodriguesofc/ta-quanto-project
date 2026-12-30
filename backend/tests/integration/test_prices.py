@@ -325,3 +325,72 @@ async def test_contribution_history_is_private_but_price_comparison_remains_publ
     assert (await client.get(history)).status_code in (401, 403)
     assert (await client.get(history, headers=other_headers)).status_code == 404
     assert (await client.get(history, headers=headers)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_shared_accent_search_store_and_private_contribution_audit(client, engine, monkeypatch):
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.core.infrastructure.database.models import SupermarketModel, PriceContributionModel
+    from app.core.presentation.routers import prices as router
+    from app.config import settings
+    from tests.conftest import _register_user
+
+    monkeypatch.setattr(settings, "product_image_allowed_hosts", "example.com")
+    async def upload(_):
+        return "https://example.com/shared-audit.jpg"
+    monkeypatch.setattr(router, "store_product_photo", upload)
+    city = "teste-sync:MA"
+    async with async_sessionmaker(engine)() as db:
+        market = SupermarketModel(name="Mercado São João", city_key=city, city_name="Teste Sync", state_code="MA")
+        db.add(market)
+        await db.commit()
+        await db.refresh(market)
+        market_id = market.id
+    a = await _register_user(client, "audit-shared-a@example.com")
+    b = await _register_user(client, "audit-shared-b@example.com")
+    ha = {"Authorization": "Bearer " + a["access_token"]}
+    hb = {"Authorization": "Bearer " + b["access_token"]}
+    rows = []
+    for barcode, name in [("7898888000001", "Zebra Audit"), ("7898888000002", "ÁGUÁ Audit"), ("7898888000003", "Açúcar Audit")]:
+        data = {"barcode": barcode, "product_name": name, "brand": "São Audit", "price": 11.25,
+                "supermarket": "mercado sao joao", "city_key": city, "client_key": "client-" + barcode}
+        response = await client.post("/api/v1/prices/", json=data, headers=ha)
+        assert response.status_code == 201, response.text
+        assert response.json()["supermarket_id"] == market_id
+        rows.append((data, response.json()))
+    data, first = rows[2]
+    photo = await client.post("/api/v1/prices/" + first["id"] + "/photo", json={"image": "abcd"}, headers=ha)
+    assert photo.status_code == 200, photo.text
+    correction = await client.post("/api/v1/prices/", json={**data, "price": 12.5, "client_key": "correction-audit"}, headers=ha)
+    assert correction.status_code == 201
+    replay = await client.post("/api/v1/prices/", json=data, headers=ha)
+    assert replay.status_code == 201
+    assert replay.json()["price"] == 12.5
+    path = "/api/v1/prices/current-products"
+    query = await client.get(path, params={"q": "ACUCAR", "city": city}, headers=hb)
+    assert query.status_code == 200, query.text
+    assert len(query.json()) == 1
+    assert query.json()[0]["image_url"] == "https://example.com/shared-audit.jpg"
+    assert query.json()[0]["user_id"] is None
+    assert query.json()[0]["price"] == 12.5
+    ordered = await client.get(path, params={"q": "audit", "city": city, "supermarket": "Mercado Sao Joao"}, headers=hb)
+    assert ordered.status_code == 200
+    assert [p["barcode"] for p in ordered.json()] == ["7898888000003", "7898888000002", "7898888000001"]
+    catalog = await client.get("/api/v1/products/catalog", params={"q": "ACUCAR AUDIT"})
+    assert catalog.status_code == 200
+    assert catalog.json()[0]["image_url"] == "https://example.com/shared-audit.jpg"
+    async with async_sessionmaker(engine)() as db:
+        events = (await db.execute(select(PriceContributionModel).where(PriceContributionModel.barcode == data["barcode"]))).scalars().all()
+        assert {entry.kind for entry in events} == {"product", "correction", "photo"}
+        assert len(events) == 3
+        assert all(entry.user_id == first["user_id"] for entry in events)
+        # The suite's test database is shared; don't leave a synthetic market/quotes behind.
+        from sqlalchemy import delete
+        from app.core.infrastructure.database.models import PriceModel, ProductModel
+        barcodes = [row[0]["barcode"] for row in rows]
+        await db.execute(delete(PriceContributionModel).where(PriceContributionModel.barcode.in_(barcodes)))
+        await db.execute(delete(PriceModel).where(PriceModel.barcode.in_(barcodes)))
+        await db.execute(delete(ProductModel).where(ProductModel.barcode.in_(barcodes)))
+        await db.execute(delete(SupermarketModel).where(SupermarketModel.id == market_id))
+        await db.commit()

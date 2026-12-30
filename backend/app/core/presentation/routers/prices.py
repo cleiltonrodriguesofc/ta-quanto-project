@@ -14,8 +14,9 @@ from app.config import settings
 from app.core.application.gamification import award
 from app.core.infrastructure.image_urls import safe_image_url
 from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel, SupermarketModel
+from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel, SupermarketModel, PriceContributionModel
 from app.core.application.regions import price_region, REGION_PATTERN
+from app.core.application.product_search import folded, matching_products, search_key
 from app.core.infrastructure.auth.dependencies import get_current_user, get_optional_current_user
 from app.core.infrastructure.product_lookup import is_identified_product_name
 from app.core.infrastructure.product_photos import store_product_photo
@@ -127,6 +128,7 @@ class RegisterPriceRequest(BaseModel):
     brand: Optional[str] = Field(default=None, max_length=255)
     image_url: Optional[str] = Field(default=None, max_length=2048)
     owner_user_id: Optional[str] = None
+    client_key: Optional[str] = Field(default=None, min_length=1, max_length=120)
     city_key: Optional[str] = Field(default=None, max_length=130, pattern=REGION_PATTERN)
     supermarket_id: Optional[UUID] = None
     latitude: Optional[float] = Field(default=None, ge=-90, le=90)
@@ -165,27 +167,29 @@ async def get_current_products(
     limit: int = Query(40, ge=1, le=100),
     offset: int = Query(0, ge=0),
     q: str = Query("", max_length=100),
+    supermarket: str | None = Query(None, max_length=255),
     city: str | None = Query(None, max_length=130, pattern=REGION_PATTERN),
     db: AsyncSession = Depends(get_db),
     viewer: UserModel | None = Depends(get_optional_current_user),
 ):
     # First choose the newest report per barcode/store, then the cheapest
     # among those current prices. A historic low cannot become today's offer.
+    dialect = db.get_bind().dialect.name
+    store_filter = folded(PriceModel.supermarket, dialect) == search_key(supermarket) if supermarket else literal(True)
     latest = select(PriceModel.id.label("id"), PriceModel.barcode.label("barcode"),
         PriceModel.price.label("price"), PriceModel.created_at.label("created_at"),
         func.row_number().over(partition_by=(PriceModel.barcode, func.coalesce(func.cast(PriceModel.supermarket_id, String), func.lower(func.trim(PriceModel.supermarket)))),
             order_by=(PriceModel.created_at.desc(), PriceModel.id.desc())).label("position")
-    ).where(PriceModel.barcode.is_not(None), PriceModel.barcode != "", price_region(city)).subquery()
+    ).where(PriceModel.barcode.is_not(None), PriceModel.barcode != "", price_region(city), store_filter).subquery()
     best = select(latest.c.id, func.row_number().over(partition_by=latest.c.barcode,
         order_by=(latest.c.price, latest.c.created_at.desc(), latest.c.id.desc())).label("position")
     ).where(latest.c.position == 1, latest.c.price > 0).subquery()
     query = select(PriceModel, ProductModel.image_url).join(best, best.c.id == PriceModel.id).outerjoin(
         ProductModel, ProductModel.barcode == PriceModel.barcode).where(best.c.position == 1)
     if q.strip():
-        term = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        query = query.where(PriceModel.product_name.ilike(term, escape="\\") |
-            PriceModel.brand.ilike(term, escape="\\") | PriceModel.barcode.ilike(term, escape="\\"))
-    rows = (await db.execute(query.order_by(func.lower(PriceModel.product_name), PriceModel.barcode)
+        query = query.where(matching_products(q, dialect, PriceModel.product_name,
+            PriceModel.brand, ProductModel.name, ProductModel.brand, PriceModel.barcode))
+    rows = (await db.execute(query.order_by(folded(PriceModel.product_name, dialect), PriceModel.barcode)
         .offset(offset).limit(limit))).all()
     return [_to_out(price, image, viewer_id=viewer.id if viewer else None, city_key=city) for price, image in rows]
 
@@ -220,9 +224,12 @@ async def get_prices_by_user(user_id: UUID, db: AsyncSession = Depends(get_db), 
     if str(user_id) != str(current_user.id):
         raise HTTPException(404, "Histórico não encontrado")
     result = await db.execute(
-        select(PriceModel).where(PriceModel.user_id == current_user.id).order_by(desc(PriceModel.created_at))
+        select(PriceModel, ProductModel.image_url, SupermarketModel.city_key)
+        .outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
+        .outerjoin(SupermarketModel, SupermarketModel.id == PriceModel.supermarket_id)
+        .where(PriceModel.user_id == current_user.id).order_by(desc(PriceModel.created_at))
     )
-    return [_to_out(p, viewer_id=current_user.id) for p in result.scalars().all()]
+    return [_to_out(p, image, viewer_id=current_user.id, city_key=city) for p, image, city in result.all()]
 
 
 @router.post("/", response_model=PriceOut, status_code=201)
@@ -236,6 +243,18 @@ async def register_price(
     # Serialize same-account awards on PostgreSQL to prevent parallel duplicate credit.
     current_user = (await db.execute(select(UserModel).where(UserModel.id == current_user.id)
         .with_for_update().execution_options(populate_existing=True))).scalar_one()
+    if body.client_key:
+        accepted = (await db.execute(select(PriceContributionModel).where(
+            PriceContributionModel.user_id == current_user.id,
+            PriceContributionModel.client_key == body.client_key,
+        ))).scalar_one_or_none()
+        if accepted is not None:
+            existing_price = await db.get(PriceModel, accepted.price_id)
+            if existing_price is None or existing_price.user_id != current_user.id:
+                raise HTTPException(409, "Contribuição anterior não está mais disponível.")
+            catalog = await db.get(ProductModel, existing_price.barcode) if existing_price.barcode else None
+            return _to_out(existing_price, catalog.image_url if catalog else None,
+                           viewer_id=current_user.id, city_key=accepted.city_key)
     product_name = body.product_name.strip() if body.product_name else ""
     # Clients cannot attach arbitrary remote URLs; uploads use the dedicated endpoint.
     image_url = None
@@ -271,16 +290,15 @@ async def register_price(
 
     now = datetime.utcnow()
     start_of_day = (now - timedelta(hours=3)).replace(hour=3, minute=0, second=0, microsecond=0)
-    store = body.supermarket.strip().lower()
     market = None
     if body.supermarket_id:
         market = await db.get(SupermarketModel, str(body.supermarket_id))
         if not market or (body.city_key and market.city_key != body.city_key):
             raise HTTPException(422, "Supermercado não pertence à cidade selecionada.")
     elif body.city_key:
-        query = select(SupermarketModel).where(func.lower(func.trim(SupermarketModel.name)) == store)
-        if body.city_key:
-            query = query.where(SupermarketModel.city_key == body.city_key)
+        query = select(SupermarketModel).where(
+            folded(SupermarketModel.name, db.get_bind().dialect.name) == search_key(body.supermarket),
+            SupermarketModel.city_key == body.city_key)
         matches = (await db.execute(query.limit(2))).scalars().all()
         if len(matches) == 1:
             market = matches[0]
@@ -288,21 +306,29 @@ async def register_price(
             raise HTTPException(422, "Supermercado não encontrado ou ambíguo nesta cidade.")
     store_id = market.id if market else None
     market_name = market.name if market else body.supermarket
-    same_pair = (PriceModel.barcode == body.barcode, PriceModel.supermarket_id == store_id,
-        func.lower(func.trim(PriceModel.supermarket)) == market_name.strip().lower())
+    same_pair = (PriceModel.barcode == body.barcode, PriceModel.supermarket_id == store_id)
+    if store_id is None:
+        same_pair += (folded(PriceModel.supermarket, db.get_bind().dialect.name) == search_key(market_name),)
     previous = (await db.execute(select(PriceModel).where(*same_pair)
         .order_by(desc(PriceModel.created_at)).limit(1))).scalar_one_or_none()
     own_today = (await db.execute(select(PriceModel).where(
         *same_pair, PriceModel.user_id == current_user.id, PriceModel.created_at >= start_of_day
     ).order_by(desc(PriceModel.created_at)).limit(1))).scalar_one_or_none()
-    if own_today is not None and round(own_today.price, 2) == round(body.price, 2):
-        # Idempotent replay, including retries after an interrupted sync.
-        return _to_out(own_today, viewer_id=current_user.id, city_key=market.city_key if market else None)
     product = (await db.execute(select(ProductModel).where(ProductModel.barcode == body.barcode))).scalar_one_or_none()
+    if own_today is not None and round(own_today.price, 2) == round(body.price, 2):
+        # Legacy replay remains idempotent; a new client key is acknowledged atomically.
+        if body.client_key:
+            db.add(PriceContributionModel(user_id=current_user.id, client_key=body.client_key,
+                price_id=own_today.id, barcode=body.barcode, supermarket_id=store_id,
+                city_key=market.city_key if market else None, kind="confirmation", amount=body.price))
+            await db.commit()
+        return _to_out(own_today, product.image_url if product else None,
+                       viewer_id=current_user.id, city_key=market.city_key if market else None)
     image_url = image_url or (safe_image_url(product.image_url) if product else None)
     new_product = product is None or not is_identified_product_name(product.name, body.barcode)
 
     if own_today is not None:
+        kind = "correction"
         # Keep one current report per account, barcode and market per day. No extra XP.
         price = own_today
         price.product_name = product_name
@@ -340,6 +366,9 @@ async def register_price(
         if not (settings.supabase_url and (product.image_url or '').startswith(photo_base)):
             product.image_url = image_url or product.image_url
 
+    db.add(PriceContributionModel(user_id=current_user.id, client_key=body.client_key,
+        price_id=price.id, barcode=body.barcode, supermarket_id=store_id,
+        city_key=market.city_key if market else None, kind=kind, amount=body.price))
     await db.commit()
     _invalidate_stats()
     await db.refresh(price)
@@ -371,13 +400,19 @@ async def attach_price_photo(
         PriceModel.user_id == owner_id))).scalar_one_or_none()
     if price is None:
         raise HTTPException(404, "Preço não encontrado")
+    if price.image_url != image_url:
+        market = await db.get(SupermarketModel, price.supermarket_id) if price.supermarket_id else None
+        db.add(PriceContributionModel(user_id=owner_id, price_id=price.id, barcode=barcode or "",
+            supermarket_id=price.supermarket_id, city_key=market.city_key if market else None,
+            kind="photo", amount=price.price))
     price.image_url = image_url
     product = (await db.execute(select(ProductModel).where(ProductModel.barcode == barcode))).scalar_one_or_none()
     if product is not None:
         product.image_url = image_url
     await db.commit()
     await db.refresh(price)
-    return _to_out(price, viewer_id=owner_id)
+    market = await db.get(SupermarketModel, price.supermarket_id) if price.supermarket_id else None
+    return _to_out(price, viewer_id=owner_id, city_key=market.city_key if market else None)
 
 
 def _to_out(p: PriceModel, catalog_image: str | None = None, viewer_id: str | None = None, city_key: str | None = None) -> PriceOut:

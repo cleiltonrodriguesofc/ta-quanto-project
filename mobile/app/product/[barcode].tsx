@@ -1,5 +1,5 @@
 import { PRIMARY_BLUE } from '@/constants/colors';
-import { subscribePhotoPublished } from '@/utils/photoEvents';
+import { subscribePhotoPublished, subscribePriceSynced } from '@/utils/photoEvents';
 import { ProductImage } from '@/components/ProductImage';
 import { brl } from '@/utils/brasil';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
@@ -11,12 +11,12 @@ import {
 
     TouchableOpacity,
     ActivityIndicator,
-    Alert,
+    Alert, AppState,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Plus, MapPin, Clock, TrendingDown, TrendingUp, Check, X } from 'lucide-react-native';
 import { useKeepAwake } from 'expo-keep-awake';
-import { getLocalPrices, getProductByBarcode, refreshPricesByBarcode, savePriceEntry } from '@/utils/storage';
+import { getLocalPrices, getCachedProductByBarcode, getProductByBarcode, refreshPricesByBarcode, savePriceEntry } from '@/utils/storage';
 import { PriceEntry } from '@/types/price';
 import { Product } from '@/src/domain/entities';
 import { formatTimeAgo } from '@/utils/date';
@@ -44,11 +44,12 @@ export default function ProductDetailsScreen() {
 
     const [prices, setPrices] = useState<PriceEntry[]>([]);
     const [publishedPhoto,setPublishedPhoto]=useState<{barcode:string;uri:string}|null>(null);
-    useEffect(()=>subscribePhotoPublished((code,uri)=>{if(code===barcode){setPublishedPhoto({barcode:code,uri});setPrices(old=>old.map(price=>price.barcode===code?{...price,imageUrl:uri}:price));}}),[barcode]);
+    useEffect(()=>subscribePhotoPublished((code,uri)=>{if(code===barcode){setPublishedPhoto({barcode:code,uri});setPrices(old=>old.filter(price=>!(/^file:\/\//i.test(price.imageUrl||'') && price.userId===session?.userId)).map(price=>price.barcode===code?{...price,imageUrl:uri}:price));}}),[barcode, session?.userId]);
     const [catalogProduct, setCatalogProduct] = useState<Product | null>(null);
     const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [priceStatus, setPriceStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [lookupAttempt, setLookupAttempt] = useState(0);
+    const [retryingPhoto, setRetryingPhoto] = useState(false);
     const [isSavingPrice, setIsSavingPrice] = useState(false);
     const savingPrice = useRef(false);
     const [watchBusy, setWatchBusy] = useState(false);
@@ -75,6 +76,28 @@ export default function ProductDetailsScreen() {
 
     useFocusEffect(useCallback(() => {
         let active = true;
+        let busy = false;
+        const refresh = async () => {
+            if (busy) return;
+            busy = true;
+            try {
+                const shared = await refreshPricesByBarcode(barcode);
+                const local = await getLocalPrices(barcode);
+                if (!active) return;
+                const pending = local.filter(p => p.id.startsWith('price_') || /^file:\/\//i.test(p.imageUrl || ''));
+                setPrices([...new Map([...shared, ...pending].map(p => [p.id, p])).values()]);
+                setPriceStatus('ready');
+            } catch { /* Keep the currently displayed quotes on transient failure. */ }
+            finally { busy = false; }
+        };
+        const unsubscribe = subscribePriceSynced(code => { if (code === barcode) void refresh(); });
+        const poll = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, 45_000);
+        const appState = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
+        return () => { active = false; unsubscribe(); clearInterval(poll); appState.remove(); };
+    }, [barcode]));
+
+    useFocusEffect(useCallback(() => {
+        let active = true;
         setPrices([]);
         setPriceStatus('loading');
         void (async () => {
@@ -85,9 +108,12 @@ export default function ProductDetailsScreen() {
 
                 const sharedPrices = await refreshPricesByBarcode(barcode);
                 if (!active) return;
-                setPrices(current => [...new Map(
-                    [...current, ...sharedPrices].map(price => [price.id, price])
-                ).values()]);
+                // Re-read the pending queue, rather than retaining an old local copy after acknowledgement.
+                const latestLocal = await getLocalPrices(barcode);
+                if (!active) return;
+                const pending = latestLocal.filter(price => price.id.startsWith('price_') ||
+                    /^file:\/\//i.test(price.imageUrl || ''));
+                setPrices([...new Map([...sharedPrices, ...pending].map(price => [price.id, price])).values()]);
                 setPriceStatus('ready');
             } catch (error) {
                 if (!active) return;
@@ -102,7 +128,10 @@ export default function ProductDetailsScreen() {
         let active = true;
         setCatalogProduct(null);
         setCatalogStatus('loading');
-        void getProductByBarcode(barcode).then(product => {
+        void Promise.resolve(getCachedProductByBarcode(barcode)).then(product => {
+            if (active && product) { setCatalogProduct(product); setCatalogStatus('ready'); }
+        }).catch(() => {});
+        void getProductByBarcode(barcode, true).then(product => {
             if (!active) return;
             setCatalogProduct(product);
             setCatalogStatus('ready');
@@ -144,7 +173,7 @@ export default function ProductDetailsScreen() {
         productName: getIdentifiedProductName(mostRecent?.productName, barcode) ||
             getIdentifiedProductName(catalogProduct?.name, barcode),
         brand: mostRecent?.brand || catalogProduct?.brand,
-        imageUrl: localPhoto || (publishedPhoto?.barcode===barcode?publishedPhoto.uri:undefined) || sharedPhoto || catalogProduct?.imageUrl,
+        imageUrl: (publishedPhoto?.barcode===barcode?publishedPhoto.uri:undefined) || sharedPhoto || catalogProduct?.imageUrl || localPhoto,
     };
     const isSearching = catalogStatus === 'loading' || priceStatus === 'loading';
     const isLookingUpProduct = !productInfo.productName && isSearching;
@@ -390,7 +419,7 @@ export default function ProductDetailsScreen() {
                 ListHeaderComponent={
                     <>
                         <View style={styles.productCard}>
-                            <ProductImage uri={productInfo.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage} />} />
+                            <ProductImage barcode={barcode} uri={productInfo.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage} />} />
                             <View style={styles.productInfo}>
                                 <Text style={styles.productName}>
                                     {productInfo.productName || t(isLookingUpProduct ? 'looking_up_product' :
@@ -399,7 +428,16 @@ export default function ProductDetailsScreen() {
                                 {productInfo.brand && (
                                     <Text style={styles.productBrand}>{productInfo.brand}</Text>
                                 )}
-                                {!!localPhoto && <TouchableOpacity accessibilityRole="button" onPress={()=>{void import('@/utils/syncService').then(m=>m.syncOfflineData()).catch(()=>{});}}><Text style={{fontSize:12,color:PRIMARY_BLUE}}>Foto pendente · tentar enviar</Text></TouchableOpacity>}
+                                {!!localPhoto && <TouchableOpacity accessibilityRole="button" disabled={retryingPhoto} onPress={async()=>{
+                                    setRetryingPhoto(true);
+                                    try {
+                                        const { retryPendingUploads } = await import('@/utils/syncService');
+                                        const result = await retryPendingUploads();
+                                        setLookupAttempt(n => n + 1);
+                                        if (result.errors.length || result.pendingPhotos || result.pendingPrices) Alert.alert('Envio pendente', 'A foto ou o preço ainda não foi publicado. O aplicativo tentará novamente com internet.');
+                                    } catch { Alert.alert('Envio pendente', 'Não foi possível conectar. Vamos tentar novamente.'); }
+                                    finally { setRetryingPhoto(false); }
+                                }}><Text style={{fontSize:12,color:PRIMARY_BLUE}}>{retryingPhoto ? 'Enviando foto…' : 'Foto pendente · tentar enviar'}</Text></TouchableOpacity>}
                             </View>
                         </View>
 

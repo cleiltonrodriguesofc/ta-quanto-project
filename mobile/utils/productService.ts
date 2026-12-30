@@ -1,8 +1,9 @@
+import { matchesSearch, compareProducts } from './productSearch';
 import { getActiveRegion } from '@/utils/region';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
 import { lookupProductUseCase } from '@/src/application';
 import { Product } from '@/types/product';
-import { getLocalProducts, saveLocalProducts } from './storage';
+import { getLocalPrices, getLocalProducts, saveLocalProducts } from './storage';
 
 export const fetchProductMetadata = async (barcode: string): Promise<Product | null> => {
   const result = await lookupProductUseCase.execute(barcode);
@@ -19,10 +20,8 @@ export const fetchProductMetadata = async (barcode: string): Promise<Product | n
 
 export const searchProductsLocally = async (query: string): Promise<Product[]> => {
   const products = await getLocalProducts();
-  const lower = query.toLowerCase();
-  return products.filter(
-    p => p.name.toLowerCase().includes(lower) || p.barcode.includes(query),
-  );
+  return products.filter(p => matchesSearch(query, p.name, p.brand, p.barcode))
+    .sort((a, b) => compareProducts(a.name, b.name, a.barcode, b.barcode));
 };
 
 export const addProductToLocalCache = async (product: Product): Promise<void> => {
@@ -31,7 +30,7 @@ export const addProductToLocalCache = async (product: Product): Promise<void> =>
   let updated: Product[];
   if (existingIndex >= 0) {
     updated = [...products];
-    updated[existingIndex] = product;
+    updated[existingIndex] = { ...products[existingIndex], ...product, imageUrl: product.imageUrl || products[existingIndex].imageUrl };
   } else {
     updated = [...products, product];
   }
@@ -45,15 +44,25 @@ export const getProducts = async (query = '', offset = 0): Promise<Product[]> =>
     const { data } = await apiClient.get('/api/v1/prices/current-products', {
       params: { q: query, offset, limit: PRODUCT_PAGE_SIZE }, timeout: 12000,
     });
-    return data.map((p: any) => ({
+    const products: Product[] = data.map((p: any) => ({
       barcode: p.barcode, name: p.product_name, brand: p.brand, imageUrl: p.image_url,
       bestPrice: p.price, supermarket: p.supermarket, createdAt: p.created_at,
     }));
+    return products;
   } catch {
-    const products = await getLocalProducts();
-    const lower = query.trim().toLowerCase();
-    return products.filter(p => p.name.toLowerCase().includes(lower) ||
-      p.brand?.toLowerCase().includes(lower) || p.barcode.includes(lower))
+    const [catalog, prices] = await Promise.all([getLocalProducts(), getLocalPrices()]);
+    const productsByCode = new Map(catalog.map(p => [p.barcode, p]));
+    for (const price of prices) {
+      if (!price.barcode) continue;
+      const existing = productsByCode.get(price.barcode);
+      productsByCode.set(price.barcode, {
+        ...existing, barcode: price.barcode, name: price.productName, brand: price.brand || existing?.brand,
+        imageUrl: price.imageUrl || existing?.imageUrl, createdAt: price.timestamp,
+      });
+    }
+    const products = [...productsByCode.values()];
+    return products.filter(p => matchesSearch(query, p.name, p.brand, p.barcode))
+      .sort((a, b) => compareProducts(a.name, b.name, a.barcode, b.barcode))
       .slice(offset, offset + PRODUCT_PAGE_SIZE)
       .map(p => getActiveRegion() ? {...p, bestPrice: undefined, supermarket: undefined, avgPrice: undefined} : p);
   }

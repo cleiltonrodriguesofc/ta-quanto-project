@@ -13,7 +13,7 @@ export class ApiPriceRepository implements IPriceRepository {
       supermarket: data.supermarket,
       supermarketId: data.supermarket_id || undefined, cityKey: data.city_key || undefined,
       brand: data.brand,
-      imageUrl: data.image_url,
+      imageUrl: data.image_url || data.imageUrl || undefined,
       timestamp: data.created_at,
       userId: data.user_id,
       location: (data.latitude && data.longitude) ? {
@@ -39,6 +39,17 @@ export class ApiPriceRepository implements IPriceRepository {
     }
   }
 
+  // Fetch current quotes from this supermarket, not the latest 100 city-wide reports.
+  async getCurrentBySupermarket(name: string): Promise<Price[]> {
+    const result: Price[] = [];
+    const limit = 100;
+    for (let offset = 0; ; offset += limit) {
+      const response = await apiClient.get<any[]>('/api/v1/prices/current-products', { params: { supermarket: name, limit, offset } });
+      result.push(...response.data.map(p => this.mapToPrice(p)));
+      if (response.data.length < limit) return result;
+    }
+  }
+
   async getByUser(userId: string): Promise<Price[]> {
     try {
       const response = await apiClient.get<any[]>(`/api/v1/prices/user/${encodeURIComponent(userId)}`);
@@ -53,6 +64,7 @@ export class ApiPriceRepository implements IPriceRepository {
     try {
       const response = await apiClient.post<any>('/api/v1/prices/', {
         owner_user_id: price.userId,
+        client_key: 'id' in price && typeof price.id === 'string' ? price.id : undefined,
         product_name: price.productName || '',
         barcode: price.barcode,
         price: price.price,
@@ -73,7 +85,7 @@ export class ApiPriceRepository implements IPriceRepository {
 
   async attachPhoto(priceId: string, uri: string): Promise<Price> {
     const image = await readProductPhoto(uri);
-    const response = await apiClient.post(`/api/v1/prices/${encodeURIComponent(priceId)}/photo`, { image }, { timeout: 25000 });
+    const response = await apiClient.post(`/api/v1/prices/${encodeURIComponent(priceId)}/photo`, { image }, { timeout: 65000 });
     return this.mapToPrice(response.data);
   }
 

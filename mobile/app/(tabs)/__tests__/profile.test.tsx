@@ -25,7 +25,7 @@ jest.mock('@/src/application', () => ({
 jest.mock('@/src/infrastructure/storage', () => ({
     asyncStoragePriceRepository: { getPending: jest.fn() },
 }));
-jest.mock('@/utils/syncService', () => ({ syncOfflineData: jest.fn() }));
+jest.mock('@/utils/syncService', () => ({ retryPendingUploads: jest.fn() }));
 jest.mock('react-i18next', () => {
     const t = (key: string) => key;
     return { useTranslation: () => ({ t, i18n: { language: 'pt-BR' } }) };

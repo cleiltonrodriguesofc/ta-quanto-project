@@ -1,4 +1,5 @@
-import { subscribePhotoPublished } from '@/utils/photoEvents';
+import { subscribePhotoPublished, subscribePriceSynced } from '@/utils/photoEvents';
+import { ProductImage } from '@/components/ProductImage';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { brl } from '@/utils/brasil';
 import React, { useState, useCallback, useEffect } from 'react';
@@ -9,7 +10,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
-  ActivityIndicator,
+  ActivityIndicator, AppState,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ScanBarcode, Package, Trophy, ChevronRight, ShoppingCart } from 'lucide-react-native';
@@ -19,12 +20,9 @@ import { apiClient } from '@/src/infrastructure/api/apiClient';
 import { PriceEntry } from '@/types/price';
 import { useTranslation } from 'react-i18next';
 
-function RecentProductImage({ imageUrl }: { imageUrl?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (imageUrl && !failed) {
-    return <Image source={{ uri: imageUrl }} style={styles.activityImage} resizeMode="contain" onError={() => setFailed(true)} />;
-  }
-  return <View style={styles.placeholderActivityImage}><Package size={22} color="#94A3B8" /></View>;
+function RecentProductImage({ imageUrl, barcode }: { imageUrl?: string; barcode?: string }) {
+  return <ProductImage barcode={barcode} uri={imageUrl} style={styles.activityImage}
+    fallback={<View style={styles.placeholderActivityImage}><Package size={22} color="#94A3B8" /></View>} />;
 }
 
 export default function HomeScreen() {
@@ -37,13 +35,14 @@ export default function HomeScreen() {
   const [recentPrices, setRecentPrices] = useState<PriceEntry[]>([]);
   useEffect(()=>subscribePhotoPublished((barcode,uri)=>setRecentPrices(old=>old.map(p=>p.barcode===barcode?{...p,imageUrl:uri}:p))),[]);
 
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
   // Recarrega ao voltar do cadastro ou trocar de aba, sem duplicar produtos.
   useFocusEffect(useCallback(() => {
     let active = true;
-    setStatus('loading');
-    setStatsStatus('loading');
+    setStatus(old => old === 'ready' ? old : 'loading');
+    setStatsStatus(old => old === 'ready' ? old : 'loading');
     let remoteRecentLoaded = false;
     void (async () => {
       try {
@@ -77,7 +76,7 @@ export default function HomeScreen() {
           seenProducts.add(key);
           return true;
         });
-        setRecentPrices(uniqueRecent.slice(0, 3));
+        setRecentPrices(previous => uniqueRecent.length ? uniqueRecent.slice(0, 3) : previous);
         setStatus('ready');
       } catch (error) {
         if (!active) return;
@@ -102,11 +101,15 @@ export default function HomeScreen() {
         // Local prices remain available while offline or while the API restarts.
       }
     })();
-    return () => { active = false; };
-  }, []));
+    const refresh = () => setRefreshVersion(v => v + 1);
+    const unsubscribe = subscribePriceSynced(refresh);
+    const poll = setTimeout(() => { if (AppState.currentState === 'active') refresh(); }, 45_000);
+    const appState = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
+    return () => { active = false; unsubscribe(); clearTimeout(poll); appState.remove(); };
+  }, [refreshVersion]));
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false} overScrollMode="never" bounces={false}>
       <View style={styles.header}>
         <View style={styles.brandHeader}>
           <Text accessibilityRole="header" style={styles.title}>Tá Quanto aí?</Text>
@@ -164,7 +167,7 @@ export default function HomeScreen() {
               onPress={() => router.push(`/product/${price.barcode}`)}
             >
               <View style={styles.activityContent}>
-                <RecentProductImage key={price.imageUrl || ''} imageUrl={price.imageUrl} />
+                <RecentProductImage key={price.imageUrl || ''} barcode={price.barcode} imageUrl={price.imageUrl} />
                 <View style={styles.activityInfo}>
                   <View style={styles.activityHeader}>
                     <Text
