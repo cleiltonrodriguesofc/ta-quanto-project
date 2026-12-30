@@ -15,7 +15,8 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.database.models import FeedbackModel, PriceModel, UserModel
+from app.core.infrastructure.database.models import FeedbackModel, PriceModel, ProductModel, UserModel
+from app.core.infrastructure.image_urls import safe_image_url
 from app.core.infrastructure.auth.dependencies import get_current_user
 from app.core.infrastructure.auth.rate_limit import limit_auth
 from app.core.application.use_cases.users.delete_account import delete_account
@@ -31,6 +32,7 @@ class ContributionOut(BaseModel):
     price: float
     supermarket: str
     created_at: datetime
+    image_url: Optional[str] = None
 
 
 class UserProfileOut(BaseModel):
@@ -231,8 +233,11 @@ async def _to_out(u: UserModel, db: AsyncSession) -> UserProfileOut:
     while cursor.isoformat() in day_strings:
         streak += 1
         cursor -= timedelta(days=1)
-    recent = (await db.execute(select(PriceModel).where(PriceModel.user_id == u.id)
-        .order_by(desc(PriceModel.created_at), desc(PriceModel.id)).limit(10))).scalars().all()
+    # Reuse the canonical national product photo without a request per contribution.
+    recent = (await db.execute(select(PriceModel, ProductModel.image_url)
+        .outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
+        .where(PriceModel.user_id == u.id)
+        .order_by(desc(PriceModel.created_at), desc(PriceModel.id)).limit(10))).all()
     badges = []
     if contributions >= 1:
         badges.append("first_share")
@@ -250,5 +255,6 @@ async def _to_out(u: UserModel, db: AsyncSession) -> UserProfileOut:
         recent_contributions=[ContributionOut(
             id=str(row.id), product_name=row.product_name, barcode=row.barcode,
             price=row.price, supermarket=row.supermarket, created_at=row.created_at,
-        ) for row in recent],
+            image_url=safe_image_url(catalog_image) or safe_image_url(row.image_url),
+        ) for row, catalog_image in recent],
     )

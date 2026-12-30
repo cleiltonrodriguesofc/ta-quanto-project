@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, waitFor, fireEvent, act } from '@testing-library/react-native';
+import { render, waitFor, fireEvent, act, within } from '@testing-library/react-native';
 import HomeScreen from '../index';
 import * as storage from '@/utils/storage';
 import { apiClient } from '@/src/infrastructure/api/apiClient';
@@ -70,9 +70,12 @@ describe('HomeScreen', () => {
   it('should render home screen correctly', async () => {
     mockStorage.getStoredPrices.mockResolvedValue([]);
 
-    const { getByText } = await renderHomeScreen();
+    const screen = await renderHomeScreen();
+    const { getByText } = screen;
 
     expect(getByText('Tá Quanto aí?')).toBeTruthy();
+    // Keep the blue title outside the scroll area so it stays attached to the selector bar.
+    expect(within(screen.getByTestId('home-scroll-content')).queryByText('Tá Quanto aí?')).toBeNull();
     expect(getByText('home_welcome')).toBeTruthy();
 
     await waitFor(() => {

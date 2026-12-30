@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { publishPhoto, publishPriceSynced } from '@/utils/photoEvents';
 import ProfileScreen from '../profile';
 import { getUserProfileUseCase, saveUserProfileUseCase } from '@/src/application';
 import { asyncStoragePriceRepository } from '@/src/infrastructure/storage';
@@ -36,7 +37,7 @@ const user: User = {
     joinedDate: '2026-12-01T00:00:00Z', points: 130, level: 3,
     stats: { pricesShared: 14, productsContributed: 8, supermarketsContributed: 4, streakDays: 2, totalSavings: 0, rank: 0 },
     settings: { notifications: true, darkMode: false }, badges: ['first_share', 'contributor'],
-    recentActivity: [{ id: 'one', productName: 'Café', price: 9.5, supermarket: 'Mercado A', timestamp: '2026-12-18T12:00:00Z' }],
+    recentActivity: [{ id: 'one', productName: 'Café', price: 9.5, supermarket: 'Mercado A', timestamp: '2026-12-18T12:00:00Z', barcode: '789123', imageUrl: 'https://example.com/cafe.jpg' }],
 };
 
 describe('ProfileScreen', () => {
@@ -58,7 +59,18 @@ describe('ProfileScreen', () => {
         expect(screen.getByText('14')).toBeTruthy();
         expect(screen.getByText('8')).toBeTruthy();
         expect(screen.getByText('Café')).toBeTruthy();
+        expect(screen.getByTestId('profile-product-image-one').props.source.uri).toBe('https://example.com/cafe.jpg');
         expect(screen.queryByText('profile_cached')).toBeNull();
+    });
+
+    it('shows a published product photo and refreshes the history after synchronization', async () => {
+        const oldUser = { ...user, recentActivity: [{ ...user.recentActivity![0], imageUrl: undefined }] };
+        jest.mocked(getUserProfileUseCase.executeWithStatus).mockResolvedValueOnce({ user: oldUser, source: 'server' });
+        const screen = await render(<ProfileScreen />);
+        await waitFor(() => expect(screen.getByText('Café')).toBeTruthy());
+        await act(async () => { publishPhoto('789123', 'https://example.com/cafe.jpg'); publishPriceSynced('789123'); });
+        expect(screen.getByTestId('profile-product-image-one').props.source.uri).toBe('https://example.com/cafe.jpg');
+        await waitFor(() => expect(getUserProfileUseCase.executeWithStatus).toHaveBeenCalledTimes(2), {timeout: 2000});
     });
 
     it('labels cached data and does not claim the server is up to date', async () => {
