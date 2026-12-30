@@ -199,14 +199,19 @@ async def get_recent_products(db: AsyncSession = Depends(get_db), viewer: UserMo
     barcode = func.nullif(func.trim(PriceModel.barcode), "")
     key = case((barcode.is_not(None), literal("gtin:") + barcode),
                else_=literal("name:") + func.lower(func.trim(PriceModel.product_name)))
+    # A cotação mais recente por produto e supermercado, de qualquer usuário.
+    # Evita que confirmações/histórico da mesma loja ocupem vários cartões,
+    # mas não esconde preços recentes do mesmo produto em outras lojas.
+    store_key = func.coalesce(func.cast(PriceModel.supermarket_id, String),
+                              func.lower(func.trim(PriceModel.supermarket)))
     ranked = select(PriceModel.id.label("id"), func.row_number().over(
-        partition_by=key, order_by=(PriceModel.created_at.desc(), PriceModel.id.desc())
+        partition_by=(key, store_key), order_by=(PriceModel.created_at.desc(), PriceModel.id.desc())
     ).label("position")).where(price_region(city)).subquery()
     rows = (await db.execute(select(PriceModel, ProductModel.image_url)
         .join(ranked, ranked.c.id == PriceModel.id)
         .outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
         .where(ranked.c.position == 1)
-        .order_by(PriceModel.created_at.desc(), PriceModel.id.desc()).limit(3))).all()
+        .order_by(PriceModel.created_at.desc(), PriceModel.id.desc()).limit(5))).all()
     return [_to_out(price, image, viewer_id=viewer.id if viewer else None, city_key=city) for price, image in rows]
 
 
