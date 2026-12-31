@@ -69,7 +69,17 @@ jobs:
 
       - name: Check API import in the deployment image
         run: |
-          docker build -t taquanto-backend .
+          set -o pipefail
+          log="$RUNNER_TEMP/backend-docker-build.log"
+          if ! docker build -t taquanto-backend . 2>&1 | tee "$log"; then
+            # Retry the same official Python image through Docker Hub only when
+            # the public ECR mirror is rate limited; actual build errors still fail.
+            if grep -Eqi '429 Too Many Requests|toomanyrequests|rate limit' "$log"; then
+              docker build --build-arg PYTHON_BASE=docker.io/library/python:3.11-slim -t taquanto-backend .
+            else
+              exit 1
+            fi
+          fi
           docker run --rm -e DATABASE_URL -e JWT_SECRET_KEY taquanto-backend python -c "from app.main import app; assert app"
           docker run --rm -e DATABASE_URL -e JWT_SECRET_KEY taquanto-backend python -m scripts.check_ocr
 
