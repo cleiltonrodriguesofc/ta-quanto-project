@@ -10,10 +10,13 @@ import {
     TextInput,
     RefreshControl,
     ActivityIndicator,
+    Modal,
     } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Store, Search, MapPin } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { CityPicker } from '@/components/CityPicker';
+import { CityRegion } from '@/utils/region';
 import { useRegion } from '@/context/RegionContext';
 import { Supermarket } from '@/types/supermarket';
 import { createSupermarket, getSupermarkets } from '@/utils/supermarketService';
@@ -31,14 +34,20 @@ export default function SupermarketsScreen() {
     const [name, setName] = useState('');
     const [address, setAddress] = useState('');
     const [saving, setSaving] = useState(false);
+    const [registrationCity, setRegistrationCity] = useState<CityRegion | null>(city);
+    const [choosingCity, setChoosingCity] = useState(false);
 
     const saveSupermarket = async () => {
-        if (!name.trim() || saving) return;
+        if (!name.trim() || saving || !registrationCity?.ibgeCode) return;
         setSaving(true);
         try {
-            const market = await createSupermarket(name, address);
-            setSupermarkets(current => [...current.filter(item => item.id !== market.id), market]
-                .sort((first, second) => first.name.localeCompare(second.name)));
+            const market = await createSupermarket(name, address, registrationCity);
+            if (registrationCity.key === city?.key) {
+                setSupermarkets(current => [...current.filter(item => item.id !== market.id), market]
+                    .sort((first, second) => first.name.localeCompare(second.name)));
+            } else {
+                Alert.alert('Supermercado cadastrado', 'Esta unidade aparecerá ao selecionar ' + registrationCity.name + ' (' + registrationCity.uf + ') como cidade de compras.');
+            }
             setSearchQuery('');
             setName('');
             setAddress('');
@@ -124,6 +133,9 @@ export default function SupermarketsScreen() {
             </View>
 
             <View style={styles.registration}>
+                <Modal visible={choosingCity} animationType="slide" onRequestClose={()=>setChoosingCity(false)}>
+                    <CityPicker initialCity={registrationCity} onSelectCity={setRegistrationCity} onClose={()=>setChoosingCity(false)}/>
+                </Modal>
                 <TouchableOpacity accessibilityRole="button" style={styles.registerButton}
                     onPress={() => router.push('/map-supermarkets')}>
                     <Text style={styles.registerButtonText}>Buscar no mapa</Text>
@@ -131,7 +143,10 @@ export default function SupermarketsScreen() {
                 {showForm ? (
                     <>
                         <Text style={styles.formHeading}>Cadastrar supermercado</Text>
-                        {city && <Text style={styles.formHint}>Cidade: {city.name} - {city.uf}</Text>}
+                        <Text style={styles.formLabel}>Município do supermercado *</Text>
+                        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Selecionar cidade do supermercado" disabled={saving} onPress={()=>setChoosingCity(true)} style={styles.formInput}>
+                            <Text style={styles.formHint}>{registrationCity?.ibgeCode ? registrationCity.name + ' - ' + registrationCity.uf : 'Selecionar estado e município'}</Text>
+                        </TouchableOpacity>
                         <Text style={styles.formLabel}>Nome do supermercado *</Text>
                         <TextInput
                             style={styles.formInput}
@@ -155,10 +170,10 @@ export default function SupermarketsScreen() {
                             editable={!saving}
                         />
                         <TouchableOpacity
-                            style={[styles.registerButton, (!name.trim() || saving) && styles.disabledButton]}
+                            style={[styles.registerButton, (!name.trim() || saving || !registrationCity?.ibgeCode) && styles.disabledButton]}
                             accessibilityRole="button"
                             onPress={saveSupermarket}
-                            disabled={!name.trim() || saving}
+                            disabled={!name.trim() || saving || !registrationCity?.ibgeCode}
                         >
                             {saving ? <ActivityIndicator color="#FFFFFF" /> : (
                                 <Text style={styles.registerButtonText}>{t('save')}</Text>
@@ -174,7 +189,7 @@ export default function SupermarketsScreen() {
                     </>
                 ) : (
                     <TouchableOpacity accessibilityRole="button" style={styles.registerButton}
-                        onPress={() => setShowForm(true)} disabled={loading}>
+                        onPress={() => { setRegistrationCity(city); setShowForm(true); }} disabled={loading}>
                         <Text style={styles.registerButtonText}>{t('register_supermarket')}</Text>
                     </TouchableOpacity>
                 )}

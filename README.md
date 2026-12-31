@@ -332,3 +332,7 @@ Prices shown by TáQuanto? are observations supplied by users or previously reco
 ---
 
 **TáQuanto? — Better grocery decisions through shared, continually updated price information.**
+
+### Municipality selection
+
+The app uses a two-step UF/municipality selector (all 27 Brazilian UFs), with optional accent-insensitive search and official IBGE codes. Supermarket registration defaults to the active municipality and can select another official municipality without changing the active shopping city. The existing municipality API persists official lists per UF in PostgreSQL, reuses them after a restart, and falls back to the last successful list when IBGE is unavailable. Mobile lists are cached per UF in AsyncStorage. New states are loaded on demand; selecting an uncached state requires an initial connection.

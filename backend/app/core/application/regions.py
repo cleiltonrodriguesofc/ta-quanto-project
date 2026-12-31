@@ -28,34 +28,72 @@ REGION_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*:[A-Z]{2}$"
 # Official municipality reference: cache only validated data; no user coordinates are sent.
 import asyncio
 import time
+import logging
+from datetime import datetime
+from sqlalchemy.exc import SQLAlchemyError
+from app.core.infrastructure.database.session import AsyncSessionLocal
+from app.core.infrastructure.database.models import MunicipalityCacheModel
 import httpx
 from fastapi import HTTPException
 
 _UF_NUMBERS = dict(zip("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(),
                        "12 27 16 13 29 23 53 32 52 21 51 50 31 15 25 41 26 22 33 24 43 11 14 42 35 28 17".split()))
 _cache = {}
-_lock = asyncio.Lock()
+_locks = {uf: asyncio.Lock() for uf in STATES}
+_TTL = 86400
+_logger = logging.getLogger(__name__)
+
+
+async def _read_persisted(uf):
+    try:
+        async with AsyncSessionLocal() as db:
+            row = await db.get(MunicipalityCacheModel, uf)
+            if row and row.rows:
+                age = max(0, (datetime.utcnow() - row.fetched_at).total_seconds())
+                return (time.monotonic() - age, row.rows)
+    except SQLAlchemyError:
+        _logger.warning("Municipality cache read unavailable for %s", uf)
+    return None
+
+
+async def _persist(uf, rows):
+    try:
+        async with AsyncSessionLocal() as db:
+            await db.merge(MunicipalityCacheModel(uf=uf, rows=rows, fetched_at=datetime.utcnow()))
+            await db.commit()
+    except SQLAlchemyError:
+        # An external API response is still usable if a cache write fails.
+        _logger.warning("Municipality cache write unavailable for %s", uf)
+
 
 async def municipalities(uf: str):
     uf = uf.strip().upper()
     if uf not in STATES:
         raise HTTPException(422, "UF inválida.")
-    async with _lock:
+    async with _locks[uf]:
         cached = _cache.get(uf)
-        if cached and time.monotonic() - cached[0] < 86400:
+        if not cached:
+            cached = await _read_persisted(uf)
+            if cached:
+                _cache[uf] = cached
+        if cached and time.monotonic() - cached[0] < _TTL:
             return cached[1]
         try:
             async with httpx.AsyncClient(timeout=8, follow_redirects=False) as client:
                 response = await client.get(f"https://servicodados.ibge.gov.br/api/v1/localidades/estados/{_UF_NUMBERS[uf]}/municipios")
                 response.raise_for_status()
                 data = response.json()
+            if not isinstance(data, list):
+                raise ValueError("invalid municipality reference")
             rows = [{"id": str(row["id"]), "name": row["nome"], "uf": uf, "key": city_key(row["nome"], uf)}
                     for row in data if re.fullmatch(r"\d{7}", str(row["id"])) and str(row["id"]).startswith(_UF_NUMBERS[uf])]
-            if not rows:
-                raise ValueError("empty municipality reference")
+            if not rows or len(rows) != len(data) or len({row["id"] for row in rows}) != len(rows):
+                raise ValueError("invalid municipality reference")
+            rows.sort(key=lambda row: row["key"])
             _cache[uf] = (time.monotonic(), rows)
+            await _persist(uf, rows)
             return rows
-        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError):
             if cached:
                 return cached[1]
             raise HTTPException(503, "Consulta de municípios do IBGE indisponível. Tente novamente.") from None

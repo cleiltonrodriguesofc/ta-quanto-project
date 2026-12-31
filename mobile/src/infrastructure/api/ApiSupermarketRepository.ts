@@ -4,7 +4,7 @@ import { getActiveRegion } from '@/utils/region';
 import { apiClient } from './apiClient';
 
 const fromApi = (s: any): Supermarket => ({ ...s, cityKey: s.city_key || undefined, cityName: s.city_name || undefined,
-  stateCode: s.state_code || undefined, location: s.latitude != null && s.longitude != null ? {latitude:s.latitude,longitude:s.longitude} : undefined });
+  stateCode: s.state_code || undefined, municipalityCode: s.municipality_code || undefined, location: s.latitude != null && s.longitude != null ? {latitude:s.latitude,longitude:s.longitude} : undefined });
 export class ApiSupermarketRepository implements ISupermarketRepository {
   async getAll(): Promise<Supermarket[]> {
     try {
@@ -21,7 +21,7 @@ export class ApiSupermarketRepository implements ISupermarketRepository {
       const city = getActiveRegion();
       const response = await apiClient.post<Supermarket>('/api/v1/supermarkets/', {
         name: supermarket.name, address: supermarket.address, city_name: supermarket.cityName || city?.name,
-        state_code: supermarket.stateCode || city?.uf, municipality_code: city?.ibgeCode, latitude: supermarket.location?.latitude, longitude: supermarket.location?.longitude
+        state_code: supermarket.stateCode || city?.uf, municipality_code: supermarket.municipalityCode || ((!supermarket.cityName && !supermarket.stateCode) ? city?.ibgeCode : undefined), latitude: supermarket.location?.latitude, longitude: supermarket.location?.longitude
       });
       return fromApi(response.data);
     } catch (error) {
