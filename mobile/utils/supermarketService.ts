@@ -6,6 +6,7 @@ import {
 import { Supermarket } from '@/types/supermarket';
 import { apiSupermarketRepository } from '@/src/infrastructure/api';
 import { getLocalSupermarkets } from './storage';
+import { CityRegion } from './region';
 
 export async function fetchSupermarkets(): Promise<Supermarket[]> {
   try {
@@ -37,9 +38,10 @@ export async function getSupermarketById(id: string | number): Promise<Supermark
 /** Alias utilizado pelas telas — equivale a fetchSupermarkets */
 export const getSupermarkets = fetchSupermarkets;
 
-export async function createSupermarket(name: string, address?: string): Promise<Supermarket> {
+export async function createSupermarket(name: string, address?: string, region?: CityRegion): Promise<Supermarket> {
   return apiSupermarketRepository.add({
     name: name.trim(),
     address: address?.trim() || undefined,
+    ...(region ? { cityName: region.name, stateCode: region.uf, municipalityCode: region.ibgeCode } : {}),
   });
 }

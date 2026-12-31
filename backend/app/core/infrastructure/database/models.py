@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from sqlalchemy import (
     String, Float, Integer, Boolean, DateTime, ForeignKey, Text,
-    UniqueConstraint,
+    UniqueConstraint, JSON,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
@@ -74,6 +74,15 @@ class SupermarketModel(Base):
     municipality_code: Mapped[str | None] = mapped_column(String(7), nullable=True, index=True)
 
     prices: Mapped[list["PriceModel"]] = relationship(back_populates="supermarket_ref")
+
+
+class MunicipalityCacheModel(Base):
+    """Official IBGE reference, persisted per UF across backend restarts."""
+    __tablename__ = "municipality_cache"
+
+    uf: Mapped[str] = mapped_column(String(2), primary_key=True)
+    rows: Mapped[list[dict]] = mapped_column(JSON, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
 class OsmSupermarketSource(Base):

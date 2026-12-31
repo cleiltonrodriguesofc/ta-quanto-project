@@ -9,6 +9,7 @@ export interface Supermarket {
   cityKey?: string;
   cityName?: string;
   stateCode?: string;
+  municipalityCode?: string;
   type?: string;
   address?: string;
   location?: SupermarketLocation;
