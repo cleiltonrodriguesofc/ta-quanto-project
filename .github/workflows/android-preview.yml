@@ -66,7 +66,7 @@ jobs:
             exit 1
           fi
           npm run build:apk | tee "$RUNNER_TEMP/taquanto-build.txt"
-      - name: Record verified APK link and version for approval
+      - name: Record verified APK link and version
         run: |
           node --input-type=module <<'JS'
           import {readFileSync, writeFileSync, appendFileSync} from 'node:fs';
@@ -79,10 +79,68 @@ jobs:
           const digest = createHash('sha256').update(readFileSync('dist/apk/' + filename)).digest('hex');
           const info = {version, url: match[1], filename, sha256: digest, commit: process.env.GITHUB_SHA, built_at: new Date().toISOString()};
           writeFileSync('../android-release.json', JSON.stringify(info, null, 2) + '\n');
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## APK Android ' + version + '\n\n[Download APK](' + info.url + ')\n\nSHA-256: `' + digest + '`\n\nAwaiting release approval; the public website has not changed.\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## APK Android ' + version + '\n\n[Download APK](' + info.url + ')\n\nSHA-256: `' + digest + '`\n\nValidated APK; publication status appears in the publish job.\n');
           JS
       - uses: actions/upload-artifact@v4
         with:
           name: android-release-metadata
           path: android-release.json
           retention-days: 14
+
+  # Only the publication job receives write access, using the short-lived
+  # repository token. No Render, database, storage or Expo secret is needed.
+  publish:
+    needs: [validate, build]
+    if: startsWith(github.ref, 'refs/heads/build/android-preview-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-release-metadata
+          path: release
+      - name: Publish verified metadata to the website release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const branch = 'release/android-preview';
+          const path = 'android-release.json';
+          const endpoint = 'repos/' + process.env.GITHUB_REPOSITORY + '/contents/' + path;
+          const candidate = JSON.parse(readFileSync('release/android-release.json', 'utf8'));
+          const valid = info => info &&
+            typeof info.version === 'string' && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(info.version) &&
+            typeof info.url === 'string' && /^https:\/\/expo\.dev\/artifacts\/eas\/[A-Za-z0-9_-]+\.apk$/.test(info.url) &&
+            info.filename === 'taquanto_v' + info.version + '.apk' &&
+            typeof info.sha256 === 'string' && /^[0-9a-f]{64}$/.test(info.sha256) &&
+            typeof info.commit === 'string' && /^[0-9a-f]{40}$/.test(info.commit) &&
+            typeof info.built_at === 'string' && Number.isFinite(Date.parse(info.built_at));
+          if (!valid(candidate) || candidate.commit !== process.env.GITHUB_SHA) {
+            throw new Error('Invalid Android release metadata or mismatched build commit');
+          }
+          const gh = (args, input) => JSON.parse(execFileSync('gh', ['api', ...args], {
+            encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'inherit']
+          }));
+          const existing = gh([endpoint, '--method', 'GET', '-f', 'ref=' + branch]);
+          const previous = JSON.parse(Buffer.from(existing.content, 'base64').toString('utf8'));
+          if (!valid(previous)) throw new Error('Existing release metadata is invalid; not overwriting');
+          const compare = (a, b) => {
+            const x = a.version.split('.').map(Number), y = b.version.split('.').map(Number);
+            for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+            return Date.parse(a.built_at) - Date.parse(b.built_at);
+          };
+          if (compare(candidate, previous) <= 0) {
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Website already has this or a newer Android build.\n');
+          } else {
+            gh([endpoint, '--method', 'PUT', '--input', '-'], JSON.stringify({
+              message: 'Publish Android preview ' + candidate.version,
+              branch, sha: existing.sha,
+              content: Buffer.from(JSON.stringify(candidate, null, 2) + '\n').toString('base64'),
+            }));
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              'Published Android ' + candidate.version + ' for the website.\n\n[Download APK](' + candidate.url + ')\n');
+          }
+          JS

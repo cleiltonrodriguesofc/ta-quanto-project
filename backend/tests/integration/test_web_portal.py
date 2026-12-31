@@ -16,6 +16,10 @@ from tests.conftest import _register_user
 async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
     monkeypatch.setattr(settings, "admin_web_username", "")
     monkeypatch.setattr(settings, "admin_web_password_hash", "")
+    async def current_release():
+        return {"version": "1.2.3", "url": "https://expo.dev/artifacts/eas/test-release.apk"}
+    from app.core.infrastructure.android_release import android_release_feed
+    monkeypatch.setattr(android_release_feed, "current", current_release)
     site = await client.get("/site")
     assert site.status_code == 200
     assert "Cleilton Rodrigues" in site.text
@@ -43,10 +47,10 @@ async def test_landing_is_public_and_admin_disabled(client, monkeypatch):
         assert f'href="/web-assets/portal.css?v={css_version}"' in page.text
     assert ".guide-hero" in css_response.text
     assert "prefers-reduced-motion" in css_response.text
-    apk_url = "https://expo.dev/artifacts/eas/UGQVtbklq9ik6U-8Wd79Ej60SeAuTh8_fvB6S7jiLmk.apk"
+    apk_url = "https://expo.dev/artifacts/eas/test-release.apk"
     assert site.text.count(f'href="{apk_url}"') == 2
     assert "Baixar para Android" in site.text
-    assert "Versão 1.0.1 · APK Android · Em testes" in site.text
+    assert "Versão 1.2.3 · APK Android · Em testes" in site.text
     assert f'href="{apk_url}"' in guide.text
     assert "Como usar o" in guide.text
     for anchor in ("conta", "consulta", "contribuir", "compras"):

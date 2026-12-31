@@ -16,6 +16,7 @@ from app.core.application.regions import official_municipality
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.infrastructure.android_release import android_release_feed
 from app.core.infrastructure.auth.rate_limit import limit_auth
 from app.core.application.use_cases.users.delete_account import delete_account
 from app.core.presentation.routers.auth import find_user, normalize_email, password_matches
@@ -117,12 +118,12 @@ def login_form(request, *, error=None, status=200):
 
 @router.get("/site", response_class=HTMLResponse)
 async def landing():
-    return render("landing.html")
+    return render("landing.html", apk_release=await android_release_feed.current())
 
 
 @router.get("/site/como-usar", response_class=HTMLResponse)
 async def usage_guide():
-    return render("guide.html")
+    return render("guide.html", apk_release=await android_release_feed.current())
 
 
 @router.get("/site/privacidade", response_class=HTMLResponse)
