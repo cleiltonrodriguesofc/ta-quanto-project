@@ -25,6 +25,6 @@ export const Alert = {
   alert(...args: Parameters<typeof NativeAlert.alert>) {
     if (!present) { NativeAlert.alert(...args); return; }
     const [title, message, buttons, options] = args;
-    present({ title, message, buttons: buttons?.length ? buttons : [{ text: 'OK' }], options });
+    present({ title: title ?? "", message: message ?? undefined, buttons: buttons?.length ? buttons : [{ text: 'OK' }], options });
   },
 };
