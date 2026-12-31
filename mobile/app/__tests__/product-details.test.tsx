@@ -62,10 +62,11 @@ describe('ProductDetailsScreen registration and feedback', () => {
         expect(screen.getByText('Foto pendente · tentar enviar')).toBeTruthy();
     });
 
-    it('allows another account to confirm today', async () => {
-        mockStorage.refreshPricesByBarcode.mockResolvedValue([{ ...existingPrice, userId: 'other', timestamp: new Date().toISOString() }]);
+    it('allows another account to confirm today and identifies the actual previous actor', async () => {
+        mockStorage.refreshPricesByBarcode.mockResolvedValue([{ ...existingPrice, userId: 'other', actorFirstName: 'Damires', action: 'confirmed', timestamp: new Date().toISOString() }]);
         const screen = await render(<ProductDetailsScreen />);
         await waitFor(() => expect(screen.getByText('confirm_and_add')).toBeTruthy());
+        expect(screen.getByText(/Damires confirmou/)).toBeTruthy();
     });
 
     it('keeps basket and corrections available after reporting today', async () => {

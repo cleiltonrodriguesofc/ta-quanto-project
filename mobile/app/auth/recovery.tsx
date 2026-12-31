@@ -1,6 +1,7 @@
+import { Alert } from '@/utils/appAlert';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import axios from 'axios';
 import { apiClient } from '@/src/infrastructure/api/apiClient';

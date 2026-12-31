@@ -1,3 +1,4 @@
+import { Alert } from '@/utils/appAlert';
 import { matchesSearch, searchKey } from '@/utils/productSearch';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState } from 'react';
@@ -10,7 +11,6 @@ import {
     FlatList,
     ActivityIndicator,
     TextInput,
-    Alert,
     KeyboardAvoidingView,
     Platform,
 } from 'react-native';

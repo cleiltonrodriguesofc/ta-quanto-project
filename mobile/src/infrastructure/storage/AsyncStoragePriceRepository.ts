@@ -70,7 +70,7 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
   }
 
   async getPending(): Promise<Price[]> {
-    const [prices, pendingIds] = await Promise.all([this.readStored(), this.getPendingIds()]);
+    const [prices, pendingIds] = await Promise.all([this.readStored(true), this.getPendingIds()]);
     const pending = new Set(pendingIds);
     return prices.filter(price => price.syncPending === true || (price.syncPending !== false && pending.has(price.id)));
   }
@@ -187,11 +187,7 @@ export class AsyncStoragePriceRepository implements IPriceRepository {
   }
 
   private async getPendingIds(): Promise<string[]> {
-    try {
-      const stored = await AsyncStorage.getItem(PENDING_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
+    const stored = await AsyncStorage.getItem(PENDING_KEY);
+    return stored ? JSON.parse(stored) : [];
   }
 }

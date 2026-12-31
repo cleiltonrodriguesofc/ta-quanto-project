@@ -1,3 +1,4 @@
+import { Alert } from '@/utils/appAlert';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useCallback, useState } from 'react';
 import {
@@ -9,8 +10,7 @@ import {
     TextInput,
     RefreshControl,
     ActivityIndicator,
-    Alert,
-} from 'react-native';
+    } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Store, Search, MapPin } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';

@@ -1,6 +1,7 @@
+import { Alert } from '@/utils/appAlert';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Bell, TrendingDown, Trophy } from 'lucide-react-native';

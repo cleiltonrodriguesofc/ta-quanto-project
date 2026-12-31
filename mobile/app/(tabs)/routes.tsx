@@ -1,3 +1,4 @@
+import { Alert } from '@/utils/appAlert';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState, useEffect } from 'react';
 import {
@@ -7,7 +8,6 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
-  Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';

@@ -1,3 +1,4 @@
+import { Alert } from '@/utils/appAlert';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { prepareProductPhoto } from '@/utils/productPhoto';
 import { maskPrice, priceNumber } from '@/utils/brasil';
@@ -14,7 +15,6 @@ import {
   Platform,
   InputAccessoryView,
   AccessibilityInfo, Animated, Keyboard,
-  Alert,
   ActivityIndicator,
   Image,
 } from 'react-native';

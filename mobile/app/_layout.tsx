@@ -1,3 +1,4 @@
+import { AppAlertHost } from '@/components/AppAlertHost';
 // Global error handler — captura erros antes do React renderizar
 if (typeof ErrorUtils !== 'undefined') {
   const _origHandler = ErrorUtils.getGlobalHandler();
@@ -199,6 +200,7 @@ export default function RootLayout() {
         <GlobalAddPriceButton />
         <PushLifecycle />
         <StatusBar style="auto" />
+        <AppAlertHost />
         {showBanner && <WarmupBanner status={warmupStatus} />}
       </SupermarketProvider></RegionProvider>
     </AuthProvider>

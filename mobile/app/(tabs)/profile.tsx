@@ -1,7 +1,9 @@
+import { Alert } from '@/utils/appAlert';
+import { distinctRecentActivity, priceActivityLabel } from '@/utils/priceActivity';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, TextInput,
+  View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
   Image, ActivityIndicator, RefreshControl,
 } from 'react-native';
 import { ArrowLeft, Award, Check, ChevronRight, Edit2, Flame, History, List, LogOut, Package, RefreshCw, Shield, Store, Tag, UserRound } from 'lucide-react-native';
@@ -46,7 +48,8 @@ export default function ProfileScreen() {
   const [source, setSource] = useState<'server' | 'cache' | 'unavailable'>('unavailable');
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<number | null>(null);
-  const [pendingPhotos, setPendingPhotos] = useState(0);
+  const [pendingPhotos, setPendingPhotos] = useState<number | null>(null);
+  const [legacyCount, setLegacyCount] = useState<number | null>(null);
   const [legacyPending, setLegacyPending] = useState(false);
   const [busy, setBusy] = useState<'save' | 'sync' | 'logout' | 'photo' | 'delete' | null>(null);
   const operation = useRef(false);
@@ -56,23 +59,30 @@ export default function ProfileScreen() {
   const [avatar, setAvatar] = useState('avatar1');
   const [showActivity, setShowActivity] = useState(true);
   const current = profile?.id === userId ? profile : null;
+  const recentActivity = distinctRecentActivity(current?.recentActivity);
 
   const loadProfile = useCallback(async () => {
     if (!userId || operation.current) return;
     const request = ++requestId.current;
     setLoading(true);
     try {
-      const [result, queued, photos] = await Promise.all([
+      const [result, queued, photos, legacy, orphanPhotos] = await Promise.all([
         getUserProfileUseCase.executeWithStatus(userId),
         asyncStoragePriceRepository.getPending().catch(() => null),
-        Promise.resolve(asyncStoragePriceRepository.getPendingPhotos?.()).catch(() => []),
+        Promise.resolve(asyncStoragePriceRepository.getPendingPhotos?.() || []).catch(() => null),
+        Promise.resolve(asyncStoragePriceRepository.getLegacyUnconfirmed?.(userId) || []).catch(() => null),
+        Promise.resolve(asyncStoragePriceRepository.getUnqueuedLocalPhotos?.(userId) || []).catch(() => null),
       ]);
       if (request !== requestId.current) return;
       setProfile(result.user);
       setSource(result.source);
       setPending(queued ? queued.filter(item => item.userId === userId).length : null);
       setLegacyPending(!!queued?.some(item => !item.userId));
-      setPendingPhotos(photos?.filter(item => item.owner === userId).length || 0);
+      setPendingPhotos(photos && orphanPhotos ? new Set([
+        ...photos.filter(item => item.owner === userId).map(item => item.uri),
+        ...orphanPhotos.map(item => item.imageUrl).filter(Boolean),
+      ]).size : null);
+      setLegacyCount(legacy ? legacy.length : null);
     } catch (error) {
       if (request === requestId.current) setSource('unavailable');
       console.warn('[Profile] Loading failed:', error);
@@ -153,8 +163,13 @@ export default function ProfileScreen() {
     setBusy('sync');
     try {
       const result = await retryPendingUploads();
-      Alert.alert(t(result.errors.length || result.pendingPhotos || result.pendingPrices ? 'error' : 'success'),
-        result.pendingPhotos ? 'Algumas fotos ainda aguardam publicação. O envio será retomado automaticamente.' : t(result.errors.length || result.pendingPrices ? 'profile_sync_failed' : 'profile_sync_complete'));
+      if (result.pendingPhotos || result.pendingPrices || result.photoErrors.length) {
+        Alert.alert('Envio pendente', 'Alguns registros ainda aguardam publicação ou verificação. O aplicativo tentará novamente automaticamente.');
+      } else if (result.errors.length) {
+        Alert.alert(t('error'), t('profile_sync_failed'));
+      } else {
+        Alert.alert(t('success'), t('profile_sync_complete'));
+      }
     } catch {
       Alert.alert(t('error'), t('profile_sync_failed'));
     } finally {
@@ -311,9 +326,14 @@ export default function ProfileScreen() {
             <Text style={styles.metricValue}>{value ?? '—'}</Text><Text style={styles.metricLabel}>{t(label)}</Text>
           </View>)}
         </View>
-        {((pending !== null && pending > 0) || pendingPhotos > 0) && <View style={styles.card}>
+        {!loading && source === 'server' && pending === 0 && pendingPhotos === 0 && legacyCount === 0 && !legacyPending &&
+          <View style={styles.status}><Check size={18} color="#059669" /><Text style={styles.statusText}>Contribuições sincronizadas</Text></View>}
+        {!loading && (pending === null || pendingPhotos === null || legacyCount === null) &&
+          <View style={styles.warning}><Text style={styles.statusText}>Não foi possível verificar todos os envios neste aparelho.</Text></View>}
+        {((pending ?? 0) > 0 || (pendingPhotos ?? 0) > 0 || (legacyCount ?? 0) > 0) && <View style={styles.card}>
           {pending !== null && pending > 0 && <Text style={styles.label}>{t('profile_pending_count', { count: pending })}</Text>}
-          {pendingPhotos > 0 && <Text style={styles.label}>{pendingPhotos} foto(s) aguardando publicação</Text>}
+          {(pendingPhotos ?? 0) > 0 && <Text style={styles.label}>{pendingPhotos} foto(s) aguardando publicação</Text>}
+          {(legacyCount ?? 0) > 0 && <Text style={styles.label}>{legacyCount} registro(s) antigo(s) aguardando verificação.</Text>}
           <TouchableOpacity style={styles.primary} onPress={() => { void sync(); }} disabled={!!busy || loading} accessibilityRole="button">
             {busy === 'sync' ? <ActivityIndicator color="#FFFFFF" /> : <RefreshCw size={18} color="#FFFFFF" />}
             <Text style={styles.primaryText}>{t(busy === 'sync' ? 'profile_syncing' : 'profile_sync')}</Text>
@@ -339,12 +359,12 @@ export default function ProfileScreen() {
           <Text style={styles.link}>{t(showActivity ? 'profile_hide' : 'profile_show')}</Text>
         </TouchableOpacity>
         {showActivity && <View style={styles.card}>
-          {current.recentActivity === undefined ? <Text style={styles.muted}>{t('profile_activity_unavailable')}</Text> :
-            current.recentActivity.length === 0 ? <Text style={styles.muted}>{t('no_contributions')}</Text> :
-              current.recentActivity.map((item, index) => <View key={item.id} style={[styles.activity, index > 0 && styles.divider]}>
+          {recentActivity === undefined ? <Text style={styles.muted}>{t('profile_activity_unavailable')}</Text> :
+            recentActivity.length === 0 ? <Text style={styles.muted}>{t('no_contributions')}</Text> :
+              recentActivity.map((item, index) => <View key={item.id} style={[styles.activity, index > 0 && styles.divider]}>
                 <ProductImage testID={`profile-product-image-${item.id}`} uri={item.imageUrl} barcode={item.barcode} style={styles.activityImage}
                   fallback={<View style={styles.activityIcon}><Package size={20} color={PRIMARY_BLUE} /></View>} />
-                <View style={styles.activityInfo}><Text numberOfLines={2} style={styles.activityName}>{item.productName}</Text><Text style={styles.metricLabel}>{item.supermarket} · {dateLabel(item.timestamp)}</Text></View>
+                <View style={styles.activityInfo}><Text numberOfLines={2} style={styles.activityName}>{item.productName}</Text><Text style={styles.metricLabel}>{item.supermarket} · {dateLabel(item.timestamp)}</Text>{priceActivityLabel(item) && <Text style={styles.metricLabel}>{priceActivityLabel(item)}</Text>}</View>
                 <Text style={styles.price}>{money(item.price)}</Text>
               </View>)}
         </View>}

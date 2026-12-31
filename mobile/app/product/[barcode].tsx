@@ -1,3 +1,5 @@
+import { Alert } from '@/utils/appAlert';
+import { priceActivityLabel } from '@/utils/priceActivity';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { subscribePhotoPublished, subscribePriceSynced } from '@/utils/photoEvents';
 import { ProductImage } from '@/components/ProductImage';
@@ -11,10 +13,10 @@ import {
 
     TouchableOpacity,
     ActivityIndicator,
-    Alert, AppState,
+    AppState, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Plus, MapPin, Clock, TrendingDown, TrendingUp, Check, X } from 'lucide-react-native';
+import { ArrowLeft, Plus, MapPin, Clock, TrendingDown, TrendingUp, Check, X, Package } from 'lucide-react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import { getLocalPrices, getCachedProductByBarcode, getProductByBarcode, refreshPricesByBarcode, savePriceEntry } from '@/utils/storage';
 import { PriceEntry } from '@/types/price';
@@ -42,6 +44,8 @@ export default function ProductDetailsScreen() {
     const { session } = useAuth();
     const router = useRouter();
     const { t } = useTranslation();
+    const { width } = useWindowDimensions();
+    const imageSize = Math.min(152, Math.max(104, Math.round((width - 60) * 0.43)));
 
     const [prices, setPrices] = useState<PriceEntry[]>([]);
     const [publishedPhoto,setPublishedPhoto]=useState<{barcode:string;uri:string}|null>(null);
@@ -230,6 +234,14 @@ export default function ProductDetailsScreen() {
         .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0] : undefined;
     const alreadyReported = !!myReport;
     const samePriceToday = myReport?.price === currentSupermarketPrice?.price;
+    const earlierActivity = currentSupermarketPrice ? prices
+        .filter(entry => entry.id !== currentSupermarketPrice.id &&
+            (entry.supermarketId && currentSupermarketPrice.supermarketId
+                ? entry.supermarketId === currentSupermarketPrice.supermarketId
+                : searchKey(entry.supermarket) === searchKey(currentSupermarketPrice.supermarket)) &&
+            !!priceActivityLabel(entry))
+        .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+        .slice(0, 2) : [];
 
     const handleConfirmPrice = async () => {
         if (!session) {
@@ -244,6 +256,7 @@ export default function ProductDetailsScreen() {
             if (!alreadyReported) {
                 const confirmed = await savePriceEntry({
                     ...currentSupermarketPrice,
+                    actorFirstName: undefined, action: undefined,
                     productName: productInfo.productName,
                     timestamp: new Date().toISOString(),
                 });
@@ -263,7 +276,7 @@ export default function ProductDetailsScreen() {
                 });
             }
 
-            Alert.alert(t('success'), isFromBasket ? t('item_added_to_basket') : t('price_confirmed'), [
+            Alert.alert(t('success'), isFromBasket ? t('item_added_to_basket') : 'Confirmação salva. O envio é realizado automaticamente.', [
                 {
                     text: isFromBasket ? t('add_more') : 'OK',
                     onPress: () => {
@@ -356,7 +369,7 @@ export default function ProductDetailsScreen() {
                     <View style={styles.detailRow}>
                         <Clock size={14} color={isBestPrice ? "#059669" : "#6B7280"} />
                         <Text style={[styles.detailText, isBestPrice && styles.detailTextBest]}>
-                            {formatTimeAgo(new Date(item.timestamp))}
+                            {priceActivityLabel(item) ? priceActivityLabel(item) + ' · ' : ''}{formatTimeAgo(new Date(item.timestamp))}
                         </Text>
                     </View>
                 </View>
@@ -377,7 +390,7 @@ export default function ProductDetailsScreen() {
                     <Text style={styles.currentPriceValue}>{brl(highlightedStorePrice.price)}</Text>
                     <View style={styles.currentPriceDetails}>
                         <Clock size={14} color="#047857" />
-                        <Text style={styles.currentPriceDetailText}>{formatTimeAgo(new Date(highlightedStorePrice.timestamp))}</Text>
+                        <Text style={styles.currentPriceDetailText}>{priceActivityLabel(highlightedStorePrice) ? priceActivityLabel(highlightedStorePrice) + ' · ' : ''}{formatTimeAgo(new Date(highlightedStorePrice.timestamp))}</Text>
                     </View>
                     {highlightedStorePrice.location && (
                         <View style={styles.currentPriceDetails}>
@@ -386,7 +399,13 @@ export default function ProductDetailsScreen() {
                         </View>
                     )}
                 </>
-            ) : !alreadyReported && <Text style={styles.verificationTitle}>{t('verify_price')}</Text>}
+            ) : <>
+                {!alreadyReported && <Text style={styles.verificationTitle}>{t('verify_price')}</Text>}
+                {!!priceActivityLabel(currentSupermarketPrice) && <Text style={styles.detailText}>{priceActivityLabel(currentSupermarketPrice)}</Text>}
+            </>}
+            {earlierActivity.map(entry => <Text key={entry.id} style={styles.historyText}>
+                {priceActivityLabel(entry)} · {formatTimeAgo(new Date(entry.timestamp))}
+            </Text>)}
             <Text style={[styles.verificationText, highlightedStorePrice && styles.currentPriceQuestion]}>
                 {alreadyReported
                     ? t(samePriceToday ? 'own_price_today' : 'already_reported_today')
@@ -436,7 +455,7 @@ export default function ProductDetailsScreen() {
                 ListHeaderComponent={
                     <>
                         <View style={styles.productCard}>
-                            <ProductImage barcode={barcode} uri={productInfo.imageUrl} style={styles.productImage} fallback={<View style={styles.placeholderImage} />} />
+                            <ProductImage testID="product-detail-image" barcode={barcode} uri={productInfo.imageUrl} style={[styles.productImage, { width: imageSize, height: imageSize }]} fallback={<View style={[styles.placeholderImage, { width: imageSize, height: imageSize }]}><Package size={40} color="#94A3B8" /></View>} />
                             <View style={styles.productInfo}>
                                 <Text style={styles.productName}>
                                     {productInfo.productName || t(isLookingUpProduct ? 'looking_up_product' :
@@ -602,15 +621,16 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
     },
     listContent: {
-        padding: 20,
+        padding: 16,
         paddingBottom: 100,
     },
     productCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 12,
-        padding: 16,
+        padding: 14,
         flexDirection: 'row',
-        marginBottom: 20,
+        alignItems: 'center',
+        marginBottom: 14,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.05,
@@ -618,24 +638,28 @@ const styles = StyleSheet.create({
         elevation: 2,
     },
     productImage: {
-        width: 80,
-        height: 80,
-        borderRadius: 8,
+        width: 136,
+        height: 136,
+        borderRadius: 12,
         backgroundColor: '#F1F5F9',
     },
     placeholderImage: {
-        width: 80,
-        height: 80,
-        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 136,
+        height: 136,
+        borderRadius: 12,
         backgroundColor: '#F1F5F9',
     },
     productInfo: {
         flex: 1,
-        marginLeft: 16,
+        marginLeft: 12,
+        minWidth: 0,
         justifyContent: 'center',
     },
     productName: {
-        fontSize: 18,
+        fontSize: 19,
+        lineHeight: 24,
         fontWeight: 'bold',
         color: '#1F2937',
         marginBottom: 4,
@@ -661,12 +685,12 @@ const styles = StyleSheet.create({
     },
     missingPriceCard: {
         borderColor: '#93C5FD',
-        padding: 20,
-        gap: 16,
+        padding: 14,
+        gap: 12,
     },
     missingPriceMessage: {
-        fontSize: 20,
-        lineHeight: 26,
+        fontSize: 17,
+        lineHeight: 23,
         fontWeight: '700',
         textAlign: 'center',
     },
@@ -706,7 +730,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
         borderRadius: 12,
         padding: 16,
-        marginBottom: 24,
+        marginBottom: 16,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.05,
@@ -722,7 +746,7 @@ const styles = StyleSheet.create({
     statDivider: {
         width: 1,
         backgroundColor: '#E5E7EB',
-        marginHorizontal: 16,
+        marginHorizontal: 10,
     },
     statLabel: {
         fontSize: 12,
@@ -797,6 +821,7 @@ const styles = StyleSheet.create({
         color: '#065F46',
         marginBottom: 4,
     },
+    historyText: { fontSize: 12, lineHeight: 17, color: '#64748B', marginTop: 2 },
     currentPriceDetails: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -907,12 +932,16 @@ const styles = StyleSheet.create({
         marginBottom: 8,
     },
     supermarketContainer: {
+        flex: 1,
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
-        gap: 8,
+        gap: 6,
+        paddingRight: 8,
     },
     supermarket: {
-        fontSize: 16,
+        flexShrink: 1,
+        fontSize: 15,
         fontWeight: '600',
         color: '#1F2937',
     },
@@ -932,7 +961,8 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
     },
     price: {
-        fontSize: 18,
+        flexShrink: 0,
+        fontSize: 17,
         fontWeight: 'bold',
         color: PRIMARY_BLUE,
     },
@@ -948,6 +978,7 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     detailText: {
+        flexShrink: 1,
         fontSize: 12,
         color: '#6B7280',
     },

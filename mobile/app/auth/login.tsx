@@ -1,6 +1,7 @@
+import { Alert } from '@/utils/appAlert';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Image, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Image, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { VerificationRequiredError } from '@/src/infrastructure/api/ApiAuthService';
 import { useAuth } from '@/context/AuthContext';

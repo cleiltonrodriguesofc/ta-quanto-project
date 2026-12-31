@@ -1,3 +1,4 @@
+import { priceActivityLabel } from '@/utils/priceActivity';
 import { subscribePhotoPublished, subscribePriceSynced } from '@/utils/photoEvents';
 import { ProductImage } from '@/components/ProductImage';
 import { PRIMARY_BLUE } from '@/constants/colors';
@@ -100,6 +101,7 @@ export default function HomeScreen() {
           price: row.price, supermarket: row.supermarket, brand: row.brand,
           imageUrl: row.image_url, timestamp: row.created_at, userId: row.user_id,
           supermarketId: row.supermarket_id, cityKey: row.city_key,
+          actorFirstName: row.actor_first_name, action: row.action,
         })));
         setStatus('ready');
       } catch {
@@ -192,6 +194,7 @@ export default function HomeScreen() {
                       {new Date(price.timestamp).toLocaleDateString('pt-BR')}
                     </Text>
                   </View>
+                  {!!priceActivityLabel(price) && <Text style={styles.activityAttribution}>{priceActivityLabel(price)}</Text>}
                 </View>
               </View>
             </TouchableOpacity>
@@ -332,10 +335,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   activitySupermarket: {
+    flex: 1,
+    marginRight: 8,
     fontSize: 14,
     color: '#6B7280',
   },
+  activityAttribution: { fontSize: 12, fontWeight: '600', color: '#475569' },
   activityTime: {
+    flexShrink: 0,
     fontSize: 12,
     color: '#6B7280',
   },

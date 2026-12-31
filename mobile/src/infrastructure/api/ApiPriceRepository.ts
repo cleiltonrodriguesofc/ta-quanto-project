@@ -16,6 +16,7 @@ export class ApiPriceRepository implements IPriceRepository {
       imageUrl: data.image_url || data.imageUrl || undefined,
       timestamp: data.created_at,
       userId: data.user_id,
+      actorFirstName: data.actor_first_name || undefined, action: data.action || undefined,
       location: (data.latitude && data.longitude) ? {
         latitude: data.latitude,
         longitude: data.longitude
