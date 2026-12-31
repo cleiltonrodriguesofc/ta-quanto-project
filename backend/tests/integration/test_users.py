@@ -133,3 +133,42 @@ async def test_delete_account_removes_user_data_and_revokes_all_sessions(client,
         for model in (m.PriceModel, m.AuthSessionModel, m.RefreshTokenModel, m.AuthAccountState):
             assert await db.scalar(select(func.count()).select_from(model).where(model.user_id == uid)) == 0
         assert await db.scalar(select(func.count()).select_from(m.PriceModel).where(m.PriceModel.user_id == other_id)) == 1
+
+
+@pytest.mark.asyncio
+async def test_profile_history_deduplicates_before_limiting_and_keeps_store_identity(client, engine):
+    from datetime import datetime, timedelta
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.core.infrastructure.database.models import PriceModel, SupermarketModel
+    token = await _register_user(client, "activity-dedup-profile@example.com")
+    headers = {"Authorization": "Bearer " + token["access_token"]}
+    owner = (await client.get("/api/v1/users/me", headers=headers)).json()["id"]
+    now = datetime(2026, 12, 30, 15)
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        stores = [SupermarketModel(name="Mercado Perfil", city_key=city)
+                  for city in ("xapuri:AC", "buriticupu:MA")]
+        db.add_all(stores)
+        await db.flush()
+        for i in range(12):
+            db.add(PriceModel(user_id=owner, product_name="Água", barcode="7891234567800",
+                price=12+i, supermarket=stores[0].name, supermarket_id=stores[0].id,
+                created_at=now-timedelta(days=i)))
+        db.add(PriceModel(user_id=owner, product_name="Água", barcode="7891234567800",
+            price=10, supermarket=stores[1].name, supermarket_id=stores[1].id,
+            created_at=now-timedelta(hours=1)))
+        for i in range(10):
+            db.add(PriceModel(user_id=owner, product_name=f"Produto {i}", barcode=f"78912345678{i+10}",
+                price=5, supermarket=stores[0].name, supermarket_id=stores[0].id,
+                created_at=now-timedelta(days=20+i)))
+        await db.commit()
+    response = await client.get("/api/v1/users/me", headers=headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["contributions"] == 23
+    assert data["products_contributed"] == 11
+    assert data["supermarkets_contributed"] == 2
+    recent = data["recent_contributions"]
+    assert len(recent) == 10
+    assert len({(row["barcode"], row["supermarket_id"]) for row in recent}) == 10
+    assert recent[0]["price"] == 12
+    assert recent[1]["price"] == 10

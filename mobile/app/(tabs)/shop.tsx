@@ -1,3 +1,4 @@
+import { Alert } from '@/utils/appAlert';
 import { matchesSearch, compareProducts } from '@/utils/productSearch';
 import { PRIMARY_BLUE } from '@/constants/colors';
 import { ProductImage } from '@/components/ProductImage';
@@ -10,7 +11,6 @@ import {
     FlatList,
     TouchableOpacity,
 
-    Alert,
     TextInput,
     KeyboardAvoidingView,
     Platform,

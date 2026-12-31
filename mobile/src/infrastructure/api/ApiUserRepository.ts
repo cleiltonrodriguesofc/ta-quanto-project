@@ -18,7 +18,7 @@ interface ProfileResponse {
   streak_days: number;
   badges?: string[];
   recent_contributions?: {
-    id: string; product_name: string; barcode?: string; price: number; supermarket: string; created_at: string; image_url?: string | null;
+    id: string; product_name: string; barcode?: string; price: number; supermarket: string; created_at: string; image_url?: string | null; supermarket_id?: string; actor_first_name?: string; action?: 'registered' | 'updated' | 'confirmed' | 'reported';
   }[];
 }
 
@@ -44,7 +44,8 @@ export function mapApiProfile(data: ProfileResponse): User {
     recentActivity: data.recent_contributions?.map(item => ({
       id: item.id, productName: item.product_name, barcode: item.barcode,
       price: item.price, supermarket: item.supermarket, timestamp: item.created_at, userId: data.id,
-      imageUrl: item.image_url ?? undefined,
+      imageUrl: item.image_url ?? undefined, supermarketId: item.supermarket_id,
+      actorFirstName: item.actor_first_name, action: item.action,
     })),
   };
 }

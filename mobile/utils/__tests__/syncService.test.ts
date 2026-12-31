@@ -23,6 +23,19 @@ describe('account-scoped offline sync', () => {
     expect(apiPriceRepository.add).toHaveBeenCalledWith(mine);
     expect(asyncStoragePriceRepository.markSynced).toHaveBeenCalledWith(['mine', 'older'], mine);
   });
+  it('keeps a pending contribution when the server returns the wrong account', async () => {
+    jest.clearAllMocks();
+    const entry = { id: 'local', userId: 'mine', productName: 'Café', barcode: '123', price: 9,
+      supermarket: 'Mercado', timestamp: '2026-12-18' };
+    jest.mocked(getAuthenticatedUserId).mockResolvedValue('mine');
+    jest.mocked(asyncStoragePriceRepository.getPending).mockResolvedValue([entry]);
+    jest.mocked(apiPriceRepository.add).mockResolvedValue({ ...entry, userId: 'other', id: 'remote' });
+    const result = await syncOfflineData();
+    expect(result.syncedCount).toBe(0);
+    expect(result.errors).toHaveLength(1);
+    expect(asyncStoragePriceRepository.markSynced).not.toHaveBeenCalled();
+    jest.clearAllMocks();
+  });
   it('keeps a captured photo when a newer pending price has no photo', async () => {
     const item = {id:'latest',userId:'mine',barcode:'123',productName:'Café',supermarket:'Mercado',price:9,timestamp:'2026-12-18'};
     const old = {...item,id:'older-photo',imageUrl:'file:///documents/photo.jpg'};

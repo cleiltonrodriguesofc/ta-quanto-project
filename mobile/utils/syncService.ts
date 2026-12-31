@@ -64,7 +64,10 @@ async function reconcileLegacy(owner: string, force = false) {
     }
     // Never infer that a pending price was accepted just because a photo
     // could be attached to a different contribution.
-    if (match && !pendingIds.has(local.id)) await asyncStoragePriceRepository.markSynced([local.id], match);
+    if (match && !pendingIds.has(local.id)) {
+      await asyncStoragePriceRepository.markSynced([local.id], match);
+      if (match.barcode) publishPriceSynced(match.barcode);
+    }
   }
   return recoveredPhoto;
 }
@@ -96,6 +99,11 @@ const runPriceSync = async (): Promise<{ syncedCount: number; errors: string[] }
         try {
           const saved = await apiPriceRepository.add(price);
           if (await getAuthenticatedUserId() !== owner) break;
+          if (!saved.id || saved.userId !== owner || saved.barcode !== price.barcode ||
+              (price.cityKey && saved.cityKey !== price.cityKey) ||
+              (price.supermarketId ? saved.supermarketId !== price.supermarketId : searchKey(saved.supermarket) !== searchKey(price.supermarket))) {
+            throw new Error('O servidor não confirmou o registro nesta conta e supermercado.');
+          }
           const localIds = group.map(item => item.id);
           const withPhoto = group.find(item=>isLocalProductPhoto(item.imageUrl));
           if (withPhoto) {
@@ -153,7 +161,9 @@ export async function retryPendingUploads(barcode?: string) {
   const queued = (await asyncStoragePriceRepository.getPendingPhotos()).filter(p =>
     p.owner === owner && (!barcode || p.barcode === barcode || p.localIds.some(id => localIds.has(id))));
   const queuedIds = new Set(queued.map(p => p.id));
-  const pendingPrices = (await asyncStoragePriceRepository.getPending()).filter(p => p.userId === owner && (!barcode || p.barcode === barcode)).length;
+  const pending = await asyncStoragePriceRepository.getPending();
+  const legacy = await asyncStoragePriceRepository.getLegacyUnconfirmed?.(owner) || [];
+  const pendingPrices = new Set([...pending, ...legacy].filter(p => p.userId === owner && (!barcode || p.barcode === barcode)).map(p => p.id)).size;
   const pendingPhotos = new Set([...queued.map(p => p.uri), ...stored.filter(p => isLocalProductPhoto(p.imageUrl)).map(p => p.imageUrl!)]).size;
   const photoErrors = failures.filter(f => queuedIds.has(f.id)).map(f => f.message);
   if (pendingPhotos && !photoErrors.length) photoErrors.push('A foto está no aparelho, mas ainda não foi vinculada a uma contribuição publicada.');

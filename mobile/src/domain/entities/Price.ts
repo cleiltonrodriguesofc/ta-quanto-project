@@ -7,6 +7,8 @@ export interface PriceLocation {
 export interface Price {
   id: string;
   userId?: string;
+  actorFirstName?: string;
+  action?: 'registered' | 'updated' | 'confirmed' | 'reported';
   productName: string;
   price: number;
   supermarket: string;

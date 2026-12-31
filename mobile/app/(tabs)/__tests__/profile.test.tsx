@@ -63,6 +63,17 @@ describe('ProfileScreen', () => {
         expect(screen.queryByText('profile_cached')).toBeNull();
     });
 
+    it('deduplicates cached history without dropping different stores', async () => {
+        const item = user.recentActivity![0];
+        const recentActivity = [{ ...item, id: 'old' }, { ...item, id: 'new', timestamp: '2026-12-19T12:00:00Z', actorFirstName: 'Cleilton', action: 'updated' as const },
+            { ...item, id: 'other-shop', supermarket: 'Mercado B' }];
+        jest.mocked(getUserProfileUseCase.executeWithStatus).mockResolvedValue({ user: { ...user, recentActivity }, source: 'cache' });
+        const screen = await render(<ProfileScreen />);
+        await waitFor(() => expect(screen.getByText('Cleilton atualizou')).toBeTruthy());
+        expect(screen.getAllByText('Café')).toHaveLength(2);
+        expect(screen.queryByTestId('profile-product-image-old')).toBeNull();
+    });
+
     it('shows a published product photo and refreshes the history after synchronization', async () => {
         const oldUser = { ...user, recentActivity: [{ ...user.recentActivity![0], imageUrl: undefined }] };
         jest.mocked(getUserProfileUseCase.executeWithStatus).mockResolvedValueOnce({ user: oldUser, source: 'server' });

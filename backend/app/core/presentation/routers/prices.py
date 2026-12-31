@@ -4,7 +4,7 @@ Prices router — GET /api/v1/prices, POST /api/v1/prices
 import asyncio
 import time
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Literal, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, func, case, literal, String
 from app.config import settings
 from app.core.application.gamification import award
+from app.core.application.price_activity import price_attributions
 from app.core.infrastructure.image_urls import safe_image_url
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.models import PriceModel, ProductModel, UserModel, SupermarketModel, PriceContributionModel
@@ -36,6 +37,8 @@ class PriceOut(BaseModel):
     image_url: Optional[str]
     user_id: Optional[str]
     created_at: str
+    actor_first_name: Optional[str] = None
+    action: Optional[Literal["registered", "updated", "confirmed", "reported"]] = None
 
     class Config:
         from_attributes = True
@@ -159,7 +162,7 @@ async def get_prices(
 ):
     result = await db.execute(select(PriceModel, ProductModel.image_url).outerjoin(
         ProductModel, ProductModel.barcode == PriceModel.barcode).where(price_region(city)).order_by(desc(PriceModel.created_at)).limit(limit))
-    return [_to_out(p, image, viewer_id=viewer.id if viewer else None, city_key=city) for p, image in result.all()]
+    return await _rows_to_out(db, result.all(), viewer.id if viewer else None, city)
 
 
 @router.get("/current-products", response_model=list[PriceOut])
@@ -191,7 +194,7 @@ async def get_current_products(
             PriceModel.brand, ProductModel.name, ProductModel.brand, PriceModel.barcode))
     rows = (await db.execute(query.order_by(folded(PriceModel.product_name, dialect), PriceModel.barcode)
         .offset(offset).limit(limit))).all()
-    return [_to_out(price, image, viewer_id=viewer.id if viewer else None, city_key=city) for price, image in rows]
+    return await _rows_to_out(db, rows, viewer.id if viewer else None, city)
 
 
 @router.get("/recent-products", response_model=list[PriceOut])
@@ -212,7 +215,7 @@ async def get_recent_products(db: AsyncSession = Depends(get_db), viewer: UserMo
         .outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
         .where(ranked.c.position == 1)
         .order_by(PriceModel.created_at.desc(), PriceModel.id.desc()).limit(5))).all()
-    return [_to_out(price, image, viewer_id=viewer.id if viewer else None, city_key=city) for price, image in rows]
+    return await _rows_to_out(db, rows, viewer.id if viewer else None, city)
 
 
 @router.get("/barcode/{barcode}", response_model=list[PriceOut])
@@ -221,7 +224,7 @@ async def get_prices_by_barcode(barcode: str, db: AsyncSession = Depends(get_db)
         select(PriceModel, ProductModel.image_url).outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
         .where(PriceModel.barcode == barcode, price_region(city)).order_by(desc(PriceModel.created_at))
     )
-    return [_to_out(p, image, viewer_id=viewer.id if viewer else None, city_key=city) for p, image in result.all()]
+    return await _rows_to_out(db, result.all(), viewer.id if viewer else None, city)
 
 
 @router.get("/user/{user_id}", response_model=list[PriceOut])
@@ -234,7 +237,7 @@ async def get_prices_by_user(user_id: UUID, db: AsyncSession = Depends(get_db), 
         .outerjoin(SupermarketModel, SupermarketModel.id == PriceModel.supermarket_id)
         .where(PriceModel.user_id == current_user.id).order_by(desc(PriceModel.created_at))
     )
-    return [_to_out(p, image, viewer_id=current_user.id, city_key=city) for p, image, city in result.all()]
+    return await _rows_to_out(db, result.all(), current_user.id)
 
 
 @router.post("/", response_model=PriceOut, status_code=201)
@@ -258,7 +261,7 @@ async def register_price(
             if existing_price is None or existing_price.user_id != current_user.id:
                 raise HTTPException(409, "Contribuição anterior não está mais disponível.")
             catalog = await db.get(ProductModel, existing_price.barcode) if existing_price.barcode else None
-            return _to_out(existing_price, catalog.image_url if catalog else None,
+            return await _one_to_out(db, existing_price, catalog.image_url if catalog else None,
                            viewer_id=current_user.id, city_key=accepted.city_key)
     product_name = body.product_name.strip() if body.product_name else ""
     # Clients cannot attach arbitrary remote URLs; uploads use the dedicated endpoint.
@@ -325,9 +328,9 @@ async def register_price(
         if body.client_key:
             db.add(PriceContributionModel(user_id=current_user.id, client_key=body.client_key,
                 price_id=own_today.id, barcode=body.barcode, supermarket_id=store_id,
-                city_key=market.city_key if market else None, kind="confirmation", amount=body.price))
+                city_key=market.city_key if market else None, kind="acknowledgement", amount=body.price))
             await db.commit()
-        return _to_out(own_today, product.image_url if product else None,
+        return await _one_to_out(db, own_today, product.image_url if product else None,
                        viewer_id=current_user.id, city_key=market.city_key if market else None)
     image_url = image_url or (safe_image_url(product.image_url) if product else None)
     new_product = product is None or not is_identified_product_name(product.name, body.barcode)
@@ -353,9 +356,10 @@ async def register_price(
         await db.flush()
         # Credit one event per persisted report, not a client-supplied action.
         confirmation = previous is not None and previous.user_id != current_user.id and round(previous.price, 2) == round(body.price, 2)
-        kind = "product" if new_product and previous is None else "confirmation" if confirmation else "price"
+        reward_kind = "product" if new_product and previous is None else "confirmation" if confirmation else "price"
+        kind = reward_kind if reward_kind != "price" else ("registered" if previous is None else "update")
         current_user.contributions += 1
-        await award(db, current_user, "price:" + str(price.id), kind, now,
+        await award(db, current_user, "price:" + str(price.id), reward_kind, now,
                     previous.user_id if confirmation else None)
 
     # Seed the shared catalog from each valid community price report.
@@ -373,11 +377,11 @@ async def register_price(
 
     db.add(PriceContributionModel(user_id=current_user.id, client_key=body.client_key,
         price_id=price.id, barcode=body.barcode, supermarket_id=store_id,
-        city_key=market.city_key if market else None, kind=kind, amount=body.price))
+        city_key=market.city_key if market else None, kind=kind, amount=body.price, created_at=now))
     await db.commit()
     _invalidate_stats()
     await db.refresh(price)
-    return _to_out(price, viewer_id=current_user.id, city_key=market.city_key if market else None)
+    return await _one_to_out(db, price, viewer_id=current_user.id, city_key=market.city_key if market else None)
 
 
 class PricePhotoRequest(BaseModel):
@@ -425,10 +429,23 @@ async def attach_price_photo(
     await db.commit()
     await db.refresh(price)
     market = await db.get(SupermarketModel, price.supermarket_id) if price.supermarket_id else None
-    return _to_out(price, viewer_id=owner_id, city_key=market.city_key if market else None)
+    return await _one_to_out(db, price, viewer_id=owner_id, city_key=market.city_key if market else None)
 
 
-def _to_out(p: PriceModel, catalog_image: str | None = None, viewer_id: str | None = None, city_key: str | None = None) -> PriceOut:
+async def _rows_to_out(db, rows, viewer_id=None, city=None):
+    # Fetch attribution in batches (rather than one query per displayed price).
+    attributions = await price_attributions(db, [row[0] for row in rows])
+    return [_to_out(row[0], row[1], viewer_id, row[2] if len(row) > 2 else city,
+                    attributions.get(str(row[0].id))) for row in rows]
+
+
+async def _one_to_out(db, p, catalog_image=None, viewer_id=None, city_key=None):
+    attributions = await price_attributions(db, [p])
+    return _to_out(p, catalog_image, viewer_id, city_key, attributions.get(str(p.id)))
+
+
+def _to_out(p: PriceModel, catalog_image: str | None = None, viewer_id: str | None = None,
+            city_key: str | None = None, attribution: dict | None = None) -> PriceOut:
     return PriceOut(
         id=str(p.id),
         product_name=p.product_name,
@@ -441,4 +458,5 @@ def _to_out(p: PriceModel, catalog_image: str | None = None, viewer_id: str | No
         image_url=safe_image_url(catalog_image) or safe_image_url(p.image_url),
         user_id=str(p.user_id) if viewer_id is not None and str(p.user_id) == str(viewer_id) else None,
         created_at=p.created_at.isoformat() + "Z",
+        **(attribution or {}),
     )

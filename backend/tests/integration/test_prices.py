@@ -474,3 +474,33 @@ async def test_shared_accent_search_store_and_private_contribution_audit(client,
         await db.execute(delete(ProductModel).where(ProductModel.barcode.in_(barcodes)))
         await db.execute(delete(SupermarketModel).where(SupermarketModel.id == market_id))
         await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_public_price_activity_actual_actor_and_action(client):
+    actors = []
+    for i, name in enumerate(("Cleilton Sobrenome", "Damires Sobrenome", "Ana Sobrenome")):
+        token = await _register_user(client, f"activity-actor-{i}@example.com")
+        headers = {"Authorization": "Bearer " + token["access_token"]}
+        assert (await client.put("/api/v1/users/me", json={"name": name}, headers=headers)).status_code == 200
+        actors.append(headers)
+    payload = {"product_name": "Produto atividade", "barcode": "7898881234561",
+               "price": 12, "supermarket": "Loja atividade"}
+    first = (await client.post("/api/v1/prices/", json=payload, headers=actors[0])).json()
+    assert first["actor_first_name"] == "Cleilton"
+    assert first["action"] == "registered"
+    confirmed = (await client.post("/api/v1/prices/", json=payload, headers=actors[1])).json()
+    assert confirmed["actor_first_name"] == "Damires"
+    assert confirmed["action"] == "confirmed"
+    retry = (await client.post("/api/v1/prices/", json={**payload, "client_key": "new-retry-key"}, headers=actors[0])).json()
+    assert retry["action"] == "registered"
+    updated = (await client.post("/api/v1/prices/", json={**payload, "price": 13}, headers=actors[2])).json()
+    assert updated["action"] == "updated"
+    rows = (await client.get("/api/v1/prices/barcode/" + payload["barcode"], headers=actors[0])).json()
+    by_id = {r["id"]: r for r in rows}
+    assert by_id[confirmed["id"]]["actor_first_name"] == "Damires"
+    assert by_id[confirmed["id"]]["user_id"] is None
+    assert by_id[confirmed["id"]]["action"] == "confirmed"
+    correction = (await client.post("/api/v1/prices/", json={**payload, "price": 14}, headers=actors[1])).json()
+    assert correction["id"] == confirmed["id"]
+    assert correction["action"] == "updated"
