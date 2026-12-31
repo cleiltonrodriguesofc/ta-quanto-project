@@ -98,3 +98,25 @@ async def _auth_headers(
         resp = await client.post("/api/v1/auth/login", json={"email": email, "password": password})
         data = resp.json()
     return {"Authorization": f"Bearer {data['access_token']}"}
+
+async def _post_price_with_test_store(client, *, json, headers=None):
+    """Arrange an actual city-scoped branch for older price test scenarios."""
+    from sqlalchemy import select, func
+    from app.core.infrastructure.database.models import SupermarketModel
+    payload = dict(json)
+    if not payload.get("city_key") and not payload.get("supermarket_id"):
+        name = payload.get("supermarket", "").strip()
+        if name:
+            region = "teste-legado:MA"
+            async for db in app.dependency_overrides[get_db]():
+                store = (await db.execute(select(SupermarketModel).where(
+                    func.lower(SupermarketModel.name) == name.lower(),
+                    SupermarketModel.city_key == region))).scalars().first()
+                if store is None:
+                    store = SupermarketModel(name=name, city_key=region, city_name="Teste legado", state_code="MA")
+                    db.add(store)
+                    await db.commit()
+                    await db.refresh(store)
+                payload.update(city_key=region, supermarket_id=store.id)
+        # A blank store remains invalid.
+    return await client.post("/api/v1/prices/", json=payload, headers=headers)

@@ -293,8 +293,7 @@ async def dashboard(request: Request, db: AsyncSession = Depends(get_db)):
     # HTML <meter> uses numeric attributes, not inline CSS; CSP remains strict.
     max_count = max(1, *(item["count"] for item in chart))
     markets = (await db.execute(select(SupermarketModel.id, SupermarketModel.name, SupermarketModel.address, SupermarketModel.city_name, SupermarketModel.state_code, SupermarketModel.municipality_code, SupermarketModel.latitude, SupermarketModel.longitude,
-        (select(func.count()).where((PriceModel.supermarket_id == SupermarketModel.id) |
-             (func.lower(func.trim(PriceModel.supermarket)) == func.lower(func.trim(SupermarketModel.name))))
+        (select(func.count()).where(PriceModel.supermarket_id == SupermarketModel.id)
              .correlate(SupermarketModel).scalar_subquery()).label("prices"),
         (select(func.count()).where(func.lower(func.trim(SavedBasketModel.supermarket)) ==
              func.lower(func.trim(SupermarketModel.name))).correlate(SupermarketModel).scalar_subquery()).label("lists")
@@ -360,7 +359,7 @@ async def market_delete(market_id: UUID, request: Request, confirm_name: str = F
     # Never silently delete or orphan their data.
     name = market.name.strip().lower()
     linked = await db.scalar(select(func.count()).select_from(PriceModel).where(
-        (PriceModel.supermarket_id == market.id) | (func.lower(func.trim(PriceModel.supermarket)) == name)))
+        (PriceModel.supermarket_id == market.id) | (PriceModel.supermarket_id.is_(None) & (func.lower(func.trim(PriceModel.supermarket)) == name))))
     lists = await db.scalar(select(func.count()).select_from(SavedBasketModel).where(
         func.lower(func.trim(SavedBasketModel.supermarket)) == name))
     if linked or lists:

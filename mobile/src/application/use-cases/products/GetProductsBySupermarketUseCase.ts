@@ -10,9 +10,9 @@ export class GetProductsBySupermarketUseCase {
   ) {}
 
   /** Include prices saved on this device while their upload is pending. */
-  async execute(supermarketName: string): Promise<Price[]> {
+  async execute(supermarketName: string, supermarketId?: string): Promise<Price[]> {
     const [remote, local] = await Promise.allSettled([
-      this.remotePrices.getCurrentBySupermarket ? this.remotePrices.getCurrentBySupermarket(supermarketName) : this.remotePrices.getAll(),
+      this.remotePrices.getCurrentBySupermarket ? this.remotePrices.getCurrentBySupermarket(supermarketName, supermarketId) : this.remotePrices.getAll(),
       this.localPrices.getAll(),
     ]);
     if (remote.status === 'rejected' && local.status === 'rejected') throw remote.reason;
@@ -23,7 +23,7 @@ export class GetProductsBySupermarketUseCase {
     ];
     const products = new Map<string, Price>();
     for (const price of prices) {
-      if (!inActiveRegion(price) || searchKey(price.supermarket) !== searchKey(supermarketName)) continue;
+      if (!inActiveRegion(price) || (supermarketId ? price.supermarketId !== supermarketId : searchKey(price.supermarket) !== searchKey(supermarketName))) continue;
       const key = price.barcode || price.productName;
       const previous = products.get(key);
       if (!previous || Date.parse(price.timestamp) >= Date.parse(previous.timestamp)) {

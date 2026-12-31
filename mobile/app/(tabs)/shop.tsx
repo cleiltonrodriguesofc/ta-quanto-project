@@ -38,6 +38,7 @@ import { useSupermarketSession, BasketItem } from '@/context/SupermarketContext'
 import { useTranslation } from 'react-i18next';
 import { getProductsBySupermarketName } from '@/utils/supermarketService';
 import { SupermarketSelector } from '@/components/SupermarketSelector';
+import { Supermarket } from '@/types/supermarket';
 import { PriceEntry } from '@/types/price';
 import { useAuth } from '@/context/AuthContext';
 import { createSavedBasket, fetchUserBaskets, fetchBasketItems, updateSavedBasket, deleteSavedBasket, renameSavedBasket } from '@/utils/basketService';
@@ -55,6 +56,7 @@ export default function ShopScreen() {
         isShopMode,
         setShopMode,
         selectedSupermarket,
+        selectedSupermarketId,
         setSelectedSupermarket,
         addToBasket,
         replaceBasket
@@ -91,7 +93,7 @@ export default function ShopScreen() {
             setLookupQuantities({});
             setEditingLookupBarcode(null);
         }
-    }, [selectedSupermarket]);
+    }, [selectedSupermarket, selectedSupermarketId]);
 
     useFocusEffect(
         useCallback(() => {
@@ -106,7 +108,7 @@ export default function ShopScreen() {
         let active = true;
         setLookupProducts([]);
         setIsLoadingLookup(true);
-        const reload = () => getProductsBySupermarketName(selectedSupermarket)
+        const reload = () => (selectedSupermarketId ? getProductsBySupermarketName(selectedSupermarket, selectedSupermarketId) : getProductsBySupermarketName(selectedSupermarket))
             .then(products => {
                 if (active) setLookupProducts(products);
             })
@@ -117,10 +119,11 @@ export default function ShopScreen() {
         void reload();
         const poll = setInterval(() => { if (AppState.currentState === 'active') void reload(); }, 45_000);
         return () => { active = false; clearInterval(poll); };
-    }, [currentStep, selectedSupermarket]));
+    }, [currentStep, selectedSupermarket, selectedSupermarketId]));
 
-    const selectSupermarket = (name: string) => {
-        setSelectedSupermarket(name);
+    const selectSupermarket = (name: string, market?: Supermarket) => {
+        if (market) setSelectedSupermarket(name, String(market.id));
+        else setSelectedSupermarket(name);
         setSearchQuery('');
         setLookupQuantities({});
         setEditingLookupBarcode(null);
@@ -131,7 +134,7 @@ export default function ShopScreen() {
         if (!session) { router.push('/auth/login'); return; }
         if (!selectedSupermarket) return;
         setSearchQuery('');
-        router.push({ pathname: '/scan', params: { shopSupermarket: selectedSupermarket } });
+        router.push({ pathname: '/scan', params: { shopSupermarket: selectedSupermarket, ...(selectedSupermarketId ? {shopSupermarketId: selectedSupermarketId} : {}) } });
     };
 
     // List Management State
@@ -487,7 +490,7 @@ export default function ShopScreen() {
                     <TouchableOpacity onPress={() => router.push('/smart-shopping')} style={{padding:14,marginBottom:12,backgroundColor:'#ECFDF5',borderRadius:12}}><Text style={{color:'#065F46',fontWeight:'700'}}>Comparar lista em vários supermercados</Text></TouchableOpacity>
                     <View style={{ width: '100%', paddingHorizontal: 20 }}>
                         <SupermarketSelector
-                            selectedSupermarket={selectedSupermarket || ''}
+                            selectedSupermarket={selectedSupermarket || ''} selectedSupermarketId={selectedSupermarketId}
                             onSelect={selectSupermarket}
                         />
                     </View>

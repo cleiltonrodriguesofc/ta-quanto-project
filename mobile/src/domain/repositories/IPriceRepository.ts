@@ -3,7 +3,7 @@ import { Price, NewPrice } from '../entities';
 export interface IPriceRepository {
   /** Fetch all prices, optionally filtered by barcode */
   getAll(barcode?: string): Promise<Price[]>;
-  getCurrentBySupermarket?(name: string): Promise<Price[]>;
+  getCurrentBySupermarket?(name: string, id?: string): Promise<Price[]>;
 
   /** Fetch prices registered by a specific user */
   getByUser(userId: string): Promise<Price[]>;

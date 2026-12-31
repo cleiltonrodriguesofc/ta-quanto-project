@@ -21,13 +21,14 @@ import { useTranslation } from 'react-i18next';
 
 interface SupermarketSelectorProps {
     selectedSupermarket: string;
+    selectedSupermarketId?: string;
     onSelect: (name: string, market?: Supermarket) => void;
     variant?: 'default' | 'header';
     disabled?: boolean;
 }
 
 export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
-    selectedSupermarket,
+    selectedSupermarket, selectedSupermarketId,
     onSelect,
     variant = 'default', disabled = false,
 }) => {
@@ -59,7 +60,7 @@ export const SupermarketSelector: React.FC<SupermarketSelectorProps> = ({
     );
 
     const renderItem = ({ item }: { item: Supermarket }) => {
-        const isSelected = item.name === selectedSupermarket;
+        const isSelected = selectedSupermarketId ? String(item.id) === selectedSupermarketId : item.name === selectedSupermarket;
         const isNearest = nearestSupermarket?.id === item.id;
 
         return (

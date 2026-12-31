@@ -41,11 +41,11 @@ export class ApiPriceRepository implements IPriceRepository {
   }
 
   // Fetch current quotes from this supermarket, not the latest 100 city-wide reports.
-  async getCurrentBySupermarket(name: string): Promise<Price[]> {
+  async getCurrentBySupermarket(name: string, id?: string): Promise<Price[]> {
     const result: Price[] = [];
     const limit = 100;
     for (let offset = 0; ; offset += limit) {
-      const response = await apiClient.get<any[]>('/api/v1/prices/current-products', { params: { supermarket: name, limit, offset } });
+      const response = await apiClient.get<any[]>('/api/v1/prices/current-products', { params: { ...(id ? { supermarket_id: id } : { supermarket: name }), limit, offset } });
       result.push(...response.data.map(p => this.mapToPrice(p)));
       if (response.data.length < limit) return result;
     }

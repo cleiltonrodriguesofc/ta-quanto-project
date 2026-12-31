@@ -10,7 +10,7 @@ from tests.conftest import _register_user
 @pytest.mark.asyncio
 async def test_list_supermarkets_empty(client: AsyncClient):
     """Lista de supermercados vazia no banco de teste limpo."""
-    response = await client.get("/api/v1/supermarkets/")
+    response = await client.get("/api/v1/supermarkets/", params={"city":"sem-cadastro:AC"})
     assert response.status_code == 200
     assert response.json() == []
 
@@ -29,7 +29,7 @@ async def test_create_supermarket_authenticated(client: AsyncClient):
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
     response = await client.post("/api/v1/supermarkets/", json={
-        "name": "Extra Supermercados",
+        "name": "Extra Supermercados", "city_name": "São Paulo", "state_code": "SP",
         "address": "Av. Paulista, 1000",
         "latitude": -23.5617,
         "longitude": -46.6559,
@@ -49,7 +49,7 @@ async def test_list_supermarkets_after_creation(client: AsyncClient):
     tokens = await _register_user(client, "super2@example.com")
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
-    await client.post("/api/v1/supermarkets/", json={"name": "Carrefour"}, headers=headers)
+    await client.post("/api/v1/supermarkets/", json={"name": "Carrefour", "city_name": "São Paulo", "state_code": "SP"}, headers=headers)
 
     response = await client.get("/api/v1/supermarkets/")
     assert response.status_code == 200
@@ -59,11 +59,12 @@ async def test_list_supermarkets_after_creation(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_create_supermarket_minimal(client: AsyncClient):
-    """POST com apenas 'name' deve funcionar (demais campos são opcionais)."""
+    """Cidade e UF são obrigatórias; endereço e coordenadas são opcionais."""
     tokens = await _register_user(client, "supermin@example.com")
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
-    response = await client.post("/api/v1/supermarkets/", json={"name": "Mercadinho"}, headers=headers)
+    assert (await client.post("/api/v1/supermarkets/", json={"name": "Mercadinho"}, headers=headers)).status_code == 422
+    response = await client.post("/api/v1/supermarkets/", json={"name": "Mercadinho", "city_name": "Buriticupu", "state_code": "MA"}, headers=headers)
     assert response.status_code == 201
     data = response.json()
     assert data["name"] == "Mercadinho"

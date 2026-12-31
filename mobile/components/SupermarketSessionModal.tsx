@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Modal, View, Text, StyleSheet } from 'react-native';
 import { useSupermarketSession } from '@/context/SupermarketContext';
 import { SupermarketSelector } from './SupermarketSelector';
+import { Supermarket } from '@/types/supermarket';
 import { useTranslation } from 'react-i18next';
 
 export const SupermarketSessionModal: React.FC = () => {
     const { t } = useTranslation();
-    const { selectedSupermarket, setSelectedSupermarket, isLoading } = useSupermarketSession();
+    const { selectedSupermarket, selectedSupermarketId, setSelectedSupermarket, isLoading } = useSupermarketSession();
     const [visible, setVisible] = useState(false);
 
     useEffect(() => {
@@ -17,8 +18,8 @@ export const SupermarketSessionModal: React.FC = () => {
         }
     }, [isLoading, selectedSupermarket]);
 
-    const handleSelect = (name: string) => {
-        setSelectedSupermarket(name);
+    const handleSelect = (name: string, market?: Supermarket) => {
+        setSelectedSupermarket(name, market ? String(market.id) : undefined);
         setVisible(false);
     };
 
@@ -40,7 +41,7 @@ export const SupermarketSessionModal: React.FC = () => {
 
                     <View style={styles.selectorContainer}>
                         <SupermarketSelector
-                            selectedSupermarket={selectedSupermarket || ''}
+                            selectedSupermarket={selectedSupermarket || ''} selectedSupermarketId={selectedSupermarketId}
                             onSelect={handleSelect}
                         />
                     </View>

@@ -44,7 +44,7 @@ export default function SupermarketDetailScreen() {
             }
 
             if (currentName) {
-                const productData = await getProductsBySupermarketName(currentName);
+                const productData = await getProductsBySupermarketName(currentName, id);
                 setProducts(productData);
             }
         } catch (error) {

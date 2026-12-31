@@ -45,6 +45,15 @@ describe('GetProductsBySupermarketUseCase', () => {
       .resolves.toEqual([savedPrice]);
   });
 
+  it('isolates same-name branches by their actual IDs', async () => {
+    const selected = {...savedPrice, supermarketId: 'branch-a'};
+    const other = {...savedPrice, supermarketId: 'branch-b', price: 1, timestamp: '2026-12-17T12:00:00Z'};
+    const remote = repository(async () => [selected, other]);
+    const local = repository(async () => [other]);
+    await expect(new GetProductsBySupermarketUseCase(remote, local).execute('Mercado Novo', 'branch-a'))
+      .resolves.toEqual([selected]);
+  });
+
   it('reports a failure when neither source is readable', async () => {
     const failure = new Error('Price lookup unavailable');
     const unavailable = repository(async () => { throw failure; });

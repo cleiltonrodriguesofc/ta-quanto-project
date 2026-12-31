@@ -72,7 +72,7 @@ export default function RegisterScreen() {
   const fromProduct = params.fromProduct === 'true';
   const shopSupermarket = typeof params.shopSupermarket === 'string' ? params.shopSupermarket : '';
   const { t } = useTranslation();
-  const { selectedSupermarket, setSelectedSupermarket, addToBasket } = useSupermarketSession();
+  const { selectedSupermarket, selectedSupermarketId, setSelectedSupermarket, addToBasket } = useSupermarketSession();
   // Track which barcode we last initialized for, so re-navigating to the same
   // screen with a different barcode (or the same barcode a second time after
   // the component has been kept alive in the Navigator cache) always resets
@@ -222,7 +222,7 @@ export default function RegisterScreen() {
   const handleSupermarketChange = (name: string, market?: Supermarket) => {
     setSelectedMarket(market);
     setSupermarket(name);
-    setSelectedSupermarket(name); // Update global session
+    setSelectedSupermarket(name, market ? String(market.id) : undefined); // Update global session
   };
 
   const returnToShopList = () => {
@@ -245,6 +245,9 @@ export default function RegisterScreen() {
     const supermarketValue = (shopSupermarket || supermarket).trim();
     const barcodeValue = barcode.trim();
     const priceText = price.trim();
+    const suppliedId = shopSupermarket ? params.shopSupermarketId : params.initialStore === supermarketValue ? params.initialStoreId : undefined;
+    const branchId = selectedMarket?.name === supermarketValue ? String(selectedMarket.id) :
+      typeof suppliedId === 'string' ? suppliedId : selectedSupermarket === supermarketValue ? selectedSupermarketId : undefined;
 
     if (!productNameValue || !priceText || !supermarketValue || !barcodeValue) {
       Alert.alert(t('missing_info'), t('fill_required'));
@@ -264,7 +267,7 @@ export default function RegisterScreen() {
         productName: productNameValue,
         price: priceValue,
         supermarket: supermarketValue,
-        ...(selectedMarket?.name === supermarketValue ? {supermarketId: String(selectedMarket.id), cityKey: selectedMarket.cityKey} : {}),
+        ...(branchId ? {supermarketId: branchId, cityKey: selectedMarket?.name === supermarketValue ? selectedMarket.cityKey : undefined} : {}),
         barcode: barcodeValue,
         brand: brand.trim(),
         imageUrl,

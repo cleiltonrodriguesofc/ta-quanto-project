@@ -67,12 +67,10 @@ async def create_supermarket(
     user = await lock_user(db, user.id)
     name = " ".join(body.name.split())
     address = " ".join((body.address or "").split())
-    region = None
-    if body.city_name or body.state_code:
-        try:
-            region = city_key(body.city_name or "", body.state_code or "")
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
+    try:
+        region = city_key(body.city_name or "", body.state_code or "")
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     # Global transaction lock for this normalized entry, including different accounts.
     if db.get_bind().dialect.name == "postgresql":
         await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": "market-name:" + osm.normalized_name(name)})
