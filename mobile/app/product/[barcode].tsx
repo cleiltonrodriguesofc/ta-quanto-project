@@ -77,7 +77,8 @@ export default function ProductDetailsScreen() {
         finally { setWatchBusy(false); }
     };
     const [selectedPriceStore, setSelectedPriceStore] = useState<string | null>(null);
-    const { selectedSupermarket: currentStore, addToBasket } = useSupermarketSession();
+    const [selectedPriceStoreId, setSelectedPriceStoreId] = useState<string | undefined>();
+    const { selectedSupermarket: currentStore, selectedSupermarketId: currentStoreId, addToBasket } = useSupermarketSession();
 
     useFocusEffect(useCallback(() => {
         let active = true;
@@ -191,9 +192,9 @@ export default function ProductDetailsScreen() {
     const localPhoto = [...prices].filter(p=>!!session?.userId && p.userId===session.userId && /^file:\/\//i.test(p.imageUrl||'')).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0]?.imageUrl;
     const sharedPhoto = [...prices].filter(p=>/^https:\/\//i.test(p.imageUrl||'')).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0]?.imageUrl;
     const productInfo = {
-        productName: getIdentifiedProductName(mostRecent?.productName, barcode) ||
-            getIdentifiedProductName(catalogProduct?.name, barcode),
-        brand: mostRecent?.brand || catalogProduct?.brand,
+        productName: getIdentifiedProductName(catalogProduct?.name, barcode) ||
+            getIdentifiedProductName(mostRecent?.productName, barcode),
+        brand: catalogProduct?.brand || mostRecent?.brand,
         imageUrl: localPhoto || (publishedPhoto?.barcode===barcode?publishedPhoto.uri:undefined) || catalogProduct?.imageUrl || sharedPhoto,
     };
     const isSearching = catalogStatus === 'loading' || priceStatus === 'loading';
@@ -201,7 +202,11 @@ export default function ProductDetailsScreen() {
     const hasLookupError = (!productInfo.productName && catalogStatus === 'error') || priceStatus === 'error';
     const showRegisterProduct = !isSearching && !productInfo.productName;
     const selectedSupermarket = selectedPriceStore ?? currentStore ?? stats?.minSupermarket;
+    const activeStoreId = currentStore ? currentStoreId : selectedPriceStoreId;
+    const sameStore = (a: PriceEntry, b: PriceEntry) => a.supermarketId && b.supermarketId
+        ? a.supermarketId === b.supermarketId : searchKey(a.supermarket) === searchKey(b.supermarket);
     const currentSupermarketPrice = latestPrices.find(price =>
+        activeStoreId ? price.supermarketId === activeStoreId :
         price.supermarket.trim().toLowerCase() === (currentStore ?? selectedSupermarket)?.trim().toLowerCase()
     );
 
@@ -229,7 +234,7 @@ export default function ProductDetailsScreen() {
     const today = businessDay(new Date().toISOString());
     const myReport = session?.userId && currentSupermarketPrice ? prices
         .filter(entry => entry.userId === session.userId &&
-            entry.supermarket.trim().toLowerCase() === currentSupermarketPrice.supermarket.trim().toLowerCase() &&
+            sameStore(entry, currentSupermarketPrice) &&
             businessDay(entry.timestamp) === today)
         .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0] : undefined;
     const alreadyReported = !!myReport;
@@ -319,6 +324,7 @@ export default function ProductDetailsScreen() {
                 brand: productInfo.brand,
                 productSource: catalogProduct?.source,
                 initialStore: currentSupermarketPrice?.supermarket ?? currentStore ?? undefined,
+                ...(currentSupermarketPrice?.supermarketId || currentStoreId ? {initialStoreId: currentSupermarketPrice?.supermarketId || currentStoreId} : {}),
                 fromBasket,
                 fromProduct: 'true',
                 lookupComplete: 'true',
@@ -329,7 +335,7 @@ export default function ProductDetailsScreen() {
 
     const renderPriceItem = ({ item }: { item: PriceEntry }) => {
         const isBestPrice = stats && item.price === stats.min;
-        const isSelected = item.supermarket === selectedSupermarket;
+        const isSelected = activeStoreId ? item.supermarketId === activeStoreId : item.supermarket === selectedSupermarket;
 
         return (
             <TouchableOpacity
@@ -339,7 +345,7 @@ export default function ProductDetailsScreen() {
                     isBestPrice && styles.priceCardBest
                 ]}
                 testID={`supermarket-price-${item.id}`}
-                onPress={() => setSelectedPriceStore(item.supermarket)}
+                onPress={() => { setSelectedPriceStore(item.supermarket); setSelectedPriceStoreId(item.supermarketId); }}
                 activeOpacity={0.7}
             >
                 <View style={styles.priceHeader}>

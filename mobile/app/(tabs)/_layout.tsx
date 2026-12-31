@@ -14,7 +14,7 @@ export default function TabLayout() {
   const { t } = useTranslation();
   const { city, ready } = useRegion();
   const [editing, setEditing] = useState(false);
-  const { selectedSupermarket, setSelectedSupermarket, isLoading } = useSupermarketSession();
+  const { selectedSupermarket, selectedSupermarketId, setSelectedSupermarket, isLoading } = useSupermarketSession();
   const insets = useSafeAreaInsets();
   if (!ready) return <View style={{flex:1,justifyContent:'center'}}><ActivityIndicator color={PRIMARY_BLUE}/></View>;
   if (!city) return <CityPicker/>;
@@ -30,8 +30,8 @@ export default function TabLayout() {
         </View>
         <ChevronDown size={15} color="#FFFFFF" />
       </TouchableOpacity>
-      <SupermarketSelector key={city.key} variant="header" selectedSupermarket={selectedSupermarket || ''}
-        disabled={isLoading} onSelect={setSelectedSupermarket} />
+      <SupermarketSelector key={city.key} variant="header" selectedSupermarket={selectedSupermarket || ''} selectedSupermarketId={selectedSupermarketId}
+        disabled={isLoading} onSelect={(name, market) => setSelectedSupermarket(name, market ? String(market.id) : undefined)} />
     </View>
     <Modal visible={editing} animationType="slide" onRequestClose={() => setEditing(false)}><CityPicker onClose={() => setEditing(false)}/></Modal>
     <Tabs key={city.key}

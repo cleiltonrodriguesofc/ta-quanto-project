@@ -5,7 +5,7 @@ from typing import Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from app.core.application.product_search import folded, matching_products
 from sqlalchemy import and_, case, desc, false, func, select, union_all
 from app.core.application.regions import REGION_PATTERN, price_region
@@ -54,6 +54,14 @@ class ProductUpsert(BaseModel):
     brand: Optional[str] = None
     image_url: Optional[str] = None
     categories: list[str] = Field(default_factory=list)
+
+    @field_validator("barcode")
+    @classmethod
+    def valid_barcode(cls, value: str) -> str:
+        value = value.strip()
+        if not value or len(value) > 100 or set(value) == {"0"}:
+            raise ValueError("Código de produto inválido.")
+        return value
 
 
 def _categories(value: str | None) -> list[str]:
@@ -156,6 +164,9 @@ async def browse_products(
     has_catalog_product = select(ProductModel.barcode).where(
         ProductModel.barcode == PriceModel.barcode, identified,
     ).exists()
+    legacy_names = select(PriceModel.barcode).where(
+        _identified_name(PriceModel.product_name, PriceModel.barcode)
+    ).group_by(PriceModel.barcode).having(func.count(func.distinct(func.lower(func.trim(PriceModel.product_name)))) == 1)
     legacy = select(
         PriceModel.barcode, PriceModel.product_name.label("name"), PriceModel.brand,
         PriceModel.image_url, PriceModel.created_at.label("updated_at"),
@@ -165,6 +176,7 @@ async def browse_products(
         ).label("position"),
     ).where(
         PriceModel.barcode.is_not(None), PriceModel.barcode != "",
+        PriceModel.barcode != "0000000000000", PriceModel.barcode.in_(legacy_names),
         _identified_name(PriceModel.product_name, PriceModel.barcode),
         ~has_catalog_product,
     ).subquery()
@@ -240,12 +252,19 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db), city: st
     if cached and is_identified_product_name(cached.name, barcode):
         cached.lookup_count += 1
         await db.commit()
-        prices = await db.execute(select(PriceModel.price, PriceModel.supermarket).where(PriceModel.barcode == barcode, price_region(city)))
+        prices = await db.execute(select(PriceModel.price, PriceModel.supermarket).where(PriceModel.barcode == barcode, price_region(city) if city else false()))
         rows = prices.all()
         avg = round(sum(row[0] for row in rows) / len(rows), 2) if rows else None
         return _out(cached, avg, rows[0][1] if rows else None)
 
-    # Community price history can seed the catalog without another public lookup.
+    # Only a consistent legacy identity may seed the catalogue. A placeholder
+    # code shared by different products must never become a single product.
+    if not barcode.strip() or set(barcode.strip()) == {"0"}:
+        raise HTTPException(404, "Produto não encontrado")
+    names = (await db.execute(select(func.distinct(func.lower(func.trim(PriceModel.product_name))))
+        .where(PriceModel.barcode == barcode))).scalars().all()
+    if len({n for n in names if is_identified_product_name(n, barcode)}) > 1:
+        raise HTTPException(409, "Código de produto em revisão.")
     result = await db.execute(
         select(PriceModel).where(
             PriceModel.barcode == barcode,
@@ -256,7 +275,7 @@ async def get_product(barcode: str, db: AsyncSession = Depends(get_db), city: st
     )
     local = result.scalar_one_or_none()
     if local:
-        prices = await db.execute(select(PriceModel.price, PriceModel.supermarket).where(PriceModel.barcode == barcode, price_region(city)))
+        prices = await db.execute(select(PriceModel.price, PriceModel.supermarket).where(PriceModel.barcode == barcode, price_region(city) if city else false()))
         rows = prices.all()
         avg = round(sum(row[0] for row in rows) / len(rows), 2) if rows else None
         product = await _save_product(

@@ -90,15 +90,15 @@ async def compare(body: ComparisonRequest, db: AsyncSession = Depends(get_db),
         PriceModel.created_at <= now).subquery()
     rows = (await db.execute(select(PriceModel, SupermarketModel, ProductModel.name, ProductModel.image_url).join(
         latest, latest.c.id == PriceModel.id).join(SupermarketModel, SupermarketModel.id == PriceModel.supermarket_id)
-        .outerjoin(ProductModel, PriceModel.barcode == ProductModel.barcode)
+        .join(ProductModel, PriceModel.barcode == ProductModel.barcode)
         .where(latest.c.rank == 1, PriceModel.price > 0, PriceModel.price <= 100000))).all()
     options = {barcode: [] for barcode in quantities}
     for price, store, product_name, catalog_image in rows:
         amount = cents(price.price)
         if amount <= 0:
             continue
-        options[price.barcode].append({"barcode": price.barcode, "name": product_name or price.product_name,
-            "image_url": safe_image_url(catalog_image) or safe_image_url(price.image_url),
+        options[price.barcode].append({"barcode": price.barcode, "name": product_name,
+            "image_url": safe_image_url(catalog_image),
             "store_id": str(store.id), "store_name": store.name, "address": store.address,
             "latitude": store.latitude, "longitude": store.longitude,
             "unit_cents": amount, "reported_at": price.created_at.isoformat() + "Z"})

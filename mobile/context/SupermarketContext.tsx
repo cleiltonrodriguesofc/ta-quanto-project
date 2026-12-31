@@ -10,7 +10,8 @@ export { BasketItem };
 
 type SupermarketContextType = {
   selectedSupermarket: string | null;
-  setSelectedSupermarket: (name: string) => void;
+  selectedSupermarketId?: string;
+  setSelectedSupermarket: (name: string, id?: string) => void;
   isShopMode: boolean;
   setShopMode: (active: boolean) => void;
   basket: BasketItem[];
@@ -31,6 +32,7 @@ const STORAGE_KEY_SHOP_MODE = 'taquanto_shop_mode_active';
 
 export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [selectedSupermarket, setSelectedSupermarketState] = useState<string | null>(null);
+  const [selectedSupermarketId, setSelectedSupermarketId] = useState<string | undefined>();
   const [isShopMode, setIsShopMode] = useState(false);
   const [basket, setBasket] = useState<BasketItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -38,6 +40,7 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { city } = useRegion();
   const owner = basketOwnerKey(session?.userId);
   const selectedKey = STORAGE_KEY_SUPERMARKET + ':' + (owner || 'guest');
+  const selectedIdKey = selectedKey + ':id';
   const modeKey = STORAGE_KEY_SHOP_MODE + ':' + (owner || 'guest');
   const [sessionOwner, setSessionOwner] = useState<string | undefined>(undefined);
   const ownerRef = useRef(owner);
@@ -49,15 +52,16 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
     let active = true;
     setIsLoading(true);
     setSelectedSupermarketState(null);
+    setSelectedSupermarketId(undefined);
     setIsShopMode(false);
-    Promise.all([AsyncStorage.getItem(selectedKey), AsyncStorage.getItem(modeKey)])
-      .then(([selected, mode]) => {
-        if (active) { setSelectedSupermarketState(selected); setIsShopMode(mode === 'true'); }
+    Promise.all([AsyncStorage.getItem(selectedKey), AsyncStorage.getItem(modeKey), AsyncStorage.getItem(selectedIdKey)])
+      .then(([selected, mode, id]) => {
+        if (active) { setSelectedSupermarketState(selected); setSelectedSupermarketId(id || undefined); setIsShopMode(mode === 'true'); }
       }).catch(() => {}).finally(() => {
         if (active) { setSessionOwner(owner); setIsLoading(false); }
       });
     return () => { active = false; };
-  }, [owner, city?.key, selectedKey, modeKey]);
+  }, [owner, city?.key, selectedKey, selectedIdKey, modeKey]);
 
   useEffect(() => {
     let active = true;
@@ -69,10 +73,13 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => { active = false; };
   }, [owner]);
 
-  const setSelectedSupermarket = async (name: string) => {
+  const setSelectedSupermarket = async (name: string, id?: string) => {
     try {
       setSelectedSupermarketState(name);
+      setSelectedSupermarketId(id);
       await AsyncStorage.setItem(selectedKey, name);
+      if (id) await AsyncStorage.setItem(selectedIdKey, id);
+      else await AsyncStorage.removeItem(selectedIdKey);
     } catch (error) {
       console.error('Failed to save supermarket:', error);
     }
@@ -130,6 +137,7 @@ export const SupermarketProvider: React.FC<{ children: React.ReactNode }> = ({ c
     <SupermarketContext.Provider
       value={{
         selectedSupermarket: sessionOwner === owner ? selectedSupermarket : null,
+        selectedSupermarketId: sessionOwner === owner ? selectedSupermarketId : undefined,
         setSelectedSupermarket,
         isShopMode: sessionOwner === owner && isShopMode,
         setShopMode,

@@ -25,8 +25,8 @@ export async function findNearestSupermarket(
   return market as unknown as Supermarket | null;
 }
 
-export async function getProductsBySupermarketName(supermarketName: string) {
-  return getProductsBySupermarketUseCase.execute(supermarketName);
+export async function getProductsBySupermarketName(supermarketName: string, supermarketId?: string) {
+  return getProductsBySupermarketUseCase.execute(supermarketName, supermarketId);
 }
 
 export async function getSupermarketById(id: string | number): Promise<Supermarket | null> {

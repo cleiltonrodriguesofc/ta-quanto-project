@@ -7,7 +7,7 @@ import pytest
 
 from app.core.infrastructure.product_photos import compress_photo
 from app.core.presentation.routers import prices
-from tests.conftest import _register_user
+from tests.conftest import _register_user, _post_price_with_test_store
 
 
 def test_photo_compression_preserves_aspect_and_removes_metadata():
@@ -37,14 +37,14 @@ async def test_photo_attaches_to_owned_price_and_shared_catalog(client, monkeypa
     ha = {"Authorization": "Bearer " + a["access_token"]}
     hb = {"Authorization": "Bearer " + b["access_token"]}
     barcode = "7894445552221"
-    report = await client.post("/api/v1/prices/", headers=ha, json={
+    report = await _post_price_with_test_store(client, headers=ha, json={
         "product_name": "Produto foto", "barcode": barcode, "price": 8.50, "supermarket": "Mercado"
     })
     assert report.status_code == 201
     route = "/api/v1/prices/" + report.json()["id"] + "/photo"
     assert (await client.post(route, headers=hb, json={"image": "abcd"})).status_code == 404
     # Another user has reported the same product at a different store before the photo exists.
-    other_report = await client.post("/api/v1/prices/", headers=hb, json={
+    other_report = await _post_price_with_test_store(client, headers=hb, json={
         "product_name": "Produto foto", "barcode": barcode, "price": 9.00, "supermarket": "Outro mercado"
     })
     assert other_report.status_code == 201
@@ -123,7 +123,7 @@ async def test_photo_recovers_a_legacy_price_without_catalog_product(client, eng
     user = await _register_user(client, "legacy-photo@example.com")
     headers = {"Authorization": "Bearer " + user["access_token"]}
     barcode = "7894445552222"
-    report = await client.post("/api/v1/prices/", headers=headers, json={
+    report = await _post_price_with_test_store(client, headers=headers, json={
         "product_name": "Produto legado", "barcode": barcode, "price": 12, "supermarket": "Mercado"
     })
     assert report.status_code == 201

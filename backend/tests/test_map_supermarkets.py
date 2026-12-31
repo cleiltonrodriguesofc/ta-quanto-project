@@ -35,7 +35,7 @@ async def test_map_discovery_and_import(client, monkeypatch):
     p = {"city_name": "Buriticupu", "state_code": "MA", "municipality_code": "2102325"}
     base = "/api/v1/supermarkets"
     assert (await client.get(base + "/map/search", params=p)).status_code in (401, 403)
-    r = await client.post(base + "/", headers=headers, json={"name": "Mercado Existente Teste"})
+    r = await client.post(base + "/", headers=headers, json={**p, "name": "Mercado Existente Teste"})
     assert r.status_code == 201
     r = await client.get(base + "/map/search", headers=headers, params=p)
     assert r.status_code == 200, r.text

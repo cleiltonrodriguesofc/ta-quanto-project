@@ -4,7 +4,7 @@ Cobre: GET /prices, GET /prices/barcode/{barcode}, POST /prices (autenticado).
 """
 import pytest
 from httpx import AsyncClient
-from tests.conftest import _register_user
+from tests.conftest import _register_user, _post_price_with_test_store
 
 
 @pytest.mark.asyncio
@@ -33,7 +33,7 @@ async def test_register_price_authenticated(client: AsyncClient):
     tokens = await _register_user(client, "prices@example.com")
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
-    response = await client.post("/api/v1/prices/", json={
+    response = await _post_price_with_test_store(client, json={
         "product_name": "Feijão Carioca 1kg",
         "barcode": "7891234567890",
         "price": 8.90,
@@ -57,7 +57,7 @@ async def test_get_prices_after_register(client: AsyncClient):
     tokens = await _register_user(client, "prices2@example.com")
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
-    await client.post("/api/v1/prices/", json={
+    await _post_price_with_test_store(client, json={
         "product_name": "Arroz 5kg",
         "barcode": "7890000000001",
         "price": 24.90,
@@ -79,7 +79,7 @@ async def test_get_prices_by_barcode(client: AsyncClient):
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
     barcode = "7890000099999"
-    await client.post("/api/v1/prices/", json={
+    await _post_price_with_test_store(client, json={
         "product_name": "Produto X",
         "barcode": barcode,
         "price": 5.00,
@@ -125,7 +125,7 @@ async def test_register_price_rejects_invalid_submission_without_awarding_xp(cli
     ]
 
     for payload in invalid_payloads:
-        response = await client.post("/api/v1/prices/", json=payload, headers=headers)
+        response = await _post_price_with_test_store(client, json=payload, headers=headers)
         assert response.status_code == 422
 
     me_after = await client.get("/api/v1/users/me", headers=headers)
@@ -146,7 +146,7 @@ async def test_register_price_increments_user_xp(client: AsyncClient):
     contrib_before = me_before.json()["contributions"]
 
     # Registra preço
-    await client.post("/api/v1/prices/", json={
+    await _post_price_with_test_store(client, json={
         "product_name": "Teste XP",
         "barcode": "7891111111111",
         "price": 1.00,
@@ -166,12 +166,12 @@ async def test_profile_rewards_and_duplicate_reports(client: AsyncClient):
     ha = {"Authorization": f"Bearer {a['access_token']}"}
     hb = {"Authorization": f"Bearer {b['access_token']}"}
     payload = {"product_name": "Produto perfil", "barcode": "7895551112233", "price": 8.0, "supermarket": "Mercado A"}
-    first = await client.post("/api/v1/prices/", json=payload, headers=ha)
+    first = await _post_price_with_test_store(client, json=payload, headers=ha)
     assert first.status_code == 201
-    duplicate = await client.post("/api/v1/prices/", json={**payload, "supermarket": " mercado a "}, headers=ha)
+    duplicate = await _post_price_with_test_store(client, json={**payload, "supermarket": " mercado a "}, headers=ha)
     assert duplicate.json()["id"] == first.json()["id"]
     assert duplicate.json()["created_at"] == first.json()["created_at"]
-    changed = await client.post("/api/v1/prices/", json={**payload, "price": 9.0}, headers=ha)
+    changed = await _post_price_with_test_store(client, json={**payload, "price": 9.0}, headers=ha)
     assert changed.json()["id"] == first.json()["id"]
     me = (await client.get("/api/v1/users/me", headers=ha)).json()
     assert me["xp"] == 25
@@ -182,19 +182,19 @@ async def test_profile_rewards_and_duplicate_reports(client: AsyncClient):
     assert me["recent_contributions"][0]["price"] == 9.0
 
     for payload_b in [{**payload, "price": 9.0}, {**payload, "supermarket": "Mercado B"}, {**payload, "price": 10.0, "supermarket": "Mercado C"}]:
-        assert (await client.post("/api/v1/prices/", json=payload_b, headers=hb)).status_code == 201
+        assert (await _post_price_with_test_store(client, json=payload_b, headers=hb)).status_code == 201
     summary = (await client.get("/api/v1/users/me", headers=hb)).json()
     assert summary["xp"] == 25
     assert summary["contributions"] == 3
     assert summary["products_contributed"] == 1
     assert summary["supermarkets_contributed"] == 3
     assert "explorer" in summary["badges"]
-    assert (await client.post("/api/v1/prices/", json={**payload, "owner_user_id": me["id"]}, headers=hb)).status_code == 409
+    assert (await _post_price_with_test_store(client, json={**payload, "owner_user_id": me["id"]}, headers=hb)).status_code == 409
 
     # A third account changing an existing price gets 10 XP.
     c = await _register_user(client, "profile-reward-c@example.com")
     hc = {"Authorization": f"Bearer {c['access_token']}"}
-    assert (await client.post("/api/v1/prices/", json={**payload, "price": 11.0}, headers=hc)).status_code == 201
+    assert (await _post_price_with_test_store(client, json={**payload, "price": 11.0}, headers=hc)).status_code == 201
     assert (await client.get("/api/v1/users/me", headers=hc)).json()["xp"] == 10
 
 
@@ -215,7 +215,7 @@ async def test_confirmation_resets_at_brasilia_midnight(client, monkeypatch):
     ids = []
     for hour, minute in [(0, 30), (2, 59), (3, 0)]:
         Clock.now_utc = datetime(2026, 12, 18, hour, minute)
-        response = await client.post("/api/v1/prices/", json=payload, headers=headers)
+        response = await _post_price_with_test_store(client, json=payload, headers=headers)
         ids.append(response.json()["id"])
     assert ids[0] == ids[1] != ids[2]
 
@@ -226,7 +226,7 @@ async def test_stats_use_latest_price_per_store_and_count_every_database_row(cli
     from datetime import datetime, timedelta
     from sqlalchemy import delete
     from sqlalchemy.ext.asyncio import async_sessionmaker
-    from app.core.infrastructure.database.models import PriceModel, ProductModel
+    from app.core.infrastructure.database.models import PriceModel, ProductModel, SupermarketModel
     from app.core.presentation.routers.prices import _invalidate_stats
 
     _invalidate_stats()
@@ -247,7 +247,21 @@ async def test_stats_use_latest_price_per_store_and_count_every_database_row(cli
         PriceModel(product_name="Café estatísticas", barcode="7890000012393", supermarket="Mercado A", price=20 + n, created_at=now - timedelta(days=2, seconds=n))
         for n in range(210)
     ]
-    async with async_sessionmaker(engine)() as db:
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        from sqlalchemy import select, func
+        stores = {}
+        for name in ("Mercado A", "Mercado B", "Mercado C"):
+            store = (await db.execute(select(SupermarketModel).where(func.lower(SupermarketModel.name) == name.lower(),
+                       SupermarketModel.city_key == "teste-legado:MA"))).scalars().first()
+            if store is None:
+                store = SupermarketModel(name=name, city_key="teste-legado:MA")
+                db.add(store)
+                await db.flush()
+            stores[name.lower()] = store.id
+        for row in rows:
+            row.supermarket_id = stores[row.supermarket.strip().lower()]
+        db.add_all([ProductModel(barcode=b, name=n) for b,n in {
+            row.barcode:row.product_name for row in rows}.items()])
         db.add_all(rows)
         await db.commit()
     _invalidate_stats()
@@ -261,7 +275,7 @@ async def test_stats_use_latest_price_per_store_and_count_every_database_row(cli
         # Alterar o preço atual pelo endpoint deve invalidar o cache imediatamente.
         tokens = await _register_user(client, "price-stats@example.com")
         headers = {"Authorization": "Bearer " + tokens["access_token"]}
-        report = await client.post("/api/v1/prices/", json={
+        report = await _post_price_with_test_store(client, json={
             "product_name": "Arroz estatísticas", "barcode": "7890000012391",
             "supermarket": "Mercado B", "price": 10,
         }, headers=headers)
@@ -282,15 +296,19 @@ async def test_stats_use_latest_price_per_store_and_count_every_database_row(cli
 async def test_current_product_price_ignores_historical_low(client, engine):
     from datetime import datetime, timedelta
     from sqlalchemy.ext.asyncio import async_sessionmaker
-    from app.core.infrastructure.database.models import PriceModel
+    from app.core.infrastructure.database.models import PriceModel, ProductModel, SupermarketModel
 
     now = datetime.utcnow()
     barcode = "7890000012348"
     async with async_sessionmaker(engine)() as db:
+        a = SupermarketModel(name="Loja A", city_key="test-price:MA")
+        b = SupermarketModel(name="Loja B", city_key="test-price:MA")
+        db.add_all([a,b,ProductModel(barcode=barcode,name="Produto piloto exclusivo")])
+        await db.flush()
         db.add_all([
-            PriceModel(product_name="Produto piloto exclusivo", barcode=barcode, supermarket="Loja A", price=1, created_at=now - timedelta(days=1)),
-            PriceModel(product_name="Produto piloto exclusivo", barcode=barcode, supermarket=" loja a ", price=9, created_at=now),
-            PriceModel(product_name="Produto piloto exclusivo", barcode=barcode, supermarket="Loja B", price=7, created_at=now),
+            PriceModel(product_name="Produto piloto exclusivo", barcode=barcode, supermarket_id=a.id, supermarket="Loja A", price=1, created_at=now - timedelta(days=1)),
+            PriceModel(product_name="Produto piloto exclusivo", barcode=barcode, supermarket_id=a.id, supermarket=" loja a ", price=9, created_at=now),
+            PriceModel(product_name="Produto piloto exclusivo", barcode=barcode, supermarket_id=b.id, supermarket="Loja B", price=7, created_at=now),
         ])
         await db.commit()
     result = await client.get("/api/v1/prices/current-products", params={"q": barcode})
@@ -332,7 +350,7 @@ async def test_recent_prices_are_five_latest_city_quotes_from_all_users(client, 
     barcodes = [f"78999991230{n:02d}" for n in range(7)]
 
     async def report(n, store_index, owner, amount, key, region=city):
-        result = await client.post("/api/v1/prices/", headers=owner, json={
+        result = await _post_price_with_test_store(client, headers=owner, json={
             "product_name": f"Produto recente {n}", "barcode": barcodes[n], "price": amount,
             "supermarket": stores[store_index].name, "supermarket_id": store_ids[store_index],
             "city_key": region, "client_key": key,
@@ -390,7 +408,7 @@ async def test_contribution_history_is_private_but_price_comparison_remains_publ
     other = await _register_user(client, "private-price-other@example.com")
     headers = {"Authorization": f"Bearer {owner['access_token']}"}
     other_headers = {"Authorization": f"Bearer {other['access_token']}"}
-    report = await client.post("/api/v1/prices/", headers=headers, json={
+    report = await _post_price_with_test_store(client, headers=headers, json={
         "product_name": "Privacy test rice", "barcode": "7899999111222",
         "price": 12.50, "supermarket": "Mercado Piloto",
     })
@@ -435,16 +453,16 @@ async def test_shared_accent_search_store_and_private_contribution_audit(client,
     for barcode, name in [("7898888000001", "Zebra Audit"), ("7898888000002", "ÁGUÁ Audit"), ("7898888000003", "Açúcar Audit")]:
         data = {"barcode": barcode, "product_name": name, "brand": "São Audit", "price": 11.25,
                 "supermarket": "mercado sao joao", "city_key": city, "client_key": "client-" + barcode}
-        response = await client.post("/api/v1/prices/", json=data, headers=ha)
+        response = await _post_price_with_test_store(client, json=data, headers=ha)
         assert response.status_code == 201, response.text
         assert response.json()["supermarket_id"] == market_id
         rows.append((data, response.json()))
     data, first = rows[2]
     photo = await client.post("/api/v1/prices/" + first["id"] + "/photo", json={"image": "abcd"}, headers=ha)
     assert photo.status_code == 200, photo.text
-    correction = await client.post("/api/v1/prices/", json={**data, "price": 12.5, "client_key": "correction-audit"}, headers=ha)
+    correction = await _post_price_with_test_store(client, json={**data, "price": 12.5, "client_key": "correction-audit"}, headers=ha)
     assert correction.status_code == 201
-    replay = await client.post("/api/v1/prices/", json=data, headers=ha)
+    replay = await _post_price_with_test_store(client, json=data, headers=ha)
     assert replay.status_code == 201
     assert replay.json()["price"] == 12.5
     path = "/api/v1/prices/current-products"
@@ -486,21 +504,68 @@ async def test_public_price_activity_actual_actor_and_action(client):
         actors.append(headers)
     payload = {"product_name": "Produto atividade", "barcode": "7898881234561",
                "price": 12, "supermarket": "Loja atividade"}
-    first = (await client.post("/api/v1/prices/", json=payload, headers=actors[0])).json()
+    first = (await _post_price_with_test_store(client, json=payload, headers=actors[0])).json()
     assert first["actor_first_name"] == "Cleilton"
     assert first["action"] == "registered"
-    confirmed = (await client.post("/api/v1/prices/", json=payload, headers=actors[1])).json()
+    confirmed = (await _post_price_with_test_store(client, json=payload, headers=actors[1])).json()
     assert confirmed["actor_first_name"] == "Damires"
     assert confirmed["action"] == "confirmed"
-    retry = (await client.post("/api/v1/prices/", json={**payload, "client_key": "new-retry-key"}, headers=actors[0])).json()
+    retry = (await _post_price_with_test_store(client, json={**payload, "client_key": "new-retry-key"}, headers=actors[0])).json()
     assert retry["action"] == "registered"
-    updated = (await client.post("/api/v1/prices/", json={**payload, "price": 13}, headers=actors[2])).json()
+    updated = (await _post_price_with_test_store(client, json={**payload, "price": 13}, headers=actors[2])).json()
     assert updated["action"] == "updated"
     rows = (await client.get("/api/v1/prices/barcode/" + payload["barcode"], headers=actors[0])).json()
     by_id = {r["id"]: r for r in rows}
     assert by_id[confirmed["id"]]["actor_first_name"] == "Damires"
     assert by_id[confirmed["id"]]["user_id"] is None
     assert by_id[confirmed["id"]]["action"] == "confirmed"
-    correction = (await client.post("/api/v1/prices/", json={**payload, "price": 14}, headers=actors[1])).json()
+    correction = (await _post_price_with_test_store(client, json={**payload, "price": 14}, headers=actors[1])).json()
     assert correction["id"] == confirmed["id"]
     assert correction["action"] == "updated"
+
+@pytest.mark.asyncio
+async def test_prices_require_branch_and_use_authoritative_catalog(client, engine):
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.core.infrastructure.database.models import SupermarketModel, ProductModel, PriceModel
+
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        stores = [SupermarketModel(name="Rede Nacional Teste", address=address, city_key=city)
+                  for address, city in [("Rua 1", "filial-teste:MA"), ("Rua 2", "filial-teste:MA"),
+                                        ("Rua 3", "filial-teste:AC")]]
+        db.add_all(stores)
+        await db.commit()
+        ids = [store.id for store in stores]
+    user = await _register_user(client, "canonical-branch@example.com")
+    headers = {"Authorization": "Bearer " + user["access_token"]}
+    data = {"barcode": "7899999932111", "product_name": "Produto canônico", "brand": "Marca correta",
+            "supermarket": "Rede Nacional Teste", "price": 10}
+    path = "/api/v1/prices/"
+    assert (await client.post(path, json=data, headers=headers)).status_code == 422
+    assert (await client.post(path, json={**data, "city_key": "filial-teste:MA"}, headers=headers)).status_code == 422
+    assert (await client.post(path, json={**data, "supermarket_id": ids[2], "city_key": "filial-teste:MA"}, headers=headers)).status_code == 422
+    assert (await client.post(path, json={**data, "supermarket_id": ids[0], "barcode": "0000000000000"}, headers=headers)).status_code == 422
+    first = await client.post(path, json={**data, "supermarket_id": ids[0]}, headers=headers)
+    assert first.status_code == 201, first.text
+    second = await client.post(path, json={**data, "supermarket_id": ids[1], "product_name": "Nome divergente",
+                                          "brand": "Marca divergente", "price": 8}, headers=headers)
+    assert second.status_code == 201, second.text
+    assert second.json()["product_name"] == data["product_name"]
+    assert second.json()["brand"] == data["brand"]
+    assert first.json()["id"] != second.json()["id"]
+    third = await client.post(path, json={**data, "supermarket_id": ids[2], "price": 1}, headers=headers)
+    assert third.status_code == 201, third.text
+    assert third.json()["city_key"] == "filial-teste:AC"
+    result = await client.get(path + "current-products", params={"supermarket_id": ids[0], "city": "filial-teste:MA"})
+    assert result.status_code == 200
+    assert [p["id"] for p in result.json()] == [first.json()["id"]]
+    assert (await client.get(path + "current-products", params={"supermarket": data["supermarket"], "city": "filial-teste:MA"})).status_code == 422
+    city_prices = (await client.get(path + "barcode/" + data["barcode"], params={"city": "filial-teste:MA"})).json()
+    assert {p["supermarket_id"] for p in city_prices} == set(ids[:2])
+    assert (await client.get(path + "stats", params={"city": "filial-teste:MA"})).json()["potential_savings"] == 2
+    async with async_sessionmaker(engine)() as db:
+        product = await db.get(ProductModel, data["barcode"])
+        assert product.name == data["product_name"] and product.brand == data["brand"]
+        rows = (await db.execute(select(PriceModel).where(PriceModel.barcode == data["barcode"]))).scalars().all()
+        assert len(rows) == 3 and {p.supermarket_id for p in rows} == set(ids)
+        assert all(p.image_url is None for p in rows)

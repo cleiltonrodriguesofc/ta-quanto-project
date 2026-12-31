@@ -21,7 +21,7 @@ export default function ScanScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const [permission, requestPermission] = useCameraPermissions();
-  const { fromBasket, shopSupermarket } = useLocalSearchParams<{ fromBasket?: string; shopSupermarket?: string }>();
+  const { fromBasket, shopSupermarket, shopSupermarketId } = useLocalSearchParams<{ fromBasket?: string; shopSupermarket?: string; shopSupermarketId?: string }>();
   const isFocused = useIsFocused();
 
   const [scanned, setScanned] = useState(false);
@@ -47,7 +47,7 @@ export default function ScanScreen() {
     setShowBarcodeInput(false);
     setTypedBarcode('');
     if (shopSupermarket) {
-      router.replace({ pathname: '/register', params: { barcode, shopSupermarket } });
+      router.replace({ pathname: '/register', params: { barcode, shopSupermarket, ...(shopSupermarketId ? {shopSupermarketId} : {}) } });
       return;
     }
 

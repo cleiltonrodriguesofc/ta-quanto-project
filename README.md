@@ -56,10 +56,12 @@ The app does **not** assume that crowdsourced prices are always correct or curre
 
 ### Price and savings rules
 
-- A product is identified by its barcode when available. Store names are normalized for comparison.
+- A product is identified by its barcode and its canonical metadata lives in the national product catalog. Each supermarket branch has its own UUID and municipality. New price reports require a registered branch; older clients may resolve a unique city-scoped name to that UUID. Price reports never overwrite existing product names or brands. Unresolved historical records are retained separately from public price comparisons.
 - A user's repeated submission for the same barcode, supermarket and day does not create another identical price report. A correction updates the day's existing report.
 - The home price count represents **all stored price records**, not just the signed-in user's contributions.
-- Potential savings are the sum, across products, of the difference between the highest and lowest **latest reported** store prices. Historical highs and lows are not used. This is a theoretical comparison, not a guaranteed shopping saving or a calculation of travel costs.
+- Potential savings are the sum, across products within each municipality, of the difference between the highest and lowest **latest reported** store prices. Historical highs and lows are not used. This is a theoretical comparison, not a guaranteed shopping saving or a calculation of travel costs.
+
+The staged SQL in `backend/scripts/price_relational_integrity.sql` documents how to validate the product foreign key and eventually require non-null references after legacy records have been reviewed. Snapshot columns are intentionally retained for backward compatibility.
 
 ### Catalog growth and hosting constraints
 

@@ -129,7 +129,7 @@ class PriceModel(Base):
 
     id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4()))
     product_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    barcode: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    barcode: Mapped[str | None] = mapped_column(String(100), ForeignKey("products.barcode", name="prices_barcode_fkey", deferrable=True, initially="DEFERRED"), nullable=True, index=True)
     price: Mapped[float] = mapped_column(Float, nullable=False)
     supermarket: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     supermarket_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), ForeignKey("supermarkets.id"), nullable=True)

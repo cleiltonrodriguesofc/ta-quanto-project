@@ -17,7 +17,7 @@ from sqlalchemy import desc, func, select, case, literal, String
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.database.models import FeedbackModel, PriceModel, ProductModel, UserModel
+from app.core.infrastructure.database.models import SupermarketModel, FeedbackModel, PriceModel, ProductModel, UserModel
 from app.core.infrastructure.image_urls import safe_image_url
 from app.core.infrastructure.auth.dependencies import get_current_user
 from app.core.infrastructure.auth.rate_limit import limit_auth
@@ -220,18 +220,14 @@ async def _to_out(u: UserModel, db: AsyncSession) -> UserProfileOut:
     product_key = case((barcode.is_not(None), literal("gtin:") + barcode),
         else_=literal("name:") + folded(PriceModel.product_name, dialect))
     store_name = folded(PriceModel.supermarket, dialect)
-    store_ids = select(store_name.label("name"),
-        func.min(func.cast(PriceModel.supermarket_id, String)).label("id")
-    ).where(PriceModel.user_id == u.id, PriceModel.supermarket_id.is_not(None)).group_by(store_name).having(
-        func.count(func.distinct(PriceModel.supermarket_id)) == 1).subquery()
-    canonical_id = func.coalesce(func.cast(PriceModel.supermarket_id, String), store_ids.c.id)
+    canonical_id = func.cast(PriceModel.supermarket_id, String)
     store_key = case((canonical_id.is_not(None), literal("id:") + canonical_id),
         else_=literal("name:") + store_name)
     day = (func.date(PriceModel.created_at, "-3 hours") if db.get_bind().dialect.name == "sqlite"
            else func.date(PriceModel.created_at - timedelta(hours=3)))
     unique = (
         select(product_key.label("barcode"), store_key.label("store"), day.label("day"))
-        .select_from(PriceModel).outerjoin(store_ids, store_ids.c.name == store_name)
+        .select_from(PriceModel)
         .where(PriceModel.user_id == u.id)
         .group_by(product_key, store_key, day)
         .subquery()
@@ -254,14 +250,14 @@ async def _to_out(u: UserModel, db: AsyncSession) -> UserProfileOut:
     ranked = select(PriceModel.id.label("id"), func.row_number().over(
         partition_by=(product_key, store_key),
         order_by=(PriceModel.created_at.desc(), PriceModel.id.desc())
-    ).label("position")).select_from(PriceModel).outerjoin(
-        store_ids, store_ids.c.name == store_name).where(PriceModel.user_id == u.id).subquery()
-    recent = (await db.execute(select(PriceModel, ProductModel.image_url)
+    ).label("position")).select_from(PriceModel).where(PriceModel.user_id == u.id).subquery()
+    recent = (await db.execute(select(PriceModel, ProductModel, SupermarketModel)
         .join(ranked, ranked.c.id == PriceModel.id)
         .outerjoin(ProductModel, ProductModel.barcode == PriceModel.barcode)
+        .outerjoin(SupermarketModel, SupermarketModel.id == PriceModel.supermarket_id)
         .where(ranked.c.position == 1)
         .order_by(desc(PriceModel.created_at), desc(PriceModel.id)).limit(10))).all()
-    attributions = await price_attributions(db, [row for row, _ in recent])
+    attributions = await price_attributions(db, [row for row, _, _ in recent])
     badges = []
     if contributions >= 1:
         badges.append("first_share")
@@ -277,10 +273,10 @@ async def _to_out(u: UserModel, db: AsyncSession) -> UserProfileOut:
         products_contributed=products, supermarkets_contributed=supermarkets,
         saved_amount=u.saved_amount, streak_days=streak, badge=u.badge, badges=badges,
         recent_contributions=[ContributionOut(
-            id=str(row.id), product_name=row.product_name, barcode=row.barcode,
-            price=row.price, supermarket=row.supermarket, created_at=row.created_at,
-            image_url=safe_image_url(catalog_image) or safe_image_url(row.image_url),
+            id=str(row.id), product_name=product.name if product else row.product_name, barcode=row.barcode,
+            price=row.price, supermarket=market.name if market else row.supermarket, created_at=row.created_at,
+            image_url=safe_image_url(product.image_url if product else row.image_url),
             supermarket_id=str(row.supermarket_id) if row.supermarket_id else None,
             **attributions.get(str(row.id), {}),
-        ) for row, catalog_image in recent],
+        ) for row, product, market in recent],
     )
